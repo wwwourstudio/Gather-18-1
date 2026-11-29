@@ -108,6 +108,30 @@ async function watchShots(browser: Browser, w: number, h: number, code: string):
   await ctx.close();
 }
 
+/** The play-along panel with a prediction running and the viewer in the line. */
+async function momentShots(browser: Browser, w: number, h: number, code: string, host: Page): Promise<void> {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/w/${code}`);
+  await p.waitForTimeout(2000);
+  await host.evaluate(() => {
+    const q = document.querySelector('#wpQueue') as HTMLInputElement | null;
+    if (q && !q.checked) q.click();
+    (document.querySelector('#gmPredictPresets [data-gmpredict="Survive the boss?"]') as HTMLElement | null)?.click();
+  });
+  await p.waitForFunction(() => !!document.querySelector('#wModePoll .wv-pred'), null, { timeout: 20000 }).catch(() => undefined);
+  await p.evaluate(() => {
+    const card = document.querySelector('#wModeQueue');
+    const input = card?.querySelector('input.input') as HTMLInputElement | null;
+    if (input) input.value = 'PixelPete';
+    (card?.querySelector('.btn.primary') as HTMLElement | null)?.click();
+  });
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('#wMode')?.scrollIntoView({ block: 'center' }));
+  await snap(p, w, '14-watch-moments');
+  await ctx.close();
+}
+
 async function main(): Promise<void> {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
@@ -142,6 +166,7 @@ async function main(): Promise<void> {
 
       // the watch page, while this studio is still open so the direct feed is live
       await watchShots(browser, w, h, code);
+      await momentShots(browser, w, h, code, p);
       await ctx.close();
     }
   } finally {

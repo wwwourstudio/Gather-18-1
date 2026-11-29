@@ -184,7 +184,7 @@ const isHost = () => !S.studio || S.host === S.id;
 const myId = () => S.id || 'me';
 const WATCH_DEFAULTS = {
   chat: true, supers: false, bounties: true, join: false, queue: false, voice: true, badge: true, direct: true, cap: 6, slow: 0, min: 2,
-  about: '', pin: '', lobby: '', rig: '', goal: { label: '', target: 0 }, reactsOnStream: true, links: [],
+  about: '', pin: '', lobby: '', rig: '', goal: { label: '', target: 0 }, reactsOnStream: true, links: [], turnAvg: 0,
   pay: { stripe: '', paypal: '', venmo: '', cashapp: '', kofi: '', patreon: '', bmc: '' },
   payOn: { stripe: false, paypal: false, venmo: false, cashapp: false, kofi: false, patreon: false, bmc: false },
 };

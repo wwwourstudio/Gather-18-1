@@ -1395,6 +1395,18 @@ setInterval(() => {
     const ms = Number(el.dataset.until) - Date.now();
     el.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} left` : 'ended';
   }
+  // The countdown ring on a gaming show's prediction: the same clock, drawn as a circle emptying.
+  for (const el of $$('[data-ring]')) {
+    const until = Number(el.dataset.ring), from = Number(el.dataset.ringFrom) || until;
+    const span = Math.max(1, until - from), left = Math.max(0, until - Date.now());
+    const frac = Math.max(0, Math.min(1, left / span));
+    const go = el.querySelector('.wv-ring-go');
+    if (go) go.style.strokeDashoffset = String((1 - frac) * 100.5);
+    el.classList.toggle('soon', left > 0 && left < 10000);
+    const n = el.querySelector('b');
+    // Three digits don't fit in the ring: minutes until the last one, then a second count.
+    if (n) n.textContent = left <= 0 ? '0' : left >= 60000 ? `${Math.ceil(left / 60000)}m` : String(Math.ceil(left / 1000));
+  }
 }, 1000);
 
 W.votes = store.get('votes:' + code, {});
@@ -1419,19 +1431,64 @@ function renderPollCard(info, box = $('#wCards')) {
     list.append(b);
   });
   fresh.append(k, q, list);
-  if (box.id === 'wModePoll' && p.kind === 'predict') fresh.append(wagerRow(p, open && mine == null));
-  if (p.kind === 'predict' && p.answer >= 0 && mine != null) { const res = document.createElement('small'); res.textContent = mine === p.answer ? '🎉 You called it!' : 'Not this time.'; fresh.append(res); }
+  if (box.id === 'wModePoll' && p.kind === 'predict') {
+    // A gaming show's prediction is a moment, not a form: big outcomes, a ring counting down to the
+    // lock, what you have riding on it, and what it paid once it settles. XP only — nothing here
+    // touches money, and the wager row only ever offers XP the viewer already has.
+    fresh.classList.add('wv-pred');
+    const ring = document.createElement('span');
+    ring.className = 'wv-pred-ring';
+    ring.dataset.ring = p.until;
+    ring.dataset.ringFrom = p.ringFrom || (open ? Date.now() : p.until);
+    ring.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="wv-ring-bg" cx="18" cy="18" r="16"/><circle class="wv-ring-go" cx="18" cy="18" r="16"/></svg><b class="num"></b>';
+    ring.hidden = !open;
+    k.append(ring);
+    fresh.append(wagerRow(p, open && mine == null));
+    const w = W.wagers[p.id];
+    if (w && p.answer < 0) {
+      const stake = document.createElement('small');
+      stake.className = 'wv-pred-stake';
+      stake.textContent = w.stake ? `${w.stake} XP on “${p.opts[w.opt]}”` : `Called “${p.opts[w.opt]}” · no XP staked`;
+      fresh.append(stake);
+    }
+    if (p.answer >= 0 && mine != null) {
+      const won = mine === p.answer, paid = won ? (w?.stake || 0) * 2 + 25 : -(w?.stake || 0);
+      const res = document.createElement('div');
+      res.className = 'wv-pred-paid' + (won ? ' win' : '');
+      res.append(
+        Object.assign(document.createElement('b'), { className: 'num', textContent: `${paid > 0 ? '+' : ''}${paid} XP` }),
+        Object.assign(document.createElement('span'), { textContent: won ? 'You called it' : `“${p.opts[p.answer]}” took it` }),
+      );
+      fresh.append(res);
+    }
+  } else if (p.kind === 'predict' && p.answer >= 0 && mine != null) {
+    const res = document.createElement('small'); res.textContent = mine === p.answer ? '🎉 You called it!' : 'Not this time.'; fresh.append(res);
+  }
   if (card) card.replaceWith(fresh); else box.append(fresh);
 }
 
 W.queued = store.get('queued:' + code, false);
+/** "about 6 min", from however long this host's turns actually run. Empty until there's an average. */
+function waitText(place, turnAvg) {
+  if (!turnAvg || place < 1) return '';
+  const mins = Math.round((place * turnAvg) / 60000);
+  if (mins < 1) return 'any minute now';
+  return `about ${mins} min`;
+}
+window.__gatherWaitText = waitText; // the tests read the same wording a viewer sees
 function renderQueueCard(info, box = $('#wCards')) {
   const qi = info.queue, card = box.querySelector('[data-card="queue"]');
   if (!qi?.open && !W.called) { card?.remove(); if (!qi?.open) W.queued = false; return; }
-  const ahead = W.queued && sess ? Math.max(0, (qi.up || []).indexOf(sess.name)) : 0;
-  const key = JSON.stringify([qi.size, W.queued, W.called, ahead]);
+  const up = qi.up || [];
+  const myIdx = W.queued && sess ? up.indexOf(sess.name) : -1;
+  const place = myIdx >= 0 ? myIdx + 1 : 0; // 1 is next to be called
+  const ahead = Math.max(0, place - 1);
+  // One ping when the line gets short, not one on every poll.
+  if (place === 2 && W.lastPlace !== 2) toast('🎮 You’re up next — one more turn to go.');
+  if (place > 0) W.lastPlace = place; else W.lastPlace = 0;
+  const key = JSON.stringify([qi.size, W.queued, W.called, place, info.watch?.turnAvg || 0]);
   if (card?.dataset.key === key) return;
-  const c = document.createElement('div'); c.className = 'wv-card' + (W.called ? ' up' : ''); c.dataset.card = 'queue'; c.dataset.key = key;
+  const c = document.createElement('div'); c.className = 'wv-card' + (W.called ? ' up' : place === 1 ? ' turn' : ''); c.dataset.card = 'queue'; c.dataset.key = key;
   const k = document.createElement('div'); k.className = 'k'; k.append(Object.assign(document.createElement('span'), { textContent: '🎮 Play with the streamer' }), Object.assign(document.createElement('span'), { textContent: `${qi.size} in line` }));
   c.append(k);
   if (W.called) {
@@ -1439,10 +1496,20 @@ function renderQueueCard(info, box = $('#wCards')) {
     const go = document.createElement('a'); go.className = 'btn wv-buy'; go.href = '/c/' + code; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Join the stage';
     c.append(b, go);
   } else if (W.queued) {
-    const b = document.createElement('span'); b.textContent = ahead ? `You’re in line · ${ahead} ahead of you` : 'You’re in line. We’ll ping you when you’re up.';
+    const wait = waitText(ahead, info.watch?.turnAvg);
+    if (place === 1) {
+      c.append(Object.assign(document.createElement('b'), { className: 'wv-q-turn', textContent: 'Your turn — you’re first in line' }),
+        Object.assign(document.createElement('span'), { textContent: 'Stay on this page: the streamer calls you next and a Join the stage button appears here.' }));
+    } else {
+      const line = document.createElement('div'); line.className = 'wv-q-place';
+      line.append(Object.assign(document.createElement('b'), { className: 'num', textContent: place ? `#${place}` : '—' }),
+        Object.assign(document.createElement('span'), { textContent: place ? `in the line${ahead ? ` · ${ahead} ahead of you` : ''}` : 'You’re in line. We’ll ping you when you’re up.' }));
+      if (wait) line.append(Object.assign(document.createElement('em'), { textContent: wait }));
+      c.append(line);
+    }
     const leave = document.createElement('button'); leave.type = 'button'; leave.className = 'btn sm ghost'; leave.textContent = 'Leave the line';
-    leave.onclick = async () => { W.queued = false; store.set('queued:' + code, false); try { await api('wsend', { ...creds(), type: 'unqueue' }); } catch {} renderInteractive(W.info); };
-    c.append(b, leave);
+    leave.onclick = async () => { W.queued = false; store.set('queued:' + code, false); W.lastPlace = 0; try { await api('wsend', { ...creds(), type: 'unqueue' }); } catch {} renderInteractive(W.info); };
+    c.append(leave);
   } else {
     const f = document.createElement('div'); f.className = 'wv-q';
     const inp = document.createElement('input'); inp.className = 'input'; inp.placeholder = 'Your gamertag'; inp.maxLength = 20; inp.value = store.get('gamertag', '');

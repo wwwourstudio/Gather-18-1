@@ -1219,8 +1219,10 @@ body.deck-closed .deck { padding-bottom: var(--sp-2); }
 .poll-bar { position: relative; padding: 6px 10px; border-radius: 8px; background: var(--fill); overflow: hidden; font-size: 13px; display: flex; justify-content: space-between; }
 .poll-bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); z-index: 0; }
 .poll-bar span, .poll-bar b { position: relative; z-index: 1; }
-.queue-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: var(--fill); font-size: 13px; }
+.queue-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); padding: 6px 10px; border-radius: 8px; background: var(--fill); font-size: 13px; }
 .queue-list li.called { opacity: 0.55; }
+.queue-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-pos { flex: none; min-width: 22px; color: var(--ink-3); font: 700 11.5px/1 var(--font-ui); }
 .emote-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .emote-list figure { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 11px; color: var(--ink-3); }
 .emote-list img { width: 36px; height: 36px; object-fit: contain; }
@@ -7389,6 +7391,9 @@ body:not(.pre) .deck { border-top: 1px solid var(--glass-border); padding: 8px 1
 }
 .gm-split-item b { color: var(--ink-3); }
 .gm-split-item em { font-style: normal; color: var(--ink); font-weight: 600; }
+.gm-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.gm-presets-l { font: 700 10.5px/1 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.gm-presets .btn { font-size: 11px; }
 .gm-card-pick { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
 .gm-card-pick[hidden] { display: none; }
 .gm-perf {

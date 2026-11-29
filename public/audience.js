@@ -1384,6 +1384,12 @@ export function createAudience(app) {
     toast(nextPoll.kind === 'predict' ? 'Prediction is live on your watch page!' : 'Poll is live on your watch page!');
   }
 
+  // One tap from the Gaming panel: the calls a streamer makes over and over, with the same two outcomes.
+  $('#gmPredictPresets')?.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-gmpredict]')?.dataset.gmpredict;
+    if (!q) return;
+    launchPoll({ kind: 'predict', q, opts: ['Yes', 'No'], mins: 2 });
+  });
   $$('#pollKind button').forEach((b) => b.addEventListener('click', () => syncPollKindUI(b.dataset.kind)));
   $('#pollQ')?.addEventListener('input', updatePollQCount);
   $('#pollAddChoice')?.addEventListener('click', () => {
@@ -1596,12 +1602,46 @@ export function createAudience(app) {
   // ---------------------------------------------------------------- play with me: the viewer queue
   S.queue = [];
   function gotQueue(m) { chime(); toast(`${m.name}${m.tag ? ' (' + m.tag + ')' : ''} wants to play.`, { action: ['Open', () => { setTab('gaming'); }] }); S.queue.push({ name: m.name, tag: m.tag, status: 'waiting', ts: Date.now() }); renderQueue(S.queue); }
+  /** How long ago someone joined the line, in the fewest words that are still true. */
+  function waitedFor(ts) {
+    if (!ts) return '';
+    const m = Math.floor((Date.now() - ts) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    return `${h}h ${m % 60}m ago`;
+  }
   function renderQueue(items) {
     if (items) S.queue = items;
     if (!$('#queueList')) return;
     const waiting = S.queue.filter((x) => x.status !== 'called');
     $('#queueCount').textContent = waiting.length ? `${waiting.length} waiting` : '';
-    replaceKids($('#queueList'), ...S.queue.map((x) => { const li = document.createElement('li'); li.className = x.status; const a = document.createElement('span'); a.textContent = x.name; const b = document.createElement('small'); b.textContent = x.status === 'called' ? 'called' : x.tag || ''; li.append(a, b); return li; }));
+    let pos = 0;
+    replaceKids($('#queueList'), ...S.queue.map((x) => {
+      const li = document.createElement('li'); li.className = x.status;
+      const called = x.status === 'called';
+      if (!called) pos++;
+      const n = document.createElement('b'); n.className = 'queue-pos num'; n.textContent = called ? '✓' : `#${pos}`;
+      const a = document.createElement('span'); a.textContent = x.name;
+      const b = document.createElement('small');
+      b.textContent = [called ? 'called' : x.tag || '', waitedFor(x.ts)].filter(Boolean).join(' · ');
+      li.append(n, a, b);
+      return li;
+    }));
+  }
+  // The length of a turn, as this host actually runs them: the gap between calling one player and the
+  // next, averaged over the last few. The watch page turns it into "about N min" for whoever is waiting.
+  const turnGaps = [];
+  let lastCallAt = 0;
+  function recordTurnLength() {
+    const now = Date.now();
+    if (lastCallAt) {
+      turnGaps.push(now - lastCallAt);
+      if (turnGaps.length > 5) turnGaps.shift();
+      const avg = Math.round(turnGaps.reduce((a, b) => a + b, 0) / turnGaps.length);
+      if (avg > 20e3 && avg < 90 * 60e3) setWatch({ turnAvg: avg });
+    }
+    lastCallAt = now;
   }
   /**
    * The queue's three host actions. The Gaming panel's buttons, the Stream Controller's Gaming view and
@@ -1611,6 +1651,7 @@ export function createAudience(app) {
     const next = S.queue.find((x) => x.status !== 'called');
     if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
     wsSend({ type: 'qpick' });
+    recordTurnLength();
     next.status = 'called';
     renderQueue();
     toast(`${next.name} sees “You’re up!” with a button to join the stage.`);

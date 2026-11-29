@@ -150,6 +150,82 @@ const setStreamType = (p, type) => p.evaluate((t) => {
     const expanded = await w.waitForFunction(() => !document.querySelector('#wModePlay')?.hidden, null, { timeout: 15000 }).then(() => true).catch(() => false);
     check('…and it opens back out the moment the line opens', expanded && await w.evaluate(() => !!document.querySelector('#wModeLull')?.hidden));
 
+    // ---- predictions and the queue as moments (gamer mode)
+    await a.evaluate(() => {
+      const ps = document.querySelector('#gmPredictPresets [data-gmpredict="Survive the boss?"]');
+      ps.click();
+    });
+    await w.waitForFunction(() => !!document.querySelector('#wModePoll .wv-pred'), null, { timeout: 15000 }).catch(() => undefined);
+    const pred = await w.evaluate(() => {
+      const card = document.querySelector('#wModePoll .wv-pred');
+      if (!card) return null;
+      const ring = card.querySelector('.wv-pred-ring');
+      return {
+        q: card.querySelector(':scope > b')?.textContent || '',
+        opts: [...card.querySelectorAll('.wv-vote button')].map((b) => b.textContent.trim()),
+        tall: Math.round(card.querySelector('.wv-vote button')?.getBoundingClientRect().height || 0),
+        ring: !!ring && !ring.hidden,
+        wager: !!card.querySelector('.wv-wager'),
+        xpBadge: !document.querySelector('#wXpBadge').hidden,
+      };
+    });
+    check('a one-tap preset puts a prediction on the watch page as two big outcomes',
+      !!pred && /Survive the boss/.test(pred.q) && pred.opts.length === 2 && pred.tall >= 40, JSON.stringify(pred));
+    check('…with a countdown ring to the lock and the XP stake row', !!pred?.ring && !!pred?.wager);
+    check('…and the XP wallet stays in the header while it is open', !!pred?.xpBadge);
+
+    // XP only: nothing in this flow can reach a payment.
+    const money = await w.evaluate(async () => {
+      const card = document.querySelector('#wModePoll .wv-pred');
+      const PAY = /wcheckout|wshopbuy|wcartbuy|wauctionpay|wcheckdone|wshopdone/;
+      const seen = [];
+      const real = window.fetch;
+      window.fetch = (...args) => { seen.push(String(args[0])); return real(...args); };
+      card.querySelector('.wv-wager button:last-child')?.click();
+      card.querySelector('.wv-vote button')?.click();
+      await new Promise((r) => setTimeout(r, 1200));
+      window.fetch = real;
+      const text = card.textContent;
+      return {
+        payCalls: seen.filter((u) => PAY.test(u)),
+        currency: /[$£€]\d|\bUSD\b/.test(text),
+        payButtons: card.querySelectorAll('.wv-buy, .wv-drop-buy, #wBagPay, [data-reward]').length,
+      };
+    });
+    check('a prediction is XP only: no payment call is reachable from it',
+      money.payCalls.length === 0 && !money.currency && money.payButtons === 0, JSON.stringify(money));
+
+    const staked = await w.evaluate(() => {
+      const card = document.querySelector('#wModePoll .wv-pred');
+      return { stake: card.querySelector('.wv-pred-stake')?.textContent || '', voted: !!card.querySelector('.wv-vote button.mine') };
+    });
+    check('…and the card says what the viewer has riding on it', staked.voted && /XP/.test(staked.stake), JSON.stringify(staked));
+
+    // Settle it from the studio: the watch page shows what the call paid.
+    await a.evaluate(() => window.__gatherToolsApi.pollResolve(0));
+    const paid = await w.waitForFunction(() => document.querySelector('#wModePoll .wv-pred-paid')?.textContent || null, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => '');
+    check('once the host settles it, the payout state says what it paid', /XP/.test(paid) && /(You called it|took it)/.test(paid), String(paid));
+
+    // The line: where you stand, and roughly how long that is.
+    const queued = await w.evaluate(async () => {
+      const card = document.querySelector('#wModeQueue');
+      const input = card.querySelector('input.input');
+      if (input) input.value = 'TestPad';
+      card.querySelector('.btn.primary')?.click();
+      await new Promise((r) => setTimeout(r, 2500));
+      const c = document.querySelector('#wModeQueue [data-card="queue"]');
+      return { place: c?.querySelector('.wv-q-place b')?.textContent || '', turn: c?.querySelector('.wv-q-turn')?.textContent || '', text: c?.textContent || '' };
+    });
+    check('joining the line shows a clear "Your turn" state at the head of it',
+      /Your turn/.test(queued.turn) || /#1/.test(queued.place), JSON.stringify(queued));
+
+    const eta = await w.evaluate(() => {
+      // With a turn length published by the host, a wait is minutes, not a bare number.
+      const el = document.createElement('div');
+      return typeof window.__gatherWaitText === 'function' ? window.__gatherWaitText(3, 240000) : 'n/a';
+    });
+    check('the wait is given in minutes once the host has an average turn length', eta === 'about 12 min', String(eta));
+
     await w.close();
 
     // ---- studio gaming mode: the scene strip, the rail default and the source picker
