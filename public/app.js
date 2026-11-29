@@ -141,7 +141,7 @@ const S = {
   id: null, tok: null, studio: null, host: null, short: '', shortInvite: '', phase: 'offline', // offline | connecting | online | reconnecting
   name: store.get('name', ''),
   prefs: { startMic: store.get('startMic', true), startCam: store.get('startCam', true), camId: store.get('camId', ''), micId: store.get('micId', ''), quality: store.get('quality', '720'), noise: store.get('noise', true) },
-  local: { audio: null, cam: null, screen: null, micOn: isStudioRoute() ? store.get('startMic', true) : false, camOn: isStudioRoute() ? store.get('startCam', true) : false, hand: false, autoMuted: false, camError: '', joinedAt: 0 },
+  local: { audio: null, cam: null, screen: null, micOn: isStudioRoute() ? store.get('startMic', true) : false, camOn: isStudioRoute() ? store.get('startCam', true) : false, hand: false, autoMuted: false, camError: '', joinedAt: 0, gameSrc: '' },
   peers: new Map(),
   state: localState(),
   iceServers: [],
@@ -699,6 +699,17 @@ function updateAutoMute(force = false) {
 
   renderAutoMuteIndicators(now);
 }
+
+/**
+ * Is a game feeding the program right now? A shared game window says so itself; a capture card or a cloud-gaming
+ * tab added from the Gaming panel sets S.local.gameSrc. Everything that trades sharpness for smoothness — the
+ * stage render loop, the program capture rate, the direct viewer encodings — reads this one answer.
+ */
+function gameSourceActive() {
+  if (S.local.pres?.game) return true;
+  return (S.state?.streamType || 'live') === 'gamer' && !!S.local.gameSrc;
+}
+window.__gatherGameSource = gameSourceActive;
 
 function startPresentation(pres) {
   if (S.local.pres) S.local.pres.stop();
@@ -2134,7 +2145,7 @@ function drawTall(now) {
 // 30 fps steady-state to preserve CPU); background worker fallback keeps recordings alive in hidden tabs.
 let lastFrame = 0, nextFrame = 0, frameGap = 1000 / 30, stageRafId = 0, stageDirty = false;
 function isStageAnimating(now) {
-  if (editor.on || S.local.pres?.game || sceneFade.active || hasActiveTileAnim(now)) return true;
+  if (editor.on || gameSourceActive() || sceneFade.active || hasActiveTileAnim(now)) return true;
   if (S.state.banner && S.banner.t0 && now - S.banner.t0 < 950) return true;
   return false;
 }
@@ -7246,7 +7257,7 @@ function ensureAudience() {
           creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, get camRects() { return camRects; },
           chatShell, uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
           playScVoice, elementsCopy, freeSpot, acct, acctApi, setUser, openAccount, parseHashtags,
-          rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime
+          rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime, gameSourceActive
         });
         try { audience.renderWatchSec(); audience.renderBountyPanel(); } catch {}
         if (S.studio && S.host === S.id) {

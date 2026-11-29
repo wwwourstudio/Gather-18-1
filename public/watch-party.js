@@ -30,7 +30,11 @@ export function createWatchParty(app) {
   }
   function renderPartyMe() {
     if (!$('#wPtXp')) return;
-    $('#wPtXp').textContent = `${W.xp.toLocaleString()} XP`;
+    // XP earned before signing in lives on this device only, so say so rather than showing a total
+    // that looks like it's banked on the show.
+    const signed = !!app.sess?.named;
+    $('#wPtXp').textContent = `${W.xp.toLocaleString()} ${signed ? 'XP' : 'guest XP'}`;
+    $('#wPtXp').title = signed ? '' : 'Guest XP is kept on this device. Sign in to keep it on the show.';
     const i = BADGES.filter(([m]) => W.watched >= m).length - 1, [m0, ic, name] = BADGES[i], nxt = BADGES[i + 1];
     $('#wPtBadgeIc').textContent = ic; $('#wPtBadgeName').textContent = name;
     $('#wPtBadgeNext').textContent = nxt ? `${nxt[0] - W.watched} min to “${nxt[2]}”` : `${W.watched} min watched · top badge`;
@@ -128,8 +132,41 @@ export function createWatchParty(app) {
       btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
     });
   });
+  /**
+   * Nothing open on either side: one quiet line instead of two "nothing here yet" cards. The two-column
+   * play-along layout comes straight back as soon as the line opens or a prediction lands.
+   */
+  function renderPlayLull(info) {
+    const lull = $('#wModeLull'), play = $('#wModePlay');
+    if (!lull || !play) return false;
+    const qi = info.queue || {};
+    const quiet = !qi.open && !W.called && !W.queued && !info.poll;
+    lull.hidden = !quiet;
+    play.hidden = quiet;
+    if (!quiet) return false;
+    const host = info.host?.name || 'the streamer';
+    const notify = !!W.subHost?.alerts;
+    const key = host + '|' + (notify ? '1' : '');
+    if (lull.dataset.k !== key) {
+      lull.dataset.k = key;
+      const line = Object.assign(document.createElement('span'), { className: 'wv-play-lull-t', textContent: `Queue opens when ${host} calls it` });
+      const kids = [line];
+      if (notify) {
+        const sep = Object.assign(document.createElement('span'), { className: 'wv-play-lull-sep', textContent: '\u00b7' });
+        sep.setAttribute('aria-hidden', 'true');
+        kids.push(sep);
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'wv-play-lull-go'; b.textContent = 'Notify me';
+        b.onclick = () => app.handleSubClick();
+        kids.push(b);
+      }
+      replaceKids(lull, ...kids);
+    }
+    return true;
+  }
   function renderPlayExtras(info) {
     renderArena(info); settleWagers(info); // before the up-next check below, which returns early when the line hasn't changed
+    if (renderPlayLull(info)) return;
     const qph = $('#wModeQueueEmpty'), pph = $('#wModePollEmpty'), qi0 = info.queue || {};
     if (qph) qph.hidden = !!(qi0.open || W.called);
     if (pph) pph.hidden = !!info.poll;
@@ -159,11 +196,12 @@ export function createWatchParty(app) {
       $('#wXpBadge').hidden = type !== 'gamer'; $('#wXpBadge').textContent = `${W.xp.toLocaleString()} XP`;
       $('#wTabShop').classList.toggle('mode-hidden', type === 'shopping');
       if (type === 'gamer') {
-        body.innerHTML = `<div class="wv-arena-top" id="wArenaTop"></div><div class="wv-play">
+        body.innerHTML = `<div class="wv-arena-top" id="wArenaTop"></div><div class="wv-play-lull" id="wModeLull" hidden></div><div class="wv-play" id="wModePlay">
         <div class="wv-play-col"><div class="wv-cards" id="wModeQueue"></div><div class="wv-play-empty" id="wModeQueueEmpty"><b>🎮 The line is closed</b><span>When the streamer opens it, you can join with your gamertag and get called up to play.</span></div><div class="wv-upnext" id="wModeUpNext" hidden></div></div>
         <div class="wv-play-col"><div class="wv-cards" id="wModePoll"></div><div class="wv-play-empty" id="wModePollEmpty"><b>🔮 No prediction yet</b><span>Calls like “Do we clutch this round?” show up here. Wager your XP before it locks.</span></div></div>
       </div><div class="wv-rig" id="wArenaRig" hidden></div>`;
       }
+      app.applyModeTheater?.(type);
     }
     if (type === 'shopping') renderShopDrop(info);
   }

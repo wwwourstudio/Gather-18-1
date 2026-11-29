@@ -185,16 +185,26 @@ function scoreMessageSentiment(text, meta = {}) {
   return Math.tanh(raw * 0.65);
 }
 
+// One word for one number: the meter, its percentage and the button next to it all say "Hype".
+// The richer reading (Upbeat, Tense, …) stays in the subtitle, where it has room to mean something.
 function syncMoodUI(state, label, pct, metaText) {
-  const shortLbl = state === 'idle' ? 'Calm' : label;
   const rm = $('#wRoomMeter');
   if (rm) rm.dataset.mood = state;
-  if ($('#wRoomLvl')) $('#wRoomLvl').textContent = shortLbl;
+  if ($('#wRoomLvl')) $('#wRoomLvl').textContent = 'Hype';
   if ($('#wRoomPct')) $('#wRoomPct').textContent = `${pct}%`;
   if ($('#wRoomBar')) $('#wRoomBar').style.width = `${pct}%`;
   if ($('#wRoomTrack')) $('#wRoomTrack').setAttribute('aria-valuenow', String(pct));
-  if ($('#wRoomMeta') && metaText) $('#wRoomMeta').textContent = metaText;
+  const meta = $('#wRoomMeta');
+  if (meta && metaText) { meta.textContent = metaText.text; meta.title = metaText.detail || ''; meta.hidden = false; }
 }
+/**
+ * The subtitle carries the reading the big number no longer does, and names the top of the scale, so
+ * "Hype 50%" is half of something the viewer can see. What fed it (messages, reactions) is the tooltip.
+ */
+const moodMeta = (label, pct, parts) => ({
+  text: `${label} · ${pct >= 100 ? 'as loud as this room reads' : '100% is the loudest this room reads'}`,
+  detail: parts || 'Live energy from chat velocity & reactions',
+});
 
 function renderMoodMeter(info) {
   const rm = $('#wRoomMeter');
@@ -205,7 +215,7 @@ function renderMoodMeter(info) {
   const hypeFactor = Math.min(1, (reactTotal + W.reactMomentum) / 25);
 
   if (!items.length && reactTotal === 0 && W.reactMomentum === 0) {
-    syncMoodUI('idle', 'Calm', 50, 'Live energy synced with chat velocity & reactions');
+    syncMoodUI('idle', 'Calm', 50, moodMeta('Calm', 50, ''));
     return;
   }
 
@@ -228,7 +238,7 @@ function renderMoodMeter(info) {
   const parts = [];
   if (items.length) parts.push(`${items.length} msg${items.length === 1 ? '' : 's'} (${pos} positive)`);
   if (reactTotal + W.reactMomentum > 0) parts.push(`${reactTotal + Math.round(W.reactMomentum)} reactions`);
-  syncMoodUI(state, label, pct, parts.join(' · ') || 'Live energy synced with chat velocity & reactions');
+  syncMoodUI(state, label, pct, moodMeta(label, pct, parts.join(' · ')));
 }
 
 // ---------------------------------------------------------------- feed (adaptive fast polling for crisp live chat)
@@ -698,12 +708,24 @@ $('#wVol').oninput = (e) => { const v = W.direct.video; if (!v) return; v.volume
 $('#wPip').hidden = !document.pictureInPictureEnabled;
 $('#wPip').onclick = async () => { try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await W.direct.video?.requestPictureInPicture(); } catch {} };
 
-function setTheater(on) {
+function setTheater(on, remember = false) {
   const next = typeof on === 'boolean' ? on : !$('#wv').classList.contains('theater');
   $('#wv').classList.toggle('theater', next);
   $('#wTheaterBtn')?.setAttribute('aria-pressed', String(next));
+  if (remember) store.set('wTheater', next);
 }
-if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater();
+if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater(null, true);
+/**
+ * A gaming show is the picture: on a desktop it opens in theater mode the first time. Once the viewer
+ * uses the theater button (or Escape) their choice is kept and wins from then on, on every show.
+ */
+function applyModeTheater(type) {
+  if (type !== 'gamer' || W.theaterApplied) return;
+  W.theaterApplied = true;
+  const pref = store.get('wTheater', null);
+  const desktop = innerWidth >= 1024 && matchMedia('(pointer: fine)').matches;
+  if (typeof pref === 'boolean' ? pref : desktop) setTheater(true);
+}
 
 $('#wFull').onclick = () => {
   if (document.fullscreenElement) return document.exitFullscreen();
@@ -727,7 +749,7 @@ addEventListener('keydown', (e) => {
     if (!$('#wStatsPop').hidden) toggleStatsPop(false);
     if ($('#wKeysPop') && !$('#wKeysPop').hidden) toggleKeysPop(false);
     if (!$('#wDrawerWrap').hidden) openHostDrawer(false);
-    if ($('#wv').classList.contains('theater') && !document.fullscreenElement) setTheater(false);
+    if ($('#wv').classList.contains('theater') && !document.fullscreenElement) setTheater(false, true);
   }
 });
 
@@ -970,7 +992,7 @@ function setReward(r) {
   $$('.wv-reward').forEach((b) => b.classList.toggle('on', b.dataset.reward === W.reward));
 }
 async function refreshXp() {
-  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to earn'; return; }
+  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to keep your XP'; return; }
   try { const r = await api('wxp', creds()); W.serverXp = r.xp; $('#wXpServer').textContent = `${r.xp.toLocaleString()} XP`; } catch {}
 }
 async function spendReward(text) {
@@ -1525,7 +1547,7 @@ function renderArena(...args) { return deck.renderArena(...args); }
 const party = createWatchParty({
   $, $$, code, ACCT, W, store, get sess() { return sess; }, api, creds, toast, updateStageStatus, money,
   MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, awardXp,
-  settleWagers, renderArena, sendReact
+  settleWagers, renderArena, sendReact, handleSubClick, applyModeTheater
 });
 function renderPartyMe(...args) { return party.renderPartyMe(...args); }
 function renderParty(...args) { return party.renderParty(...args); }

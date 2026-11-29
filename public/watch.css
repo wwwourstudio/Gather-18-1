@@ -572,23 +572,25 @@ body { background: var(--bg, #080c16); color: var(--ink); }
 .wv-empty-acts .btn { gap: 6px; }
 
 /* overlay audio unlock, floating bursts, combo & captions */
+/* Sound-on sits bottom-left just above the controls, as a pill: the middle of the stage stays the show. */
 .wv-unmute {
   position: absolute;
   z-index: 3;
-  left: 50%;
-  bottom: 70px;
-  transform: translateX(-50%);
+  left: max(var(--sp-3), env(safe-area-inset-left, 0px));
+  bottom: calc(var(--sp-12) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 18px;
-  border-radius: var(--r-md);
+  gap: var(--sp-2);
+  height: var(--h-md);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-full);
   background: var(--accent);
   color: var(--accent-ink, #fff);
-  font-weight: 700;
+  font: 700 var(--fs-13) / 1 var(--font-ui);
   white-space: nowrap;
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.75);
 }
+.wv-unmute .i { width: var(--icon-sm); height: var(--icon-sm); }
 .wv-unmute .short { display: none; }
 .wv-floats { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .wv-floats span { position: absolute; bottom: 8%; font-size: 28px; animation: wv-float 2.4s var(--ease-out) forwards; }
@@ -632,8 +634,12 @@ body { background: var(--bg, #080c16); color: var(--ink); }
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 28px 10px 8px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
+  /* A deep scrim, built from the on-media token, so the icons read over a bright game and over anything
+     the program bakes into the bottom of the picture (the watch-link badge, a ticker, a scoreboard). */
+  padding: 56px 10px 8px;
+  background:
+    linear-gradient(to top, var(--on-media) 0 30%, transparent 78%),
+    linear-gradient(to top, var(--on-media) 0 14%, transparent 52%);
   opacity: 0;
   transition: opacity var(--dur) var(--ease-out);
 }
@@ -1766,9 +1772,10 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
   .wv-empty-av { width: 38px; height: 38px; border-radius: 10px; font-size: 14px; }
   .wv-empty-h { font-size: 17px; }
   .wv-empty-p { font-size: 12px; }
-  .wv-ctrls { opacity: 1; padding: 14px 6px 4px; }
+  .wv-ctrls { opacity: 1; padding: 34px 6px 4px; }
   .wv-c { width: 44px; height: 44px; }
   .wv-ctrls input.wv-vol, #wChatToggle { display: none; }
+  .wv-unmute { bottom: calc(var(--sp-12) + var(--sp-2) + env(safe-area-inset-bottom, 0px)); height: var(--h-sm); }
   .wv-unmute .long { display: none; }
   .wv-unmute .short { display: inline; }
 
@@ -1889,6 +1896,13 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 .wv-play-empty { display: grid; gap: 4px; padding: 16px; border-radius: 12px; border: 1px dashed rgba(148, 163, 184, 0.25); font-size: 13px; color: var(--ink-3); line-height: 1.45; }
 .wv-play-empty b { color: var(--ink); font-size: 14px; }
 .wv-play-empty[hidden], .wv-play .wv-cards:not(:empty) + .wv-play-empty { display: none; }
+.wv-play[hidden] { display: none; }
+/* Nothing open on either side: one line, not two empty cards. */
+.wv-play-lull { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: 12px; border: 1px dashed rgba(148, 163, 184, 0.25); font-size: 13px; color: var(--ink-3); line-height: 1.45; }
+.wv-play-lull[hidden] { display: none; }
+.wv-play-lull-sep { color: var(--ink-3); }
+.wv-play-lull-go { color: var(--m-ink, var(--ink)); font: 700 13px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
+.wv-play-lull-go:hover { color: #fff; }
 .wv-upnext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .wv-upnext[hidden] { display: none; }
 .wv-upnext-l { font: 800 10.5px var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; }
@@ -2286,6 +2300,7 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 .wv-show-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .wv-show-title { margin: 0; font: 800 clamp(16px, 1.45vw, 19px)/1.25 var(--font-display, var(--font-ui)); letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
 .wv-show-bar .wv-creator-type { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; font: 700 10.5px/1 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); flex: none; }
+.wv-creator-type[hidden] { display: none; }
 .wv-show-sub-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .wv-show-sub-row b { font-weight: 700; color: var(--ink); }
 .wv-dot-sep { color: var(--ink-3); opacity: 0.6; }
