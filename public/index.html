@@ -878,7 +878,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <label class="sub-row" id="wpCapRow"><span>Viewers at once <em>about 2.5 Mbps of upload each</em></span><select class="input sm" id="wpCap"><option value="3">3</option><option value="6">6</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
               </div>
               <label class="toggle-row"><span><b>Live chat</b><small>Viewer messages land in your chat.</small></span><input type="checkbox" class="toggle" id="wpChat" role="switch"></label>
-              <label class="toggle-row"><span><b>Watch link on stream</b><small>A small badge so platform viewers find your page.</small></span><input type="checkbox" class="toggle" id="wpBadge" role="switch"></label>
+              <label class="toggle-row"><span><b>Watch link on stream</b><small>A small badge so platform viewers find your page. Drawn only while you&rsquo;re live to YouTube, Twitch or another destination.</small></span><input type="checkbox" class="toggle" id="wpBadge" role="switch"></label>
               <label class="toggle-row"><span><b>Voice questions</b><small>Viewers record a question; you play it or delete it.</small></span><input type="checkbox" class="toggle" id="wpVoice" role="switch"></label>
             </div></details>
 
@@ -1412,6 +1412,36 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel host-only" data-panel="gaming" hidden>
         <header class="panel-head"><h2>Gaming</h2><span class="panel-meta hint" id="queueCount"></span></header>
         <div class="panel-body form" id="queueSec">
+          <details class="psec" data-sec="gaming-source" open id="gmSourceSec"><summary><b>Add your game</b><span class="hint" id="gmSourceState">no game source yet</span></summary><div class="psec-body">
+            <div class="gm-action-grid" id="gmSourceActions">
+              <button type="button" class="gm-act-btn" data-gmsrc="window"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Game window</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="card"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-video"/></svg><span>Capture card</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="tab"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-monitor"/></svg><span>Cloud gaming tab</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="stop" id="gmSourceStop" hidden><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-square"/></svg><span>Stop the game feed</span></button>
+            </div>
+            <div class="gm-card-pick" id="gmCardPick" hidden>
+              <label class="fld"><span>Capture card</span><select class="input sm" id="gmCardSelect" aria-label="Capture card"></select></label>
+              <div class="row"><button type="button" class="btn sm primary" id="gmCardGo">Use this device</button><button type="button" class="btn sm ghost" id="gmCardCancel">Cancel</button></div>
+            </div>
+            <p class="hint" id="gmSourceHint">PS5: turn off HDCP in Settings &rarr; System &rarr; HDMI.</p>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-perf" open><summary><b>Performance</b><span class="hint num" id="gmPerfState">idle</span></summary><div class="psec-body">
+            <div class="gm-perf" id="gmPerf">
+              <div class="gm-perf-cell"><span>Output</span><b class="num" id="gmPerfFps">&mdash;</b></div>
+              <div class="gm-perf-cell"><span>Dropped</span><b class="num" id="gmPerfDrop">&mdash;</b></div>
+              <div class="gm-perf-cell gm-perf-wide"><span>Encoder</span><b id="gmPerfLimit">&mdash;</b></div>
+            </div>
+            <label class="toggle-row"><span><b>Game first</b><small>While a game is on, the studio spends less on its own extras (camera effects, the ambient glow) so frames go to the game.</small></span><input type="checkbox" class="toggle" id="gmGameFirst" role="switch"></label>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-audio" open><summary><b>Game &amp; mic audio</b><span class="hint">levels going out</span></summary><div class="psec-body">
+            <div class="fld"><span>Game</span><div class="meter"><i id="gmGameLevel"></i></div></div>
+            <div class="fld"><span>Microphone</span><div class="meter"><i id="gmMicLevel"></i></div></div>
+            <label class="toggle-row"><span><b>Duck game when I talk</b><small>Drops the game&rsquo;s sound while you speak, then brings it back.</small></span><input type="checkbox" class="toggle" id="gmDuckGame" role="switch"></label>
+            <p class="hint empty-note" id="gmAudioHint">Share a game with its sound and both levels show here.</p>
+          </div></details>
+
           <details class="psec" data-sec="gaming-quick" open><summary><b>Quick stream actions</b><span class="hint">1-click cuts &amp; hype</span></summary><div class="psec-body">
             <div class="gm-action-grid" id="gmQuickActions">
               <button type="button" class="gm-act-btn" data-gm="share-game"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Share game</span></button>
@@ -1420,6 +1450,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button type="button" class="gm-act-btn" data-gm="predict"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-bar-chart-2"/></svg><span>Prediction poll</span></button>
               <button type="button" class="gm-act-btn" data-gm="scene-game"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-layout-dashboard"/></svg><span>Game + Cam</span></button>
               <button type="button" class="gm-act-btn" data-gm="brb"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-clock"/></svg><span>BRB screen</span></button>
+            </div>
+            <div class="gm-presets" id="gmPredictPresets" role="group" aria-label="One-tap predictions">
+              <span class="gm-presets-l">Prediction</span>
+              <button type="button" class="btn sm ghost" data-gmpredict="Win this round?">Win this round?</button>
+              <button type="button" class="btn sm ghost" data-gmpredict="Survive the boss?">Survive the boss?</button>
+              <button type="button" class="btn sm ghost" data-gmpredict="Beat the time?">Beat the time?</button>
             </div>
             <div class="gm-sfx-row" id="gmHypeSfx">
               <button type="button" class="btn sm ghost" data-gmsfx="airhorn">Airhorn</button>
@@ -1627,6 +1663,33 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <button type="button" class="ctk-stage-btn" id="ctrlTickStage" disabled>Stage</button>
                 </div>
               </section>
+
+              <!-- Gaming view: the show's own moments, for a host whose eyes are on the game -->
+              <details class="psec ctrl-psec ctrl-gaming" id="ctrlGaming" data-sec="ctrl-gaming" open hidden aria-label="Gaming">
+                <summary><b>Gaming</b><span class="hint num" id="ctrlGmHype">Hype &mdash;</span></summary>
+                <div class="psec-body">
+                  <div class="cgm-hype"><i id="ctrlGmHypeBar"></i></div>
+                  <div class="cgm-block" id="ctrlGmQueueBlock">
+                    <div class="cgm-head"><span>Next up</span><em class="num" id="ctrlGmQueueMeta">line closed</em></div>
+                    <b class="cgm-name" id="ctrlGmQueueName">Nobody waiting</b>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmCall">Call next <kbd>N</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmPass">Pass <kbd>P</kbd></button>
+                    </div>
+                  </div>
+                  <div class="cgm-block" id="ctrlGmPollBlock">
+                    <div class="cgm-head"><span id="ctrlGmPollKind">Prediction</span><em class="num" id="ctrlGmPollMeta"></em></div>
+                    <b class="cgm-name" id="ctrlGmPollQ">No prediction open</b>
+                    <div class="cgm-opts" id="ctrlGmPollOpts"></div>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmLock">Lock <kbd>L</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmClip">Clip that <kbd>C</kbd></button>
+                    </div>
+                  </div>
+                  <ul class="cgm-chat" id="ctrlGmChat" aria-label="Newest chat"></ul>
+                  <p class="cgm-keys" id="ctrlGmKeys">Keys while this window has focus: <kbd>N</kbd> call next &middot; <kbd>P</kbd> pass &middot; <kbd>L</kbd> lock &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> resolve &middot; <kbd>C</kbd> clip</p>
+                </div>
+              </details>
 
               <!-- 3D Tactile Transport Pads -->
               <details class="psec ctrl-psec" data-sec="ctrl-remote" open aria-label="Live transport">

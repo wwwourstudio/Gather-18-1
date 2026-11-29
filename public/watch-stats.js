@@ -69,7 +69,7 @@ export function createStatsHud(app) {
 
     btn.classList.remove('off');
     try {
-      let rtt = 0, buf = 0, vBytes = 0, aBytes = 0, ts = 0, vw = 0, vh = 0, fps = 0, lost = 0, recvd = 0, jitter = 0, codecId = '';
+      let rtt = 0, buf = 0, vBytes = 0, aBytes = 0, ts = 0, vw = 0, vh = 0, fps = 0, decoded = 0, lost = 0, recvd = 0, jitter = 0, codecId = '';
       const codecs = new Map();
       const stats = await pc.getStats();
       stats.forEach((r) => {
@@ -81,6 +81,7 @@ export function createStatsHud(app) {
           vw = r.frameWidth || W.direct.video?.videoWidth || 0;
           vh = r.frameHeight || W.direct.video?.videoHeight || 0;
           fps = r.framesPerSecond || 0;
+          decoded = r.framesDecoded || 0;
           lost = r.packetsLost || 0;
           recvd = r.packetsReceived || 0;
           jitter = r.jitter || 0;
@@ -95,12 +96,20 @@ export function createStatsHud(app) {
       if (W.statsPrev && ts > W.statsPrev.ts && totalBytes >= W.statsPrev.bytes) {
         bps = ((totalBytes - W.statsPrev.bytes) * 8) / ((ts - W.statsPrev.ts) / 1000);
       }
-      W.statsPrev = { bytes: totalBytes, ts };
+      // The frame rate actually delivered to this viewer, averaged over the tick: framesPerSecond is an
+      // instantaneous reading and dips hard on a still picture, so prefer the decoded-frame delta.
+      let realFps = fps;
+      if (W.statsPrev && ts > W.statsPrev.ts && decoded >= (W.statsPrev.decoded || 0)) {
+        const d = (decoded - (W.statsPrev.decoded || 0)) / ((ts - W.statsPrev.ts) / 1000);
+        if (d > 0) realFps = d;
+      }
+      W.statsPrev = { bytes: totalBytes, ts, decoded };
 
       const d = rtt / 2 + buf + 0.05;
 
       const bitrateTxt = bps >= 1_000_000 ? `${(bps / 1_000_000).toFixed(1)} Mbps` : bps > 0 ? `${Math.round(bps / 1000)} kbps` : 'Syncing…';
-      const resTxt = vh ? `${vh}p${fps ? Math.round(fps) : ''}` : vw ? `${vw}px` : 'Live';
+      const fpsTxt = realFps ? `${Math.round(realFps)}` : '';
+      const resTxt = vh ? `${vh}p${fpsTxt}` : vw ? `${vw}px` : 'Live';
       const lossPct = recvd + lost > 0 ? ((lost / (recvd + lost)) * 100).toFixed(1) : '0.0';
       const codecName = codecs.get(codecId) || 'VP8/VP9';
 
@@ -109,7 +118,7 @@ export function createStatsHud(app) {
       $('#wHudMode').textContent = 'Direct WebRTC';
       $('#wStatBitrate').textContent = bitrateTxt;
       $('#wStatLatency').textContent = `${Math.round(d * 1000)} ms (${d.toFixed(1)}s)`;
-      $('#wStatRes').textContent = vh && vw ? `${vw}×${vh}${fps ? ` @ ${Math.round(fps)}fps` : ''}` : resTxt;
+      $('#wStatRes').textContent = vh && vw ? `${vw}×${vh}${fpsTxt ? ` @ ${fpsTxt} fps` : ''}` : resTxt;
       $('#wStatLoss').textContent = `${lossPct}% · ${Math.round(jitter * 1000)}ms`;
       $('#wStatCodec').textContent = codecName.toUpperCase();
     } catch {}

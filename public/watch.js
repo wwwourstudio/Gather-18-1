@@ -3,6 +3,7 @@
 // Live Chat Mood Meter synced with reactions, Consolidated Stage Tab, and 30s Clip Studio.
 import { configureGoogle, googleConfigured, googleSignInToken } from './google.js';
 import { cssEsc, replaceKids } from './ui.js';
+import { hypeReading } from './hype.js';
 import { createWatchHub } from './watch-hub.js';
 import { createClipStudio } from './watch-clip.js';
 import { createWatchParty } from './watch-party.js';
@@ -141,94 +142,34 @@ function clockText(since) {
 }
 
 // ---------------------------------------------------------------- Live Chat Mood Meter synced with viewer reactions
-const MOOD_POS = new Set([
-  'love', 'loved', 'loving', 'great', 'awesome', 'amazing', 'fire', 'nice', 'good', 'cool', 'best',
-  'congrats', 'congratulations', 'happy', 'thanks', 'thank', 'helpful', 'brilliant', 'insane', 'w',
-  'gg', 'pog', 'poggers', 'hype', 'hyped', 'lfg', 'letsgo', 'yes', 'yay', 'wow', 'beautiful',
-  'clean', 'genius', 'super', 'excited', 'fun', 'enjoying', 'enjoyed', 'fav', 'favorite', 'respect',
-  'clap', 'gem', 'goat', 'agreed', 'agree', 'true', 'facts', 'solid', 'epic', 'clutch', 'perfect',
-  'incredible', 'unreal', 'sweet', 'dope', 'sick', 'lit', 'valid', 'smart', 'sharp', 'bright',
-  'kind', 'welcome', 'cheers', 'bravo', 'win', 'winning', 'hilarious', 'funny', 'lmao', 'lol',
-]);
-const MOOD_NEG = new Set([
-  'bad', 'hate', 'hated', 'worst', 'boring', 'awful', 'terrible', 'broken', 'lag', 'laggy', 'lagging',
-  'muted', 'echo', 'glitch', 'glitching', 'bug', 'trash', 'cringe', 'sad', 'angry', 'mad', 'annoying',
-  'dislike', 'confusing', 'confused', 'lost', 'ugly', 'slow', 'fail', 'failed', 'scam', 'fake', 'l',
-  'stop', 'ugh', 'yikes', 'mid', 'awkward', 'unwatchable', 'toxic', 'spam', 'wrong', 'weak', 'sucks',
-  'horrible', 'disappointed', 'rip', 'dead', 'freeze', 'frozen', 'stutter', 'noisy', 'loud',
-]);
-const MOOD_NEGATORS = new Set(['not', 'no', 'never', 'dont', "don't", 'cant', "can't", 'isnt', "isn't", 'wasnt', "wasn't", 'didnt', "didn't", 'hardly', 'barely']);
-const MOOD_BOOST = new Set(['so', 'very', 'super', 'really', 'extremely', 'totally', 'mega', 'ultra', 'hella', 'incredibly', 'absolutely']);
-const MOOD_EMOJI_POS = /[\u{2764}\u{1F9E1}\u{1F49B}\u{1F49A}\u{1F499}\u{1F49C}\u{1FA77}\u{1F90D}\u{1F525}\u{1F44F}\u{1F389}\u{1F64C}\u{1F973}\u{1F60D}\u{1F929}\u{1F604}\u{1F601}\u{1F60A}\u{1F602}\u{1F923}\u{1F4AF}\u{2728}\u{1F680}\u{1F44D}\u{1F64F}\u{1FAF6}\u{1F496}\u{1F3B6}\u{1F451}\u{1F3C6}]/gu;
-const MOOD_EMOJI_NEG = /[\u{1F621}\u{1F92C}\u{1F44E}\u{1F494}\u{1F62D}\u{1F622}\u{1F61E}\u{1F614}\u{1F612}\u{1F644}\u{1F624}\u{1F922}\u{1F92E}\u{1F480}\u{1F629}\u{1F62B}\u{1F616}]/gu;
-
-function scoreMessageSentiment(text, meta = {}) {
-  const s = String(text || '');
-  let raw = meta.paid ? 0.55 : 0;
-  const posE = (s.match(MOOD_EMOJI_POS) || []).length;
-  const negE = (s.match(MOOD_EMOJI_NEG) || []).length;
-  raw += posE * 0.7 - negE * 0.8;
-  const words = s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    let hit = MOOD_POS.has(w) ? 1 : MOOD_NEG.has(w) ? -1 : 0;
-    if (!hit) continue;
-    const prev = i > 0 ? words[i - 1] : '';
-    const prev2 = i > 1 ? words[i - 2] : '';
-    if (MOOD_BOOST.has(prev)) hit *= 1.35;
-    if (MOOD_NEGATORS.has(prev) || MOOD_NEGATORS.has(prev2)) hit *= -0.8;
-    raw += hit;
-  }
-  const exclaims = Math.min(3, (s.match(/!/g) || []).length);
-  if (raw > 0) raw += exclaims * 0.12;
-  else if (raw < 0) raw -= exclaims * 0.1;
-  return Math.tanh(raw * 0.65);
-}
-
+// The reading itself lives in ./hype.js, so the studio's Gaming view shows the same number.
+// One word for one number: the meter, its percentage and the button next to it all say "Hype".
+// The richer reading (Upbeat, Tense, …) stays in the subtitle, where it has room to mean something.
 function syncMoodUI(state, label, pct, metaText) {
-  const shortLbl = state === 'idle' ? 'Calm' : label;
   const rm = $('#wRoomMeter');
   if (rm) rm.dataset.mood = state;
-  if ($('#wRoomLvl')) $('#wRoomLvl').textContent = shortLbl;
+  if ($('#wRoomLvl')) $('#wRoomLvl').textContent = 'Hype';
   if ($('#wRoomPct')) $('#wRoomPct').textContent = `${pct}%`;
   if ($('#wRoomBar')) $('#wRoomBar').style.width = `${pct}%`;
   if ($('#wRoomTrack')) $('#wRoomTrack').setAttribute('aria-valuenow', String(pct));
-  if ($('#wRoomMeta') && metaText) $('#wRoomMeta').textContent = metaText;
+  const meta = $('#wRoomMeta');
+  if (meta && metaText) { meta.textContent = metaText.text; meta.title = metaText.detail || ''; meta.hidden = false; }
 }
+/**
+ * The subtitle carries the reading the big number no longer does, and names the top of the scale, so
+ * "Hype 50%" is half of something the viewer can see. What fed it (messages, reactions) is the tooltip.
+ */
+const moodMeta = (label, pct, parts) => ({
+  text: `${label} · ${pct >= 100 ? 'as loud as this room reads' : '100% is the loudest this room reads'}`,
+  detail: parts || 'Live energy from chat velocity & reactions',
+});
 
 function renderMoodMeter(info) {
-  const rm = $('#wRoomMeter');
-  if (!rm) return;
-  const items = (info?.chat || W.recentChat || []).filter((m) => m && !W.muted.has(String(m.name).toLowerCase())).slice(-30);
-  const reacts = info?.reacts || {};
-  const reactTotal = Object.values(reacts).reduce((a, b) => a + b, 0);
-  const hypeFactor = Math.min(1, (reactTotal + W.reactMomentum) / 25);
-
-  if (!items.length && reactTotal === 0 && W.reactMomentum === 0) {
-    syncMoodUI('idle', 'Calm', 50, 'Live energy synced with chat velocity & reactions');
-    return;
-  }
-
-  let weighted = 0, wSum = 0, pos = 0;
-  for (let i = 0; i < items.length; i++) {
-    const sc = scoreMessageSentiment(items[i].text, items[i]);
-    if (sc >= 0.2) pos++;
-    const w = Math.pow(0.92, items.length - 1 - i);
-    weighted += sc * w;
-    wSum += w;
-  }
-  const chatAvg = wSum ? weighted / wSum : 0;
-  const chatPct = Math.round(((chatAvg + 1) / 2) * 100);
-  const reactWeight = items.length ? Math.min(0.45, 0.15 + hypeFactor * 0.3) : 1;
-  const reactPct = Math.round(58 + hypeFactor * 40);
-  const pct = Math.max(0, Math.min(100, Math.round(chatPct * (1 - reactWeight) + reactPct * reactWeight)));
-
-  const state = pct >= 76 ? 'hype' : pct >= 60 ? 'warm' : pct >= 44 ? 'steady' : pct >= 28 ? 'mixed' : 'tense';
-  const label = { hype: 'Hyped 🔥', warm: 'Upbeat', steady: 'Steady', mixed: 'Mixed', tense: 'Tense' }[state];
-  const parts = [];
-  if (items.length) parts.push(`${items.length} msg${items.length === 1 ? '' : 's'} (${pos} positive)`);
-  if (reactTotal + W.reactMomentum > 0) parts.push(`${reactTotal + Math.round(W.reactMomentum)} reactions`);
-  syncMoodUI(state, label, pct, parts.join(' · ') || 'Live energy synced with chat velocity & reactions');
+  const chat = (info?.chat || W.recentChat || []).filter((m) => m && !W.muted.has(String(m.name).toLowerCase()));
+  const r = hypeReading({ chat, reacts: info?.reacts || {}, momentum: W.reactMomentum });
+  W.hype = r.pct; // the game strip and the moments timeline read the same number
+  if (!$('#wRoomMeter')) return;
+  syncMoodUI(r.idle ? 'idle' : r.state, r.label, r.pct, moodMeta(r.label, r.pct, r.parts));
 }
 
 // ---------------------------------------------------------------- feed (adaptive fast polling for crisp live chat)
@@ -247,8 +188,86 @@ async function poll() {
   setTimeout(poll, document.hidden ? 8000 : active ? 750 : 2000);
 }
 
+// ---------------------------------------------------------------- the show's moments so far
+// Markers for the things worth going back to: a clip someone took, the room spiking, a prediction
+// landing. They come off the feed this page already polls and the Catch-up recap it already fetches;
+// nothing new is stored on the server. Tapping one seeks when the player has a replay to seek in,
+// and otherwise opens Catch-up at that moment, which is where the detail lives.
+W.moments = [];
+const MOMENT_KINDS = { clip: '✂️ Clip', hype: '🔥 Room spiked', predict: '🔮 Prediction settled', super: '💵 Super chat', bounty: '🎯 Challenge', caption: '🎙 On mic', chat: '💬 Chat' };
+function addMoment(kind, title, ts = Date.now(), extra = {}) {
+  if (W.moments.some((m) => m.kind === kind && Math.abs(m.ts - ts) < 2000 && m.title === title)) return null;
+  const m = { kind, title, ts, ...extra };
+  W.moments.push(m);
+  W.moments.sort((a, b) => a.ts - b.ts);
+  if (W.moments.length > 40) W.moments.splice(0, W.moments.length - 40);
+  renderTimeline();
+  return m;
+}
+window.__gatherAddMoment = addMoment;
+/** What this poll of the feed added to the timeline. Pure enough to drive from a synthetic feed in tests. */
+function recordMoments(info) {
+  const hype = W.hype || 0;
+  // A spike is the room crossing into "hyped" after having been below it, not every poll while loud.
+  if (hype >= 76 && !W.hypeHigh) { W.hypeHigh = true; addMoment('hype', `Room hit ${hype}% hype`); }
+  if (hype < 68) W.hypeHigh = false;
+  const p = info?.poll;
+  if (p && p.kind === 'predict' && p.answer >= 0 && W.lastSettled !== p.id) {
+    W.lastSettled = p.id;
+    addMoment('predict', `${p.q} → ${p.opts?.[p.answer] || 'settled'}`);
+  }
+  for (const m of W.catchup || []) {
+    if (!m?.ts || W.moments.some((x) => x.ts === m.ts && x.kind === m.kind)) continue;
+    addMoment(m.kind, m.title || MOMENT_KINDS[m.kind] || 'Moment', m.ts, { detail: m.detail || '' });
+  }
+}
+window.__gatherRecordMoments = recordMoments;
+window.__gatherWatch = W; // the tests drive the same state the page renders from
+/** A replay or DVR source to seek in, if this player has one. */
+const seekable = () => {
+  const v = W.direct.video;
+  try { return v && v.seekable && v.seekable.length && v.seekable.end(0) - v.seekable.start(0) > 5 ? v : null; } catch { return null; }
+};
+function renderTimeline() {
+  const box = $('#wTimeline'), bar = $('#wTimelineBar');
+  if (!box || !bar) return;
+  const list = W.moments;
+  box.hidden = W.modeType !== 'gamer' || !list.length;
+  if (box.hidden) return;
+  const first = list[0].ts, last = Math.max(Date.now(), list[list.length - 1].ts);
+  const span = Math.max(60000, last - first);
+  const key = list.map((m) => `${m.kind}:${m.ts}`).join('|');
+  if (bar.dataset.k === key) return;
+  bar.dataset.k = key;
+  replaceKids(bar, ...list.map((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wv-tl-m';
+    b.dataset.kind = m.kind;
+    b.style.left = Math.max(0, Math.min(100, ((m.ts - first) / span) * 100)) + '%';
+    const when = new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    b.title = `${MOMENT_KINDS[m.kind] || 'Moment'} · ${when}\n${m.title}`;
+    b.setAttribute('aria-label', `${MOMENT_KINDS[m.kind] || 'Moment'} at ${when}: ${m.title}`);
+    b.onclick = () => openMoment(m);
+    return b;
+  }));
+  const note = $('#wTimelineNote');
+  if (note) note.textContent = seekable() ? 'Tap a marker to jump back' : 'Tap a marker to catch up on it';
+}
+function openMoment(m) {
+  const v = seekable();
+  if (v) {
+    const back = (Date.now() - m.ts) / 1000;
+    try { v.currentTime = Math.max(v.seekable.start(0), v.currentTime - back); return; } catch {}
+  }
+  $('[data-sc-tab="catchup"]')?.click(); // the dock's own Catch-up tab, where the detail already lives
+  $('#wShowcaseCard')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  toast(`${MOMENT_KINDS[m.kind] || 'Moment'}: ${m.title}`);
+}
+
 function render(info) {
   if (info.found) {
+    W.feedAt = Date.now();
     if (W.ended) setTimeout(startDirect, 0);
     W.last = { title: info.title, host: info.host, watch: info.watch, links: info.live?.links?.length ? info.live.links : W.last?.links || [] };
     W.ended = false;
@@ -316,6 +335,7 @@ function render(info) {
   updateStageStatus(info);
   renderHype(info);
   renderMoodMeter(info);
+  recordMoments(info);
   renderVertical(info);
   renderCaps(info);
   renderSources(info);
@@ -698,12 +718,24 @@ $('#wVol').oninput = (e) => { const v = W.direct.video; if (!v) return; v.volume
 $('#wPip').hidden = !document.pictureInPictureEnabled;
 $('#wPip').onclick = async () => { try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await W.direct.video?.requestPictureInPicture(); } catch {} };
 
-function setTheater(on) {
+function setTheater(on, remember = false) {
   const next = typeof on === 'boolean' ? on : !$('#wv').classList.contains('theater');
   $('#wv').classList.toggle('theater', next);
   $('#wTheaterBtn')?.setAttribute('aria-pressed', String(next));
+  if (remember) store.set('wTheater', next);
 }
-if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater();
+if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater(null, true);
+/**
+ * A gaming show is the picture: on a desktop it opens in theater mode the first time. Once the viewer
+ * uses the theater button (or Escape) their choice is kept and wins from then on, on every show.
+ */
+function applyModeTheater(type) {
+  if (type !== 'gamer' || W.theaterApplied) return;
+  W.theaterApplied = true;
+  const pref = store.get('wTheater', null);
+  const desktop = innerWidth >= 1024 && matchMedia('(pointer: fine)').matches;
+  if (typeof pref === 'boolean' ? pref : desktop) setTheater(true);
+}
 
 $('#wFull').onclick = () => {
   if (document.fullscreenElement) return document.exitFullscreen();
@@ -727,7 +759,7 @@ addEventListener('keydown', (e) => {
     if (!$('#wStatsPop').hidden) toggleStatsPop(false);
     if ($('#wKeysPop') && !$('#wKeysPop').hidden) toggleKeysPop(false);
     if (!$('#wDrawerWrap').hidden) openHostDrawer(false);
-    if ($('#wv').classList.contains('theater') && !document.fullscreenElement) setTheater(false);
+    if ($('#wv').classList.contains('theater') && !document.fullscreenElement) setTheater(false, true);
   }
 });
 
@@ -970,7 +1002,7 @@ function setReward(r) {
   $$('.wv-reward').forEach((b) => b.classList.toggle('on', b.dataset.reward === W.reward));
 }
 async function refreshXp() {
-  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to earn'; return; }
+  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to keep your XP'; return; }
   try { const r = await api('wxp', creds()); W.serverXp = r.xp; $('#wXpServer').textContent = `${r.xp.toLocaleString()} XP`; } catch {}
 }
 async function spendReward(text) {
@@ -1443,6 +1475,18 @@ setInterval(() => {
     const ms = Number(el.dataset.until) - Date.now();
     el.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} left` : 'ended';
   }
+  // The countdown ring on a gaming show's prediction: the same clock, drawn as a circle emptying.
+  for (const el of $$('[data-ring]')) {
+    const until = Number(el.dataset.ring), from = Number(el.dataset.ringFrom) || until;
+    const span = Math.max(1, until - from), left = Math.max(0, until - Date.now());
+    const frac = Math.max(0, Math.min(1, left / span));
+    const go = el.querySelector('.wv-ring-go');
+    if (go) go.style.strokeDashoffset = String((1 - frac) * 100.5);
+    el.classList.toggle('soon', left > 0 && left < 10000);
+    const n = el.querySelector('b');
+    // Three digits don't fit in the ring: minutes until the last one, then a second count.
+    if (n) n.textContent = left <= 0 ? '0' : left >= 60000 ? `${Math.ceil(left / 60000)}m` : String(Math.ceil(left / 1000));
+  }
 }, 1000);
 
 W.votes = store.get('votes:' + code, {});
@@ -1467,19 +1511,64 @@ function renderPollCard(info, box = $('#wCards')) {
     list.append(b);
   });
   fresh.append(k, q, list);
-  if (box.id === 'wModePoll' && p.kind === 'predict') fresh.append(wagerRow(p, open && mine == null));
-  if (p.kind === 'predict' && p.answer >= 0 && mine != null) { const res = document.createElement('small'); res.textContent = mine === p.answer ? '🎉 You called it!' : 'Not this time.'; fresh.append(res); }
+  if (box.id === 'wModePoll' && p.kind === 'predict') {
+    // A gaming show's prediction is a moment, not a form: big outcomes, a ring counting down to the
+    // lock, what you have riding on it, and what it paid once it settles. XP only — nothing here
+    // touches money, and the wager row only ever offers XP the viewer already has.
+    fresh.classList.add('wv-pred');
+    const ring = document.createElement('span');
+    ring.className = 'wv-pred-ring';
+    ring.dataset.ring = p.until;
+    ring.dataset.ringFrom = p.ringFrom || (open ? Date.now() : p.until);
+    ring.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="wv-ring-bg" cx="18" cy="18" r="16"/><circle class="wv-ring-go" cx="18" cy="18" r="16"/></svg><b class="num"></b>';
+    ring.hidden = !open;
+    k.append(ring);
+    fresh.append(wagerRow(p, open && mine == null));
+    const w = W.wagers[p.id];
+    if (w && p.answer < 0) {
+      const stake = document.createElement('small');
+      stake.className = 'wv-pred-stake';
+      stake.textContent = w.stake ? `${w.stake} XP on “${p.opts[w.opt]}”` : `Called “${p.opts[w.opt]}” · no XP staked`;
+      fresh.append(stake);
+    }
+    if (p.answer >= 0 && mine != null) {
+      const won = mine === p.answer, paid = won ? (w?.stake || 0) * 2 + 25 : -(w?.stake || 0);
+      const res = document.createElement('div');
+      res.className = 'wv-pred-paid' + (won ? ' win' : '');
+      res.append(
+        Object.assign(document.createElement('b'), { className: 'num', textContent: `${paid > 0 ? '+' : ''}${paid} XP` }),
+        Object.assign(document.createElement('span'), { textContent: won ? 'You called it' : `“${p.opts[p.answer]}” took it` }),
+      );
+      fresh.append(res);
+    }
+  } else if (p.kind === 'predict' && p.answer >= 0 && mine != null) {
+    const res = document.createElement('small'); res.textContent = mine === p.answer ? '🎉 You called it!' : 'Not this time.'; fresh.append(res);
+  }
   if (card) card.replaceWith(fresh); else box.append(fresh);
 }
 
 W.queued = store.get('queued:' + code, false);
+/** "about 6 min", from however long this host's turns actually run. Empty until there's an average. */
+function waitText(place, turnAvg) {
+  if (!turnAvg || place < 1) return '';
+  const mins = Math.round((place * turnAvg) / 60000);
+  if (mins < 1) return 'any minute now';
+  return `about ${mins} min`;
+}
+window.__gatherWaitText = waitText; // the tests read the same wording a viewer sees
 function renderQueueCard(info, box = $('#wCards')) {
   const qi = info.queue, card = box.querySelector('[data-card="queue"]');
   if (!qi?.open && !W.called) { card?.remove(); if (!qi?.open) W.queued = false; return; }
-  const ahead = W.queued && sess ? Math.max(0, (qi.up || []).indexOf(sess.name)) : 0;
-  const key = JSON.stringify([qi.size, W.queued, W.called, ahead]);
+  const up = qi.up || [];
+  const myIdx = W.queued && sess ? up.indexOf(sess.name) : -1;
+  const place = myIdx >= 0 ? myIdx + 1 : 0; // 1 is next to be called
+  const ahead = Math.max(0, place - 1);
+  // One ping when the line gets short, not one on every poll.
+  if (place === 2 && W.lastPlace !== 2) toast('🎮 You’re up next — one more turn to go.');
+  if (place > 0) W.lastPlace = place; else W.lastPlace = 0;
+  const key = JSON.stringify([qi.size, W.queued, W.called, place, info.watch?.turnAvg || 0]);
   if (card?.dataset.key === key) return;
-  const c = document.createElement('div'); c.className = 'wv-card' + (W.called ? ' up' : ''); c.dataset.card = 'queue'; c.dataset.key = key;
+  const c = document.createElement('div'); c.className = 'wv-card' + (W.called ? ' up' : place === 1 ? ' turn' : ''); c.dataset.card = 'queue'; c.dataset.key = key;
   const k = document.createElement('div'); k.className = 'k'; k.append(Object.assign(document.createElement('span'), { textContent: '🎮 Play with the streamer' }), Object.assign(document.createElement('span'), { textContent: `${qi.size} in line` }));
   c.append(k);
   if (W.called) {
@@ -1487,10 +1576,20 @@ function renderQueueCard(info, box = $('#wCards')) {
     const go = document.createElement('a'); go.className = 'btn wv-buy'; go.href = '/c/' + code; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Join the stage';
     c.append(b, go);
   } else if (W.queued) {
-    const b = document.createElement('span'); b.textContent = ahead ? `You’re in line · ${ahead} ahead of you` : 'You’re in line. We’ll ping you when you’re up.';
+    const wait = waitText(ahead, info.watch?.turnAvg);
+    if (place === 1) {
+      c.append(Object.assign(document.createElement('b'), { className: 'wv-q-turn', textContent: 'Your turn — you’re first in line' }),
+        Object.assign(document.createElement('span'), { textContent: 'Stay on this page: the streamer calls you next and a Join the stage button appears here.' }));
+    } else {
+      const line = document.createElement('div'); line.className = 'wv-q-place';
+      line.append(Object.assign(document.createElement('b'), { className: 'num', textContent: place ? `#${place}` : '—' }),
+        Object.assign(document.createElement('span'), { textContent: place ? `in the line${ahead ? ` · ${ahead} ahead of you` : ''}` : 'You’re in line. We’ll ping you when you’re up.' }));
+      if (wait) line.append(Object.assign(document.createElement('em'), { textContent: wait }));
+      c.append(line);
+    }
     const leave = document.createElement('button'); leave.type = 'button'; leave.className = 'btn sm ghost'; leave.textContent = 'Leave the line';
-    leave.onclick = async () => { W.queued = false; store.set('queued:' + code, false); try { await api('wsend', { ...creds(), type: 'unqueue' }); } catch {} renderInteractive(W.info); };
-    c.append(b, leave);
+    leave.onclick = async () => { W.queued = false; store.set('queued:' + code, false); W.lastPlace = 0; try { await api('wsend', { ...creds(), type: 'unqueue' }); } catch {} renderInteractive(W.info); };
+    c.append(leave);
   } else {
     const f = document.createElement('div'); f.className = 'wv-q';
     const inp = document.createElement('input'); inp.className = 'input'; inp.placeholder = 'Your gamertag'; inp.maxLength = 20; inp.value = store.get('gamertag', '');
@@ -1525,7 +1624,7 @@ function renderArena(...args) { return deck.renderArena(...args); }
 const party = createWatchParty({
   $, $$, code, ACCT, W, store, get sess() { return sess; }, api, creds, toast, updateStageStatus, money,
   MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, awardXp,
-  settleWagers, renderArena, sendReact
+  settleWagers, renderArena, sendReact, handleSubClick, applyModeTheater
 });
 function renderPartyMe(...args) { return party.renderPartyMe(...args); }
 function renderParty(...args) { return party.renderParty(...args); }
@@ -2305,6 +2404,8 @@ async function loadCatchup() {
       updEl.textContent = `Updated ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     }
     const moments = Array.isArray(r.moments) ? r.moments : [];
+    W.catchup = moments; // the timeline under the player reads the same recap, not a second store
+    recordMoments(W.info);
     if (cntEl) cntEl.textContent = `${moments.length} ${moments.length === 1 ? 'moment' : 'moments'}`;
 
     const wrap = document.createElement('div');

@@ -10,7 +10,7 @@ export function createAudience(app) {
     audioCtx, mixInMedia, api, creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, chatShell,
     uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
     playScVoice, elementsCopy, freeSpot, acct, acctApi, setUser, openAccount, parseHashtags,
-    rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime
+    rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime, gameSourceActive
   } = app;
   // ---------------------------------------------------------------- the public watch page (/w/<studio>)
   // Viewers watch the program straight from this browser over WebRTC (no platform in between), chat, react, send
@@ -32,12 +32,32 @@ export function createAudience(app) {
       .then((r) => !!(r.supported && r.powerEfficient)).catch(() => false)) || Promise.resolve(false);
     return hwH264Cache;
   }
+  /**
+   * The one place that decides the program's frame rate and the encoder's trade-offs. With a game source
+   * (a shared game window, a capture card or a cloud-gaming tab — app.js gameSourceActive) the picture is
+   * captured and sent at 60 fps and frames win over resolution; a camera-only show stays at 30 and sharp.
+   * `q` is the quality a viewer picked on their player (720 / 480 / 360).
+   */
+  function videoProfile(q) {
+    const game = gameSourceActive();
+    const scale = { 720: 1, 480: 1.5, 360: 2 }[q] || 1;
+    return {
+      game,
+      captureFps: game ? 60 : 30,
+      contentHint: game ? 'motion' : 'detail',
+      maxFramerate: game ? 60 : 30,
+      maxBitrate: Math.round((game ? 4_000_000 : 2_500_000) / scale / scale),
+      scaleResolutionDownBy: scale,
+      degradationPreference: game ? 'maintain-framerate' : 'maintain-resolution',
+    };
+  }
+  window.__gatherVideoProfile = videoProfile; // the tests read the same answer the senders are given
   function programTracks() {
     audioCtx();
-    const fps = S.local.pres?.game ? 60 : 30;
+    const { captureFps: fps, contentHint } = videoProfile();
     if (!programStream || programStream.fps !== fps || programStream.getVideoTracks()[0]?.readyState !== 'live') { programStream = canvas.captureStream(fps); programStream.fps = fps; }
     // The program is text, slides and faces: tell the encoder sharpness matters more than smoothness (games: motion).
-    const vt = programStream.getVideoTracks()[0]; if (vt) vt.contentHint = S.local.pres?.game ? 'motion' : 'detail';
+    const vt = programStream.getVideoTracks()[0]; if (vt) vt.contentHint = contentHint;
     return [programStream.getVideoTracks()[0], app.recDest?.stream.getAudioTracks()[0]].filter(Boolean);
   }
   async function viewerWant(vid) {
@@ -84,21 +104,23 @@ export function createAudience(app) {
     try { if (d.sdp) await v.pc.setRemoteDescription(d.sdp.type === 'answer' ? { type: 'answer', sdp: fastStart(d.sdp.sdp) } : d.sdp); else if (d.candidate) await v.pc.addIceCandidate(d.candidate).catch(() => {}); }
     catch (e) { console.warn('viewer signal', e); }
   }
-  /** Viewer encoding: 2.5 Mbps at 30 fps; in game mode 60 fps (4 Mbps), keeping motion smooth over sharpness. */
+  /**
+   * Viewer encoding: 2.5 Mbps at 30 fps; with a game source 60 fps (4 Mbps), keeping motion smooth over sharpness.
+   * A game source is a shared game window, a capture card or a cloud-gaming tab (app.js gameSourceActive).
+   */
   function tuneViewerSender(sender, q) {
-    const game = !!S.local.pres?.game;
+    const prof = videoProfile(q);
     try {
       const p = sender.getParameters();
-      const scale = { 720: 1, 480: 1.5, 360: 2 }[q] || 1;
-      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: Math.round((game ? 4_000_000 : 2_500_000) / scale / scale), maxFramerate: game ? 60 : 30, scaleResolutionDownBy: scale }];
-      p.degradationPreference = game ? 'maintain-framerate' : 'maintain-resolution'; // short of bandwidth: drop frames, never blur
+      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy }];
+      p.degradationPreference = prof.degradationPreference; // short of bandwidth: drop frames, never blur
       sender.setParameters(p).catch(() => {});
     } catch {}
   }
   // Game mode on or off: hand every direct viewer the program at the new frame rate.
   setInterval(() => {
     if (!VIEW.size || !programStream) return;
-    const want = S.local.pres?.game ? 60 : 30;
+    const want = videoProfile().captureFps;
     if (programStream.fps === want) return;
     const [video] = programTracks();
     for (const v of VIEW.values()) for (const s of v.pc.getSenders()) if (s.track?.kind === 'video') { s.replaceTrack(video).catch(() => {}); tuneViewerSender(s, v.q); }
@@ -1362,6 +1384,12 @@ export function createAudience(app) {
     toast(nextPoll.kind === 'predict' ? 'Prediction is live on your watch page!' : 'Poll is live on your watch page!');
   }
 
+  // One tap from the Gaming panel: the calls a streamer makes over and over, with the same two outcomes.
+  $('#gmPredictPresets')?.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-gmpredict]')?.dataset.gmpredict;
+    if (!q) return;
+    launchPoll({ kind: 'predict', q, opts: ['Yes', 'No'], mins: 2 });
+  });
   $$('#pollKind button').forEach((b) => b.addEventListener('click', () => syncPollKindUI(b.dataset.kind)));
   $('#pollQ')?.addEventListener('input', updatePollQCount);
   $('#pollAddChoice')?.addEventListener('click', () => {
@@ -1427,6 +1455,29 @@ export function createAudience(app) {
     }));
   }
 
+  /**
+   * The two moments of a prediction, as host actions. The poll card's own buttons, the Stream
+   * Controller's Gaming view and the keyboard all call these, so a prediction is locked and settled
+   * the same way wherever the host is looking. Each returns what it did, or null when it couldn't.
+   */
+  function pollLock() {
+    const p = S.state.poll;
+    if (!p || p.until <= Date.now()) return null;
+    setStage({ poll: { ...p, until: Date.now() } });
+    renderPoll();
+    toast('Voting closed. Pick the winning outcome to settle it.');
+    return p;
+  }
+  function pollResolve(i) {
+    const p = S.state.poll;
+    if (!p || p.kind !== 'predict' || !(i >= 0) || !p.opts?.[i]) return null;
+    const updated = { ...p, answer: i, until: Math.min(p.until, Date.now()) };
+    setStage({ poll: updated });
+    recordPollHistory(updated, S.pollCounts);
+    toast(`Prediction settled: “${p.opts[i]}” wins!`);
+    renderPoll();
+    return updated;
+  }
   function renderPoll() {
     const p = S.state.poll, box = $('#pollLive'), sec = $('#pollLiveSec'); if (!box) return;
     if (!p) {
@@ -1478,12 +1529,7 @@ export function createAudience(app) {
       d.append(bar, l, r);
       if (needSettle) {
         d.title = 'Settle the prediction with this answer';
-        d.onclick = () => {
-          const updated = { ...p, answer: i };
-          setStage({ poll: updated });
-          recordPollHistory(updated, S.pollCounts);
-          toast(`Prediction settled: “${o}” wins!`);
-        };
+        d.onclick = () => pollResolve(i);
       }
       barsWrap.append(d);
     });
@@ -1493,7 +1539,7 @@ export function createAudience(app) {
     if (open) {
       const endBtn = document.createElement('button'); endBtn.type = 'button'; endBtn.className = 'btn sm';
       endBtn.textContent = 'Close voting';
-      endBtn.onclick = () => { setStage({ poll: { ...p, until: Date.now() } }); renderPoll(); };
+      endBtn.onclick = () => pollLock();
       acts.append(endBtn);
     } else if (!settled) {
       const reopenBtn = document.createElement('button'); reopenBtn.type = 'button'; reopenBtn.className = 'btn sm';
@@ -1556,15 +1602,73 @@ export function createAudience(app) {
   // ---------------------------------------------------------------- play with me: the viewer queue
   S.queue = [];
   function gotQueue(m) { chime(); toast(`${m.name}${m.tag ? ' (' + m.tag + ')' : ''} wants to play.`, { action: ['Open', () => { setTab('gaming'); }] }); S.queue.push({ name: m.name, tag: m.tag, status: 'waiting', ts: Date.now() }); renderQueue(S.queue); }
+  /** How long ago someone joined the line, in the fewest words that are still true. */
+  function waitedFor(ts) {
+    if (!ts) return '';
+    const m = Math.floor((Date.now() - ts) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    return `${h}h ${m % 60}m ago`;
+  }
   function renderQueue(items) {
     if (items) S.queue = items;
     if (!$('#queueList')) return;
     const waiting = S.queue.filter((x) => x.status !== 'called');
     $('#queueCount').textContent = waiting.length ? `${waiting.length} waiting` : '';
-    replaceKids($('#queueList'), ...S.queue.map((x) => { const li = document.createElement('li'); li.className = x.status; const a = document.createElement('span'); a.textContent = x.name; const b = document.createElement('small'); b.textContent = x.status === 'called' ? 'called' : x.tag || ''; li.append(a, b); return li; }));
+    let pos = 0;
+    replaceKids($('#queueList'), ...S.queue.map((x) => {
+      const li = document.createElement('li'); li.className = x.status;
+      const called = x.status === 'called';
+      if (!called) pos++;
+      const n = document.createElement('b'); n.className = 'queue-pos num'; n.textContent = called ? '✓' : `#${pos}`;
+      const a = document.createElement('span'); a.textContent = x.name;
+      const b = document.createElement('small');
+      b.textContent = [called ? 'called' : x.tag || '', waitedFor(x.ts)].filter(Boolean).join(' · ');
+      li.append(n, a, b);
+      return li;
+    }));
   }
-  $('#queueNext').onclick = () => { wsSend({ type: 'qpick' }); toast('The next player sees “You’re up!” with a button to join the stage.'); };
-  $('#queueClear').onclick = () => { wsSend({ type: 'qclear' }); S.queue = []; renderQueue(); };
+  // The length of a turn, as this host actually runs them: the gap between calling one player and the
+  // next, averaged over the last few. The watch page turns it into "about N min" for whoever is waiting.
+  const turnGaps = [];
+  let lastCallAt = 0;
+  function recordTurnLength() {
+    const now = Date.now();
+    if (lastCallAt) {
+      turnGaps.push(now - lastCallAt);
+      if (turnGaps.length > 5) turnGaps.shift();
+      const avg = Math.round(turnGaps.reduce((a, b) => a + b, 0) / turnGaps.length);
+      if (avg > 20e3 && avg < 90 * 60e3) setWatch({ turnAvg: avg });
+    }
+    lastCallAt = now;
+  }
+  /**
+   * The queue's three host actions. The Gaming panel's buttons, the Stream Controller's Gaming view and
+   * the keyboard all come through here, so there is one implementation of each.
+   */
+  function queueCallNext() {
+    const next = S.queue.find((x) => x.status !== 'called');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    wsSend({ type: 'qpick' });
+    recordTurnLength();
+    next.status = 'called';
+    renderQueue();
+    toast(`${next.name} sees “You’re up!” with a button to join the stage.`);
+    return next;
+  }
+  function queuePass() {
+    const next = S.queue.find((x) => x.status !== 'called');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    wsSend({ type: 'qdrop' });
+    S.queue = S.queue.filter((x) => x !== next);
+    renderQueue();
+    toast(`Passed on ${next.name}. The next player is up.`);
+    return next;
+  }
+  function queueClear() { wsSend({ type: 'qclear' }); S.queue = []; renderQueue(); }
+  $('#queueNext').onclick = () => queueCallNext();
+  $('#queueClear').onclick = () => queueClear();
   $('#wpQueue').onchange = (e) => setWatch({ queue: e.target.checked });
 
   // ---------------------------------------------------------------- custom emotes
@@ -1747,10 +1851,16 @@ export function createAudience(app) {
   $('#copyWatch').onclick = () => { copy(watchLinkUrl(), 'Watch link copied.'); flashBtn($('#copyWatch'), 'Copied'); };
   $('#openWatch').onclick = () => window.open(watchLinkUrl(), '_blank', 'noopener');
   $('#inviteDlg').addEventListener('toggle', () => { if ($('#inviteDlg').open && S.studio) renderInviteDialog(); });
-  /** On stream: "Watch & chat live · host/w/code", bottom right, unless the host turned it off or placed the QR card. */
+  /**
+   * On stream: "Watch & chat live · host/w/code", bottom right, unless the host turned it off or placed the QR card.
+   * Only while the show is going out to an external destination through Go live (YouTube, Twitch, …): a direct-only
+   * show is already on the watch page, so the badge would just sit on top of that viewer's own player controls.
+   */
+  const externalLive = () => !!(S.live?.phase === 'live' || S.state?.live?.on);
   function drawWatchBadge() {
     S.badgeRect = null;
     if (!S.studio || watchCfg().badge === false) return;
+    if (!externalLive()) return;
     if ((S.state.elements || []).some((e) => e.type === 'callin' && !e.hidden)) return;
     const text = watchLinkText(), label = (watchCfg().badgeLabel || 'Watch & chat live').toUpperCase();
     g.save();
@@ -1787,8 +1897,14 @@ export function createAudience(app) {
     document.querySelector('.backdrop')?.append(amb);
     const cx = amb.getContext('2d', { alpha: false });
     const quiet = matchMedia('(prefers-reduced-transparency: reduce)');
+    // Game first: the glow behind the glass is the first thing to give up its share of the frame.
+    let ambAt = 0;
     setInterval(() => {
       if (document.hidden || quiet.matches || document.body.classList.contains('pre')) return;
+      const gap = window.__gatherGameFirst?.() ? 2000 : 400;
+      const now = Date.now();
+      if (now - ambAt < gap) return;
+      ambAt = now;
       try { cx.drawImage(canvas, 0, 0, amb.width, amb.height); amb.classList.add('on'); } catch {}
     }, 400);
   }
@@ -1919,5 +2035,5 @@ export function createAudience(app) {
   }
 
 
-  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
+  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, queueCallNext, queuePass, queueClear, pollLock, pollResolve, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
 }
