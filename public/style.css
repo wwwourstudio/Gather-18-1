@@ -7291,6 +7291,14 @@ body:not(.pre) .deck { border-top: 1px solid var(--glass-border); padding: 8px 1
   background: color-mix(in srgb, var(--accent) 12%, var(--fill));
   border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-border));
 }
+.gm-act-btn.on {
+  background: color-mix(in srgb, var(--accent) 18%, var(--fill));
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--glass-border));
+  color: var(--ink);
+}
+.gm-act-btn[hidden] { display: none; }
+/* The two long ones get the full row, so their labels read in full. */
+#gmSourceActions .gm-act-btn[data-gmsrc="tab"], #gmSourceActions .gm-act-btn[data-gmsrc="stop"] { grid-column: 1 / -1; }
 .gm-sfx-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -7381,6 +7389,29 @@ body:not(.pre) .deck { border-top: 1px solid var(--glass-border); padding: 8px 1
 }
 .gm-split-item b { color: var(--ink-3); }
 .gm-split-item em { font-style: normal; color: var(--ink); font-weight: 600; }
+.gm-card-pick { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
+.gm-card-pick[hidden] { display: none; }
+.gm-perf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.gm-perf-cell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  background: var(--fill);
+  min-width: 0;
+}
+.gm-perf-cell > span { font: 600 11.5px/1 var(--font-ui); color: var(--ink-2); flex: none; }
+.gm-perf-cell > b { font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-perf-cell.warn { border-color: var(--warn-line); background: var(--warn-bg); }
+.gm-perf-cell.warn > b { color: var(--warn-ink); }
+.gm-perf-wide { grid-column: 1 / -1; }
 
 /* 7. Inline Live Chat Admin Moderation bar on EVERY message (never overlaps timestamp) */
 body:not(.is-guest) #msgs .msg .mact {

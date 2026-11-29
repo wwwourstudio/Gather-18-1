@@ -2114,11 +2114,119 @@ function initGamingPanel(api) {
     tickTimer();
   });
 
+  // ---------------------------------------------------------------- Add your game
+  // Three ways a game reaches the stage: the game's own window, a capture card (a console on HDMI), or a
+  // cloud-gaming tab. All three land as the stage's presentation, which is what Game + facecam expects.
+  const SRC_LABEL = { window: 'Game window', card: 'Capture card', tab: 'Cloud gaming tab' };
+  function syncGameSource() {
+    const src = api.gameSource?.() || '';
+    const state = $('#gmSourceState'), stop = $('#gmSourceStop');
+    if (state) state.textContent = src ? `${SRC_LABEL[src] || 'Game'} · 60 fps` : 'no game source yet';
+    if (stop) stop.hidden = !src;
+    for (const b of $$('#gmSourceActions [data-gmsrc]')) {
+      if (b.dataset.gmsrc === 'stop') continue;
+      b.classList.toggle('on', b.dataset.gmsrc === src);
+      b.setAttribute('aria-pressed', String(b.dataset.gmsrc === src));
+    }
+    const hint = $('#gmSourceHint');
+    if (hint) hint.textContent = src === 'card'
+      ? 'A console that shows a black picture is HDCP: on a PS5 turn it off in Settings → System → HDMI.'
+      : src === 'tab'
+        ? 'Tick “share tab audio” in the picker so the game’s sound goes out with it.'
+        : 'PS5: turn off HDCP in Settings → System → HDMI.';
+  }
+  window.__gatherGameSrcChange = () => { syncGameSource(); syncPerf(); };
+
+  async function openCardPicker() {
+    const box = $('#gmCardPick'), sel = $('#gmCardSelect');
+    if (!box || !sel) return;
+    let list = await (api.listVideoInputs?.() || Promise.resolve([]));
+    // Before the first permission prompt the browser hands back unnamed devices; ask once, then re-read.
+    if (!list.length || list.every((d) => !d.label)) {
+      try { (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach((t) => t.stop()); } catch {}
+      list = await (api.listVideoInputs?.() || Promise.resolve([]));
+    }
+    sel.replaceChildren(...(list.length ? list : [{ id: '', label: 'Default camera' }]).map((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.id; o.textContent = d.label || `Video input ${i + 1}`;
+      return o;
+    }));
+    box.hidden = false;
+    sel.focus();
+  }
+  $('#gmCardCancel')?.addEventListener('click', () => { $('#gmCardPick').hidden = true; });
+  $('#gmCardGo')?.addEventListener('click', async () => {
+    $('#gmCardPick').hidden = true;
+    await api.presentCaptureCard?.($('#gmCardSelect')?.value || '');
+    syncGameSource();
+  });
+  $('#gmSourceActions')?.addEventListener('click', async (e) => {
+    const kind = e.target.closest('[data-gmsrc]')?.dataset.gmsrc;
+    if (!kind) return;
+    if (kind === 'stop') { api.stopGameSource?.(); syncGameSource(); return; }
+    if (kind === 'card') return openCardPicker();
+    if (kind === 'window') await api.presentGame?.();
+    if (kind === 'tab') await api.presentCloudTab?.();
+    syncGameSource();
+  });
+
+  // ---------------------------------------------------------------- Performance
+  const LIMIT_TEXT = {
+    none: 'Keeping up',
+    cpu: 'Holding back: this machine is busy',
+    bandwidth: 'Holding back: the upload is tight',
+    other: 'Holding back',
+  };
+  function syncPerf() {
+    const p = api.getPerf?.() || {};
+    const src = api.gameSource?.() || '';
+    const fpsEl = $('#gmPerfFps'), dropEl = $('#gmPerfDrop'), limEl = $('#gmPerfLimit'), stateEl = $('#gmPerfState');
+    const target = src ? 60 : 30;
+    const out = p.encoding ? p.encFps : p.fps;
+    if (fpsEl) fpsEl.textContent = out ? `${out} / ${target} fps` : '—';
+    fpsEl?.closest('.gm-perf-cell')?.classList.toggle('warn', !!out && out < target * 0.8);
+    if (dropEl) dropEl.textContent = p.encoding ? String(p.dropped || 0) : '—';
+    dropEl?.closest('.gm-perf-cell')?.classList.toggle('warn', (p.dropped || 0) > 60);
+    if (limEl) limEl.textContent = p.encoding ? (LIMIT_TEXT[p.limit] || LIMIT_TEXT.other) : 'Nothing going out yet';
+    limEl?.closest('.gm-perf-cell')?.classList.toggle('warn', p.encoding && p.limit && p.limit !== 'none');
+    if (stateEl) stateEl.textContent = p.encoding ? `${out || 0} fps out` : src ? 'game on, nothing going out' : 'idle';
+  }
+  const gameFirstEl = $('#gmGameFirst');
+  if (gameFirstEl) {
+    gameFirstEl.checked = api.getGameFirst?.() !== false;
+    gameFirstEl.addEventListener('change', (e) => {
+      api.setGameFirst?.(e.target.checked);
+      api.toast?.(e.target.checked ? 'Game first: the studio’s extras step back while a game is on.' : 'Game first off: camera effects and the room glow run at full rate.');
+    });
+  }
+
+  // ---------------------------------------------------------------- Game & mic audio
+  const duckEl = $('#gmDuckGame');
+  if (duckEl) {
+    duckEl.checked = api.getDuckGame?.() !== false;
+    duckEl.addEventListener('change', (e) => api.setDuckGame?.(e.target.checked));
+  }
+  function syncLevels() {
+    const l = api.getAudioLevels?.() || {};
+    const g = $('#gmGameLevel'), m = $('#gmMicLevel'), hint = $('#gmAudioHint');
+    if (g) g.style.width = Math.min(100, (l.game || 0) * 400) + '%';
+    if (m) m.style.width = Math.min(100, (l.mic || 0) * 400) + '%';
+    if (hint) hint.hidden = !!l.hasGame;
+  }
+
+  // One timer for the three strips: they all read state the studio already keeps.
+  setInterval(() => {
+    if (panel.hidden) return;
+    syncGameSource();
+    syncPerf();
+    syncLevels();
+  }, 500);
+
   // Quick gamer stream actions
   $('#gmQuickActions')?.addEventListener('click', (e) => {
     const act = e.target.closest('[data-gm]')?.dataset.gm;
     if (!act) return;
-    if (act === 'share-game') api.triggerShareGame?.();
+    if (act === 'share-game') { api.presentGame?.(); syncGameSource(); }
     if (act === 'replay') api.triggerReplay?.();
     if (act === 'clip') api.triggerClip?.();
     if (act === 'predict') {
@@ -2181,6 +2289,8 @@ function initGamingPanel(api) {
   });
 
   syncHud();
+  syncGameSource();
+  syncPerf();
 }
 
 // ---------------------------------------------------------------- 11. GREEN ROOM GUEST READY CHECKLIST
@@ -3165,7 +3275,11 @@ function initSceneAi(api) {
     const chosen = targetShareStart.value || cfg.shareStartTarget;
     if (chosen) return chosen;
     const list = api.getSceneList?.() || [];
-    if (streamType === 'gaming' && list.some((s) => s.id === 'game')) return 'game';
+    // A gaming show cuts to Game + facecam, not to the generic presentation scene.
+    if (streamType === 'gamer') {
+      const game = list.find((s) => s.id === 'p-game' || s.id === 'game');
+      if (game) return game.id;
+    }
     return list.find((s) => /present|slides|screen/.test(s.id))?.id || list[0]?.id || '';
   };
 
@@ -3436,7 +3550,7 @@ function initMultiCamPreview(api) {
       case 'live': api.toggleGoLive?.(); break;
       case 'captions': api.toggleCaptions?.(); break;
       case 'clip': api.triggerClip?.(); break;
-      case 'scene': if (payload?.id) api.applySceneById?.(String(payload.id)); break;
+      case 'scene': if (payload?.id) api.applySceneById?.(String(payload.id), true); break;
       case 'stage': if (payload?.id) api.toggleStage?.(String(payload.id)); break;
       case 'mute': if (payload?.id) api.mutePeer?.(String(payload.id)); break;
       case 'banner':

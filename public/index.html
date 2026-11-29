@@ -1412,6 +1412,36 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel host-only" data-panel="gaming" hidden>
         <header class="panel-head"><h2>Gaming</h2><span class="panel-meta hint" id="queueCount"></span></header>
         <div class="panel-body form" id="queueSec">
+          <details class="psec" data-sec="gaming-source" open id="gmSourceSec"><summary><b>Add your game</b><span class="hint" id="gmSourceState">no game source yet</span></summary><div class="psec-body">
+            <div class="gm-action-grid" id="gmSourceActions">
+              <button type="button" class="gm-act-btn" data-gmsrc="window"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Game window</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="card"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-video"/></svg><span>Capture card</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="tab"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-monitor"/></svg><span>Cloud gaming tab</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="stop" id="gmSourceStop" hidden><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-square"/></svg><span>Stop the game feed</span></button>
+            </div>
+            <div class="gm-card-pick" id="gmCardPick" hidden>
+              <label class="fld"><span>Capture card</span><select class="input sm" id="gmCardSelect" aria-label="Capture card"></select></label>
+              <div class="row"><button type="button" class="btn sm primary" id="gmCardGo">Use this device</button><button type="button" class="btn sm ghost" id="gmCardCancel">Cancel</button></div>
+            </div>
+            <p class="hint" id="gmSourceHint">PS5: turn off HDCP in Settings &rarr; System &rarr; HDMI.</p>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-perf" open><summary><b>Performance</b><span class="hint num" id="gmPerfState">idle</span></summary><div class="psec-body">
+            <div class="gm-perf" id="gmPerf">
+              <div class="gm-perf-cell"><span>Output</span><b class="num" id="gmPerfFps">&mdash;</b></div>
+              <div class="gm-perf-cell"><span>Dropped</span><b class="num" id="gmPerfDrop">&mdash;</b></div>
+              <div class="gm-perf-cell gm-perf-wide"><span>Encoder</span><b id="gmPerfLimit">&mdash;</b></div>
+            </div>
+            <label class="toggle-row"><span><b>Game first</b><small>While a game is on, the studio spends less on its own extras (camera effects, the ambient glow) so frames go to the game.</small></span><input type="checkbox" class="toggle" id="gmGameFirst" role="switch"></label>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-audio" open><summary><b>Game &amp; mic audio</b><span class="hint">levels going out</span></summary><div class="psec-body">
+            <div class="fld"><span>Game</span><div class="meter"><i id="gmGameLevel"></i></div></div>
+            <div class="fld"><span>Microphone</span><div class="meter"><i id="gmMicLevel"></i></div></div>
+            <label class="toggle-row"><span><b>Duck game when I talk</b><small>Drops the game&rsquo;s sound while you speak, then brings it back.</small></span><input type="checkbox" class="toggle" id="gmDuckGame" role="switch"></label>
+            <p class="hint empty-note" id="gmAudioHint">Share a game with its sound and both levels show here.</p>
+          </div></details>
+
           <details class="psec" data-sec="gaming-quick" open><summary><b>Quick stream actions</b><span class="hint">1-click cuts &amp; hype</span></summary><div class="psec-body">
             <div class="gm-action-grid" id="gmQuickActions">
               <button type="button" class="gm-act-btn" data-gm="share-game"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Share game</span></button>

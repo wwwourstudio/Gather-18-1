@@ -151,6 +151,67 @@ const setStreamType = (p, type) => p.evaluate((t) => {
     check('…and it opens back out the moment the line opens', expanded && await w.evaluate(() => !!document.querySelector('#wModeLull')?.hidden));
 
     await w.close();
+
+    // ---- studio gaming mode: the scene strip, the rail default and the source picker
+    const strip = await a.evaluate(() => ({
+      first: [...document.querySelectorAll('#sceneStrip .scene .sc-name')].slice(0, 4).map((e) => e.firstChild.textContent.trim()),
+      hasGame: [...document.querySelectorAll('#sceneStrip .scene .sc-name')].some((e) => /Game \+ facecam/.test(e.textContent)),
+      total: document.querySelectorAll('#sceneStrip .scene:not(.add)').length,
+    }));
+    check('on a gaming show the gaming scenes come first in the strip',
+      strip.first.includes('Game + facecam') && strip.hasGame && strip.total > 4, JSON.stringify(strip));
+
+    const panelOpen = await a.evaluate(() => ({
+      tab: window.__gather.tab,
+      gamingShown: !document.querySelector('.panel[data-panel="gaming"]')?.hidden,
+      chatEmpty: !document.querySelector('#msgs').children.length,
+    }));
+    check('a gaming show with an empty chat opens on the Gaming panel',
+      panelOpen.gamingShown && panelOpen.tab === 'gaming', JSON.stringify(panelOpen));
+
+    const sources = await a.evaluate(() => [...document.querySelectorAll('#gmSourceActions [data-gmsrc]')].filter((b) => !b.hidden).map((b) => b.dataset.gmsrc));
+    check('Add your game offers the three ways in', JSON.stringify(sources) === JSON.stringify(['window', 'card', 'tab']), JSON.stringify(sources));
+    check('…with the capture-card HDCP hint in the panel', /HDCP/.test(await a.textContent('#gmSourceHint')));
+
+    // A capture card is a video input: pick one and the studio treats it as a game source.
+    await a.click('#gmSourceActions [data-gmsrc="card"]');
+    await a.waitForSelector('#gmCardPick:not([hidden])', { timeout: 10000 });
+    const devices = await a.evaluate(() => document.querySelectorAll('#gmCardSelect option').length);
+    check('the capture-card picker lists the machine’s video inputs', devices >= 1, String(devices));
+    await a.click('#gmCardGo');
+    await a.waitForFunction(() => !!window.__gather.local.gameSrc, null, { timeout: 15000 }).catch(() => undefined);
+    const added = await a.evaluate(() => ({
+      src: window.__gather.local.gameSrc,
+      game: !!window.__gather.local.pres?.game,
+      profile: window.__gatherVideoProfile(),
+      scene: window.__gather.state.scene,
+      state: document.querySelector('#gmSourceState').textContent,
+    }));
+    check('a capture card becomes the game source, at 60 fps', added.src === 'card' && added.game && added.profile.captureFps === 60, JSON.stringify({ src: added.src, fps: added.profile.captureFps }));
+    check('…and the studio cuts to Game + facecam by itself', added.scene === 'p-game', added.scene);
+    check('…and the panel says which source is on', /Capture card/.test(added.state), added.state);
+
+    // A scene the host picked wins: adding a source again must not move them.
+    await a.evaluate(() => { document.querySelector('#gmSourceStop').click(); });
+    await a.evaluate(() => {
+      const other = [...document.querySelectorAll('#sceneStrip .scene')].find((b) => /Side by side|Grid|Solo/.test(b.textContent));
+      if (other) other.click();
+    });
+    const chosen = await a.evaluate(() => window.__gather.state.scene);
+    await a.click('#gmSourceActions [data-gmsrc="card"]');
+    await a.waitForSelector('#gmCardPick:not([hidden])', { timeout: 10000 });
+    await a.click('#gmCardGo');
+    await a.waitForFunction(() => !!window.__gather.local.gameSrc, null, { timeout: 15000 }).catch(() => undefined);
+    const kept = await a.evaluate(() => ({ scene: window.__gather.state.scene, chosen: !!window.__gather.sceneChosen }));
+    // The studio's own AI director may still move the stage on its own; what must not happen is the
+    // game source cutting to Game + facecam over a scene the host reached for.
+    check('once the host has picked a scene, adding a game source doesn’t cut to Game + facecam',
+      kept.chosen && kept.scene !== 'p-game', `${chosen} -> ${kept.scene}`);
+
+    const perf = await a.evaluate(() => ({ fps: document.querySelector('#gmPerfFps').textContent, limit: document.querySelector('#gmPerfLimit').textContent, first: document.querySelector('#gmGameFirst').checked }));
+    check('the performance strip reads the program’s real rate', /\d+ \/ 60 fps/.test(perf.fps), JSON.stringify(perf));
+    check('…with Game first on by default', perf.first === true);
+
     await a.close();
   } catch (e) {
     check('the gaming suite ran', false, e.message);

@@ -1815,8 +1815,14 @@ export function createAudience(app) {
     document.querySelector('.backdrop')?.append(amb);
     const cx = amb.getContext('2d', { alpha: false });
     const quiet = matchMedia('(prefers-reduced-transparency: reduce)');
+    // Game first: the glow behind the glass is the first thing to give up its share of the frame.
+    let ambAt = 0;
     setInterval(() => {
       if (document.hidden || quiet.matches || document.body.classList.contains('pre')) return;
+      const gap = window.__gatherGameFirst?.() ? 2000 : 400;
+      const now = Date.now();
+      if (now - ambAt < gap) return;
+      ambAt = now;
       try { cx.drawImage(canvas, 0, 0, amb.width, amb.height); amb.classList.add('on'); } catch {}
     }, 400);
   }
