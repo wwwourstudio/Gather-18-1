@@ -466,6 +466,141 @@ const cubeWarm = (n) => {
     check('zero, negative and enormous parameters still produce valid pixels',
       hostile.every((o) => o.every((v) => Number.isFinite(v) && v >= 0 && v <= 255)), JSON.stringify(hostile.map((o) => o.slice(0, 4))));
 
+    // ---- motion_grid
+    const motion = await page.evaluate(async () => {
+      const device = await window.__gpu();
+      const P = window.__shaderPack;
+      const W = 256, H = 144;
+      // A grey field with a bright square, moved between the two frames.
+      const frame = (sx, sy) => {
+        const px = new Uint8Array(W * H * 4).fill(255);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          const inSq = x >= sx && x < sx + 32 && y >= sy && y < sy + 32;
+          const v = inSq ? 240 : 40;
+          px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = 255;
+        }
+        return px;
+      };
+      const a = P.createTextureFrom(device, frame(16, 16), W, H);   // old position
+      const b = P.createTextureFrom(device, frame(160, 80), W, H);  // new position
+      const out = P.createMotionBuffer(device);
+      await P.runMotionGrid(device, b.createView(), a.createView(), out);
+      const moved = Array.from(await P.readBuffer(device, out, P.MOTION_GRID.cells));
+      await P.runMotionGrid(device, b.createView(), b.createView(), out);
+      const still = Array.from(await P.readBuffer(device, out, P.MOTION_GRID.cells));
+      return { moved, still, W, H, grid: P.MOTION_GRID };
+    });
+    const cellOf = (px, py, w, h, g) => Math.floor((py / h) * g.height) * g.width + Math.floor((px / w) * g.width);
+    const oldCell = cellOf(16 + 16, 16 + 16, motion.W, motion.H, motion.grid);
+    const newCell = cellOf(160 + 16, 80 + 16, motion.W, motion.H, motion.grid);
+    const elsewhere = motion.moved.filter((v, i) => {
+      // every cell the square did not touch in either frame
+      const gx = i % motion.grid.width, gy = Math.floor(i / motion.grid.width);
+      const x = (gx / motion.grid.width) * motion.W, y = (gy / motion.grid.height) * motion.H;
+      const near = (sx, sy) => x >= sx - 8 && x < sx + 40 && y >= sy - 8 && y < sy + 40;
+      return !near(16, 16) && !near(160, 80);
+    });
+    check('a moved square lights up the cells it left and the cells it reached',
+      motion.moved[oldCell] > 0.2 && motion.moved[newCell] > 0.2,
+      `old ${motion.moved[oldCell]?.toFixed(3)}, new ${motion.moved[newCell]?.toFixed(3)}`);
+    check('…and nowhere else', elsewhere.every((v) => v < 0.01), `worst elsewhere ${Math.max(...elsewhere).toFixed(4)}`);
+    check('two identical frames give an all-zero grid', motion.still.every((v) => v === 0), `worst ${Math.max(...motion.still)}`);
+
+    // ---- template_match
+    const match = await page.evaluate(async () => {
+      const device = await window.__gpu();
+      const P = window.__shaderPack;
+      const W = 256, H = 256;
+      // A frame with a distinctive pattern planted in a known region, and the same frame without it.
+      const pattern = (x, y) => (Math.sin(x * 0.7) * Math.cos(y * 0.9) * 0.5 + 0.5);
+      const mkFrame = (planted, bias = 0) => {
+        const px = new Uint8Array(W * H * 4);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          const inRegion = x >= 64 && x < 192 && y >= 32 && y < 96;
+          let v = 0.25 + 0.1 * Math.sin(x * 0.05);          // quiet background
+          if (inRegion) v = planted ? pattern(x - 64, y - 32) : 0.3 + 0.08 * Math.cos(y * 0.11);
+          v = Math.min(1, Math.max(0, v + bias));
+          const b8 = Math.round(v * 255);
+          px[i] = b8; px[i + 1] = b8; px[i + 2] = b8; px[i + 3] = 255;
+        }
+        return px;
+      };
+      // The template's patch, built the way a real one would be: grab the region out of a reference
+      // frame and box-average it down to 64 x 32, then normalize. Re-evaluating the analytic
+      // function instead would point-sample a signal the shader averages, and the two would
+      // disagree for reasons that have nothing to do with the shader.
+      const refFrame = mkFrame(true);
+      const raw = new Float32Array(P.PATCH.count);
+      const cw = 128 / P.PATCH.width, ch = 64 / P.PATCH.height;
+      for (let py = 0; py < P.PATCH.height; py++) for (let px2 = 0; px2 < P.PATCH.width; px2++) {
+        let acc = 0, n = 0;
+        for (let y = Math.floor(32 + py * ch); y < 32 + (py + 1) * ch; y++) {
+          for (let x = Math.floor(64 + px2 * cw); x < 64 + (px2 + 1) * cw; x++) {
+            const i = (y * W + x) * 4;
+            acc += (refFrame[i] / 255) * 0.2126 + (refFrame[i + 1] / 255) * 0.7152 + (refFrame[i + 2] / 255) * 0.0722;
+            n++;
+          }
+        }
+        raw[py * P.PATCH.width + px2] = n ? acc / n : 0;
+      }
+      const patch = P.normalizePatch(raw);
+      const flat = P.normalizePatch(new Float32Array(P.PATCH.count).fill(0.5));
+      const region = { regionMin: [64 / W, 32 / H], regionMax: [192 / W, 96 / H] };
+      const templates = [
+        { ...region, meanRgb: [0.5, 0.5, 0.5], patch },
+        { ...region, meanRgb: [0.5, 0.5, 0.5], patch: flat }, // zero variance on the template side
+      ];
+      const bufs = P.createTemplateBuffers(device, templates);
+      const results = P.createMatchResultBuffer(device, bufs.count);
+      const score = async (px) => {
+        const tex = P.createTextureFrom(device, px, W, H);
+        await P.runTemplateMatch(device, tex.createView(), bufs, results);
+        return Array.from(await P.readBuffer(device, results, bufs.count * 2));
+      };
+      const hit = await score(mkFrame(true));
+      const miss = await score(mkFrame(false));
+      const brighter = await score(mkFrame(true, 0.18));
+
+      // A flat region on the frame side: no variance to correlate with.
+      const flatFrame = new Uint8Array(W * H * 4).fill(128);
+      for (let i = 3; i < flatFrame.length; i += 4) flatFrame[i] = 255;
+      const flatScore = await score(flatFrame);
+
+      // The CPU reference: the same NCC, from the same samples, in plain JS.
+      const cpu = (px) => {
+        // A point at x falls in texel floor(x) — Math.round would pick the wrong one at exact
+        // half-pixel positions, which is precisely where the shader's 2 x 2 taps land.
+        const lum = (x, y) => {
+          const cx = Math.min(Math.max(Math.floor(x), 0), W - 1), cy = Math.min(Math.max(Math.floor(y), 0), H - 1);
+          const i = (cy * W + cx) * 4;
+          return (px[i] / 255) * 0.2126 + (px[i + 1] / 255) * 0.7152 + (px[i + 2] / 255) * 0.0722;
+        };
+        let sx = 0, sxx = 0, sxt = 0;
+        const n = P.PATCH.count;
+        for (let py = 0; py < P.PATCH.height; py++) for (let px2 = 0; px2 < P.PATCH.width; px2++) {
+          const bx = 64 + px2 * cw, by = 32 + py * ch;
+          let v = 0;
+          for (let j = 0; j < 2; j++) for (let i2 = 0; i2 < 2; i2++) v += lum(bx + (i2 + 0.5) * cw * 0.5, by + (j + 0.5) * ch * 0.5);
+          v *= 0.25;
+          const t = patch[py * P.PATCH.width + px2];
+          sx += v; sxx += v * v; sxt += v * t;
+        }
+        const variance = Math.max(sxx - (sx * sx) / n, 0);
+        const denom = Math.sqrt(n) * Math.sqrt(variance);
+        return denom > 1e-6 ? Math.min(Math.max(sxt / denom, -1), 1) : 0;
+      };
+      return { hit, miss, brighter, flatScore, cpuHit: cpu(mkFrame(true)) };
+    });
+    check('a planted patch scores above 0.9 at its own region', match.hit[0] > 0.9, match.hit[0]?.toFixed(4));
+    check('…the same region without it scores below 0.3', Math.abs(match.miss[0]) < 0.3, match.miss[0]?.toFixed(4));
+    check('…and a brightness-shifted copy still scores above 0.9 (NCC is invariant to it)', match.brighter[0] > 0.9, match.brighter[0]?.toFixed(4));
+    check('a flat region returns 0, not NaN', match.flatScore[0] === 0 && Number.isFinite(match.flatScore[0]), String(match.flatScore[0]));
+    check('a zero-variance template returns 0, not NaN', match.flatScore[2] === 0 && Number.isFinite(match.hit[2]), `${match.hit[2]}, ${match.flatScore[2]}`);
+    check('GPU scores match the CPU reference within 1e-3', Math.abs(match.hit[0] - match.cpuHit) < 1e-3, `gpu ${match.hit[0]?.toFixed(6)} vs cpu ${match.cpuHit?.toFixed(6)}`);
+    check('colorDist comes back as a finite distance', Number.isFinite(match.hit[1]) && match.hit[1] >= 0, String(match.hit[1]));
+
     const uncaught = await page.evaluate(() => window.__gpuError || '');
     check('no uncaptured WebGPU error', !uncaught, uncaught);
   } catch (e) {

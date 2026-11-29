@@ -374,6 +374,151 @@ export async function runSharpen(device, srcView, dstView, amount, width, height
   ], 'sharpen');
 }
 
+// ---------------------------------------------------------------- motion grid
+
+/** The motion grid's fixed shape. */
+export const MOTION_GRID = { width: 64, height: 36, cells: 64 * 36 };
+
+/**
+ * A storage buffer sized for one motion grid, ready to be read back.
+ * @param {GPUDevice} device
+ * @returns {GPUBuffer}
+ */
+export function createMotionBuffer(device) {
+  return device.createBuffer({
+    label: 'motion grid',
+    size: MOTION_GRID.cells * 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  });
+}
+
+/**
+ * Measure motion between two frames into a 64 x 36 grid.
+ * @param {GPUDevice} device
+ * @param {GPUTextureView} currView this frame
+ * @param {GPUTextureView} prevView the frame before it
+ * @param {GPUBuffer} out from createMotionBuffer
+ */
+export async function runMotionGrid(device, currView, prevView, out) {
+  const pipeline = await createComputePipeline(device, 'motion_grid', 'cs_main');
+  const bindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: currView },
+      { binding: 1, resource: prevView },
+      { binding: 2, resource: linearSampler(device) },
+      { binding: 3, resource: { buffer: out } },
+    ],
+  });
+  const enc = device.createCommandEncoder({ label: 'motion grid' });
+  const pass = enc.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, bindGroup);
+  pass.dispatchWorkgroups(8, 9); // 8*8 = 64 wide, 9*4 = 36 tall
+  pass.end();
+  device.queue.submit([enc.finish()]);
+}
+
+// ---------------------------------------------------------------- template matching
+
+/** The patch shape every template is resampled to. */
+export const PATCH = { width: 64, height: 32, count: 64 * 32 };
+/** The most templates one dispatch handles. */
+export const MAX_TEMPLATES = 16;
+
+/**
+ * @typedef {object} MatchTemplate
+ * @property {[number,number]} regionMin  top-left of the region, normalized
+ * @property {[number,number]} regionMax  bottom-right, normalized
+ * @property {[number,number,number]} meanRgb  the template's own mean colour
+ * @property {Float32Array} patch  PATCH.count grayscale values, any scale
+ */
+
+/**
+ * Normalize a grayscale patch to zero mean and unit variance, which is the form the shader expects.
+ * A flat patch has no variance to divide by, so it comes back all zeros — correlating against it
+ * then scores 0, which is the honest answer.
+ * @param {ArrayLike<number>} patch PATCH.count values
+ * @returns {Float32Array}
+ */
+export function normalizePatch(patch) {
+  const n = PATCH.count;
+  const out = new Float32Array(n);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += patch[i] || 0;
+  const mean = sum / n;
+  let varAcc = 0;
+  for (let i = 0; i < n; i++) { const d = (patch[i] || 0) - mean; varAcc += d * d; }
+  const sd = Math.sqrt(varAcc / n);
+  if (!(sd > 1e-6)) return out;
+  for (let i = 0; i < n; i++) out[i] = ((patch[i] || 0) - mean) / sd;
+  return out;
+}
+
+/**
+ * Pack templates into the two storage buffers the shader reads.
+ * @param {GPUDevice} device
+ * @param {MatchTemplate[]} templates at most MAX_TEMPLATES
+ * @returns {{ templateBuffer: GPUBuffer, patchBuffer: GPUBuffer, count: number }}
+ */
+export function createTemplateBuffers(device, templates) {
+  const list = templates.slice(0, MAX_TEMPLATES);
+  if (!list.length) throw new Error('template_match: at least one template is needed');
+  const recs = new Float32Array(list.length * 8); // 32 bytes each
+  const patches = new Float32Array(list.length * PATCH.count);
+  list.forEach((t, i) => {
+    const o = i * 8;
+    recs[o] = t.regionMin[0]; recs[o + 1] = t.regionMin[1];
+    recs[o + 2] = t.regionMax[0]; recs[o + 3] = t.regionMax[1];
+    recs[o + 4] = t.meanRgb[0]; recs[o + 5] = t.meanRgb[1]; recs[o + 6] = t.meanRgb[2];
+    recs[o + 7] = 0;
+    patches.set(t.patch, i * PATCH.count);
+  });
+  const mk = (label, data) => {
+    const buf = device.createBuffer({ label, size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buf, 0, data);
+    return buf;
+  };
+  return { templateBuffer: mk('templates', recs), patchBuffer: mk('patches', patches), count: list.length };
+}
+
+/**
+ * A results buffer: one vec2<f32> per template, [ncc, colorDist].
+ * @param {GPUDevice} device
+ * @param {number} count
+ */
+export function createMatchResultBuffer(device, count) {
+  return device.createBuffer({ label: 'match results', size: count * 8, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+}
+
+/**
+ * Score every template against the frame.
+ * @param {GPUDevice} device
+ * @param {GPUTextureView} frameView
+ * @param {{ templateBuffer: GPUBuffer, patchBuffer: GPUBuffer, count: number }} buffers
+ * @param {GPUBuffer} results from createMatchResultBuffer
+ */
+export async function runTemplateMatch(device, frameView, buffers, results) {
+  const pipeline = await createComputePipeline(device, 'template_match', 'cs_main');
+  const bindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: frameView },
+      { binding: 1, resource: linearSampler(device) },
+      { binding: 2, resource: { buffer: buffers.templateBuffer } },
+      { binding: 3, resource: { buffer: buffers.patchBuffer } },
+      { binding: 4, resource: { buffer: results } },
+    ],
+  });
+  const enc = device.createCommandEncoder({ label: 'template match' });
+  const pass = enc.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, bindGroup);
+  pass.dispatchWorkgroups(buffers.count);
+  pass.end();
+  device.queue.submit([enc.finish()]);
+}
+
 // ---------------------------------------------------------------- small texture helpers
 
 /**
