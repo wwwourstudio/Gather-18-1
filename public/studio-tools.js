@@ -2045,8 +2045,32 @@ function initGamingPanel(api) {
 
   let running = false, elapsed = 0, startedAt = 0, raf = 0;
   const splits = [];
+  /**
+   * The same HUD the stage draws, for the watch page's game strip. The ticking clock is sent as the
+   * elapsed total plus whether it is running, so a viewer's page can count on its own between feeds
+   * instead of the studio pushing state ten times a second.
+   */
+  let lastPublished = '';
+  const publishHud = (force = false) => {
+    if (!api.isHost?.() || (api.getState?.()?.streamType || 'live') !== 'gamer') return;
+    const ms = running ? elapsed + (performance.now() - startedAt) : elapsed;
+    const called = (api.getWatchRoom?.()?.queue || []).find((x) => x.status === 'called');
+    const out = {
+      on: !!hud.on, game: hud.game || '', mode: hud.mode || '',
+      wins: hud.wins | 0, losses: hud.losses | 0, kills: hud.kills | 0, deaths: hud.deaths | 0,
+      running, elapsedMs: Math.round(ms),
+      playing: called?.name || api.getMyName?.() || '',
+    };
+    const key = JSON.stringify({ ...out, elapsedMs: 0 });
+    if (!force && key === lastPublished) return; // the clock alone re-publishes on its own slow timer
+    lastPublished = key;
+    api.setStage?.({ gamerHud: out });
+  };
+  // While the clock runs, refresh it every few seconds so a viewer's extrapolation never drifts far.
+  setInterval(() => { if (running) publishHud(true); }, 5000);
   const syncHud = () => {
     store.set('gamerHud', { on: hud.on, game: hud.game, mode: hud.mode, wins: hud.wins, losses: hud.losses, kills: hud.kills, deaths: hud.deaths });
+    publishHud();
     if ($('#gmHudOn')) $('#gmHudOn').checked = !!hud.on;
     if ($('#gmGameTitle') && document.activeElement !== $('#gmGameTitle')) $('#gmGameTitle').value = hud.game || '';
     if ($('#gmGameMode') && document.activeElement !== $('#gmGameMode')) $('#gmGameMode').value = hud.mode || '';
@@ -2088,11 +2112,13 @@ function initGamingPanel(api) {
       cancelAnimationFrame(raf);
       $('#gmTimerToggle').textContent = 'Resume';
       tickTimer();
+      publishHud(true);
     } else {
       startedAt = performance.now();
       running = true;
       $('#gmTimerToggle').textContent = 'Pause';
       tickTimer();
+      publishHud(true);
     }
   });
   $('#gmTimerSplit')?.addEventListener('click', () => {
@@ -2108,6 +2134,7 @@ function initGamingPanel(api) {
   });
   $('#gmTimerReset')?.addEventListener('click', () => {
     running = false; elapsed = 0; cancelAnimationFrame(raf);
+    publishHud(true);
     splits.length = 0;
     if ($('#gmTimerToggle')) $('#gmTimerToggle').textContent = 'Start';
     if ($('#gmSplits')) { $('#gmSplits').hidden = true; $('#gmSplits').innerHTML = ''; }

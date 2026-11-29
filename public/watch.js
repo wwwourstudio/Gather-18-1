@@ -165,9 +165,10 @@ const moodMeta = (label, pct, parts) => ({
 });
 
 function renderMoodMeter(info) {
-  if (!$('#wRoomMeter')) return;
   const chat = (info?.chat || W.recentChat || []).filter((m) => m && !W.muted.has(String(m.name).toLowerCase()));
   const r = hypeReading({ chat, reacts: info?.reacts || {}, momentum: W.reactMomentum });
+  W.hype = r.pct; // the game strip and the moments timeline read the same number
+  if (!$('#wRoomMeter')) return;
   syncMoodUI(r.idle ? 'idle' : r.state, r.label, r.pct, moodMeta(r.label, r.pct, r.parts));
 }
 
@@ -187,8 +188,86 @@ async function poll() {
   setTimeout(poll, document.hidden ? 8000 : active ? 750 : 2000);
 }
 
+// ---------------------------------------------------------------- the show's moments so far
+// Markers for the things worth going back to: a clip someone took, the room spiking, a prediction
+// landing. They come off the feed this page already polls and the Catch-up recap it already fetches;
+// nothing new is stored on the server. Tapping one seeks when the player has a replay to seek in,
+// and otherwise opens Catch-up at that moment, which is where the detail lives.
+W.moments = [];
+const MOMENT_KINDS = { clip: '✂️ Clip', hype: '🔥 Room spiked', predict: '🔮 Prediction settled', super: '💵 Super chat', bounty: '🎯 Challenge', caption: '🎙 On mic', chat: '💬 Chat' };
+function addMoment(kind, title, ts = Date.now(), extra = {}) {
+  if (W.moments.some((m) => m.kind === kind && Math.abs(m.ts - ts) < 2000 && m.title === title)) return null;
+  const m = { kind, title, ts, ...extra };
+  W.moments.push(m);
+  W.moments.sort((a, b) => a.ts - b.ts);
+  if (W.moments.length > 40) W.moments.splice(0, W.moments.length - 40);
+  renderTimeline();
+  return m;
+}
+window.__gatherAddMoment = addMoment;
+/** What this poll of the feed added to the timeline. Pure enough to drive from a synthetic feed in tests. */
+function recordMoments(info) {
+  const hype = W.hype || 0;
+  // A spike is the room crossing into "hyped" after having been below it, not every poll while loud.
+  if (hype >= 76 && !W.hypeHigh) { W.hypeHigh = true; addMoment('hype', `Room hit ${hype}% hype`); }
+  if (hype < 68) W.hypeHigh = false;
+  const p = info?.poll;
+  if (p && p.kind === 'predict' && p.answer >= 0 && W.lastSettled !== p.id) {
+    W.lastSettled = p.id;
+    addMoment('predict', `${p.q} → ${p.opts?.[p.answer] || 'settled'}`);
+  }
+  for (const m of W.catchup || []) {
+    if (!m?.ts || W.moments.some((x) => x.ts === m.ts && x.kind === m.kind)) continue;
+    addMoment(m.kind, m.title || MOMENT_KINDS[m.kind] || 'Moment', m.ts, { detail: m.detail || '' });
+  }
+}
+window.__gatherRecordMoments = recordMoments;
+window.__gatherWatch = W; // the tests drive the same state the page renders from
+/** A replay or DVR source to seek in, if this player has one. */
+const seekable = () => {
+  const v = W.direct.video;
+  try { return v && v.seekable && v.seekable.length && v.seekable.end(0) - v.seekable.start(0) > 5 ? v : null; } catch { return null; }
+};
+function renderTimeline() {
+  const box = $('#wTimeline'), bar = $('#wTimelineBar');
+  if (!box || !bar) return;
+  const list = W.moments;
+  box.hidden = W.modeType !== 'gamer' || !list.length;
+  if (box.hidden) return;
+  const first = list[0].ts, last = Math.max(Date.now(), list[list.length - 1].ts);
+  const span = Math.max(60000, last - first);
+  const key = list.map((m) => `${m.kind}:${m.ts}`).join('|');
+  if (bar.dataset.k === key) return;
+  bar.dataset.k = key;
+  replaceKids(bar, ...list.map((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wv-tl-m';
+    b.dataset.kind = m.kind;
+    b.style.left = Math.max(0, Math.min(100, ((m.ts - first) / span) * 100)) + '%';
+    const when = new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    b.title = `${MOMENT_KINDS[m.kind] || 'Moment'} · ${when}\n${m.title}`;
+    b.setAttribute('aria-label', `${MOMENT_KINDS[m.kind] || 'Moment'} at ${when}: ${m.title}`);
+    b.onclick = () => openMoment(m);
+    return b;
+  }));
+  const note = $('#wTimelineNote');
+  if (note) note.textContent = seekable() ? 'Tap a marker to jump back' : 'Tap a marker to catch up on it';
+}
+function openMoment(m) {
+  const v = seekable();
+  if (v) {
+    const back = (Date.now() - m.ts) / 1000;
+    try { v.currentTime = Math.max(v.seekable.start(0), v.currentTime - back); return; } catch {}
+  }
+  $('[data-sc-tab="catchup"]')?.click(); // the dock's own Catch-up tab, where the detail already lives
+  $('#wShowcaseCard')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  toast(`${MOMENT_KINDS[m.kind] || 'Moment'}: ${m.title}`);
+}
+
 function render(info) {
   if (info.found) {
+    W.feedAt = Date.now();
     if (W.ended) setTimeout(startDirect, 0);
     W.last = { title: info.title, host: info.host, watch: info.watch, links: info.live?.links?.length ? info.live.links : W.last?.links || [] };
     W.ended = false;
@@ -256,6 +335,7 @@ function render(info) {
   updateStageStatus(info);
   renderHype(info);
   renderMoodMeter(info);
+  recordMoments(info);
   renderVertical(info);
   renderCaps(info);
   renderSources(info);
@@ -2324,6 +2404,8 @@ async function loadCatchup() {
       updEl.textContent = `Updated ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     }
     const moments = Array.isArray(r.moments) ? r.moments : [];
+    W.catchup = moments; // the timeline under the player reads the same recap, not a second store
+    recordMoments(W.info);
     if (cntEl) cntEl.textContent = `${moments.length} ${moments.length === 1 ? 'moment' : 'moments'}`;
 
     const wrap = document.createElement('div');

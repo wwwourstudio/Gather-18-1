@@ -226,6 +226,54 @@ const setStreamType = (p, type) => p.evaluate((t) => {
     });
     check('the wait is given in minutes once the host has an average turn length', eta === 'about 12 min', String(eta));
 
+    // ---- the game strip and the moments timeline
+    await a.evaluate(() => {
+      const hud = window.__gatherGamerHud;
+      hud.on = true; hud.game = 'Valorant'; hud.mode = 'Ranked · Solo';
+      hud.wins = 4; hud.losses = 2; hud.kills = 19; hud.deaths = 7;
+      window.__syncGamerHud();
+      document.querySelector('#gmTimerToggle').click();
+    });
+    const stripText = await w.waitForFunction(() => {
+      const s = document.querySelector('#wGameStrip');
+      return s && !s.hidden ? s.textContent : null;
+    }, null, { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => '');
+    check('the game strip shows what the host is playing, the score and the round clock',
+      /Valorant/.test(stripText) && /Ranked/.test(stripText) && /4–2/.test(stripText) && /19–7/.test(stripText) && /Round/.test(stripText) && /Hype/.test(stripText),
+      String(stripText));
+    const ticking = await w.evaluate(async () => {
+      const read = () => document.querySelector('#wGsClock')?.textContent || '';
+      const a1 = read();
+      await new Promise((r) => setTimeout(r, 2200));
+      return { a1, a2: read() };
+    });
+    check('…and the round clock counts on between feeds', ticking.a2 !== ticking.a1 && /^\d\d:\d\d$/.test(ticking.a2), JSON.stringify(ticking));
+
+    // A synthetic feed: a hype spike, a prediction landing and a clip should each leave one marker.
+    const markers = await w.evaluate(() => {
+      const W = window.__gatherWatch;
+      W.moments.length = 0;
+      W.hypeHigh = false;
+      W.lastSettled = '';
+      W.catchup = [];
+      W.hype = 88;
+      window.__gatherRecordMoments({ poll: { id: 'syn1', kind: 'predict', q: 'Clutch?', opts: ['Yes', 'No'], answer: 0, until: Date.now() - 1000 } });
+      window.__gatherAddMoment('clip', 'Clipped the ace');
+      W.hype = 40;
+      window.__gatherRecordMoments({});   // falling back below the threshold is not a second spike
+      W.hype = 91;
+      window.__gatherRecordMoments({});   // crossing up again is
+      const kinds = [...document.querySelectorAll('#wTimeline .wv-tl-m')].map((b) => b.dataset.kind);
+      return { kinds, shown: !document.querySelector('#wTimeline').hidden, labels: [...document.querySelectorAll('#wTimeline .wv-tl-m')].map((b) => b.getAttribute('aria-label')) };
+    });
+    check('a hype spike, a settled prediction and a clip each leave one marker on the timeline',
+      markers.shown
+      && markers.kinds.filter((k) => k === 'hype').length === 2
+      && markers.kinds.filter((k) => k === 'predict').length === 1
+      && markers.kinds.filter((k) => k === 'clip').length === 1,
+      JSON.stringify(markers.kinds));
+    check('…each saying what it was', markers.labels.some((l) => /Clipped the ace/.test(l)) && markers.labels.some((l) => /Clutch\? → Yes/.test(l)), JSON.stringify(markers.labels));
+
     await w.close();
 
     // ---- studio gaming mode: the scene strip, the rail default and the source picker

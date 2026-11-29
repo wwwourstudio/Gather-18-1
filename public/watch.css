@@ -1903,6 +1903,43 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 .wv-play-lull-sep { color: var(--ink-3); }
 .wv-play-lull-go { color: var(--m-ink, var(--ink)); font: 700 13px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
 .wv-play-lull-go:hover { color: #fff; }
+/* gamer: the slim strip under the player, and the show's moments so far */
+.wv-gamestrip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: clamp(10px, 1.6%, 20px);
+  margin: 0 clamp(12px, 1.5%, 20px); padding: 8px clamp(10px, 1.4%, 16px);
+  border-radius: 12px; min-width: 0;
+  background: linear-gradient(160deg, rgba(16, 24, 48, 0.72), rgba(8, 12, 26, 0.8));
+  border: 1px solid color-mix(in srgb, var(--m1, var(--accent)) 22%, rgba(148, 175, 255, 0.12));
+}
+.wv-gamestrip[hidden] { display: none; }
+.wv-gs-cell { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.wv-gs-cell[hidden] { display: none; }
+.wv-gs-cell > span { font: 800 10px/1 var(--font-ui); letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); flex: none; }
+.wv-gs-cell > b { font: 700 13px/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wv-gs-game > b { color: #fff; }
+.wv-gs-clock > b { font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.wv-gs-hype { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 120px; }
+.wv-gs-hype > span { font: 800 10px/1 var(--font-ui); letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); flex: none; }
+.wv-gs-hype > i { position: relative; flex: 1; height: 4px; min-width: 40px; border-radius: 2px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+.wv-gs-hype > i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: linear-gradient(90deg, var(--m1, var(--accent)), var(--m2, var(--ok))); transition: width 300ms var(--ease-out); }
+.wv-gs-hype > b { font: 700 12px/1 var(--font-ui); color: var(--ink-2); flex: none; }
+
+.wv-timeline { display: flex; align-items: center; gap: 10px; margin: 8px clamp(12px, 1.5%, 20px) 0; min-width: 0; }
+.wv-timeline[hidden] { display: none; }
+.wv-tl-bar { position: relative; flex: 1; height: 22px; min-width: 0; border-radius: 6px; background: rgba(148, 163, 184, 0.12); }
+.wv-tl-bar::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(148, 163, 184, 0.22); }
+.wv-tl-m { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid rgba(8, 12, 26, 0.9); background: var(--m1, var(--accent)); cursor: pointer; transition: transform 140ms var(--ease-out); z-index: 1; }
+.wv-tl-m:hover, .wv-tl-m:focus-visible { transform: scale(1.35); }
+.wv-tl-m[data-kind="clip"] { background: var(--m2, var(--accent-text)); }
+.wv-tl-m[data-kind="hype"] { background: var(--warn); }
+.wv-tl-m[data-kind="predict"] { background: var(--ok); }
+.wv-tl-note { font-size: 11px; color: var(--ink-3); flex: none; }
+@media (max-width: 760px) {
+  .wv-gamestrip { margin: 0 10px; gap: 10px; }
+  .wv-timeline { margin: 8px 10px 0; }
+  .wv-tl-note { display: none; }
+}
+
 /* a prediction as a moment: big outcomes, a ring to the lock, your stake, what it paid */
 .wv-pred .wv-vote button { min-height: 44px; font-size: 13.5px; }
 .wv-pred .wv-vote button b { font-variant-numeric: tabular-nums; }
