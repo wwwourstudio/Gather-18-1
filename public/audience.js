@@ -1449,6 +1449,29 @@ export function createAudience(app) {
     }));
   }
 
+  /**
+   * The two moments of a prediction, as host actions. The poll card's own buttons, the Stream
+   * Controller's Gaming view and the keyboard all call these, so a prediction is locked and settled
+   * the same way wherever the host is looking. Each returns what it did, or null when it couldn't.
+   */
+  function pollLock() {
+    const p = S.state.poll;
+    if (!p || p.until <= Date.now()) return null;
+    setStage({ poll: { ...p, until: Date.now() } });
+    renderPoll();
+    toast('Voting closed. Pick the winning outcome to settle it.');
+    return p;
+  }
+  function pollResolve(i) {
+    const p = S.state.poll;
+    if (!p || p.kind !== 'predict' || !(i >= 0) || !p.opts?.[i]) return null;
+    const updated = { ...p, answer: i, until: Math.min(p.until, Date.now()) };
+    setStage({ poll: updated });
+    recordPollHistory(updated, S.pollCounts);
+    toast(`Prediction settled: “${p.opts[i]}” wins!`);
+    renderPoll();
+    return updated;
+  }
   function renderPoll() {
     const p = S.state.poll, box = $('#pollLive'), sec = $('#pollLiveSec'); if (!box) return;
     if (!p) {
@@ -1500,12 +1523,7 @@ export function createAudience(app) {
       d.append(bar, l, r);
       if (needSettle) {
         d.title = 'Settle the prediction with this answer';
-        d.onclick = () => {
-          const updated = { ...p, answer: i };
-          setStage({ poll: updated });
-          recordPollHistory(updated, S.pollCounts);
-          toast(`Prediction settled: “${o}” wins!`);
-        };
+        d.onclick = () => pollResolve(i);
       }
       barsWrap.append(d);
     });
@@ -1515,7 +1533,7 @@ export function createAudience(app) {
     if (open) {
       const endBtn = document.createElement('button'); endBtn.type = 'button'; endBtn.className = 'btn sm';
       endBtn.textContent = 'Close voting';
-      endBtn.onclick = () => { setStage({ poll: { ...p, until: Date.now() } }); renderPoll(); };
+      endBtn.onclick = () => pollLock();
       acts.append(endBtn);
     } else if (!settled) {
       const reopenBtn = document.createElement('button'); reopenBtn.type = 'button'; reopenBtn.className = 'btn sm';
@@ -1585,8 +1603,31 @@ export function createAudience(app) {
     $('#queueCount').textContent = waiting.length ? `${waiting.length} waiting` : '';
     replaceKids($('#queueList'), ...S.queue.map((x) => { const li = document.createElement('li'); li.className = x.status; const a = document.createElement('span'); a.textContent = x.name; const b = document.createElement('small'); b.textContent = x.status === 'called' ? 'called' : x.tag || ''; li.append(a, b); return li; }));
   }
-  $('#queueNext').onclick = () => { wsSend({ type: 'qpick' }); toast('The next player sees “You’re up!” with a button to join the stage.'); };
-  $('#queueClear').onclick = () => { wsSend({ type: 'qclear' }); S.queue = []; renderQueue(); };
+  /**
+   * The queue's three host actions. The Gaming panel's buttons, the Stream Controller's Gaming view and
+   * the keyboard all come through here, so there is one implementation of each.
+   */
+  function queueCallNext() {
+    const next = S.queue.find((x) => x.status !== 'called');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    wsSend({ type: 'qpick' });
+    next.status = 'called';
+    renderQueue();
+    toast(`${next.name} sees “You’re up!” with a button to join the stage.`);
+    return next;
+  }
+  function queuePass() {
+    const next = S.queue.find((x) => x.status !== 'called');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    wsSend({ type: 'qdrop' });
+    S.queue = S.queue.filter((x) => x !== next);
+    renderQueue();
+    toast(`Passed on ${next.name}. The next player is up.`);
+    return next;
+  }
+  function queueClear() { wsSend({ type: 'qclear' }); S.queue = []; renderQueue(); }
+  $('#queueNext').onclick = () => queueCallNext();
+  $('#queueClear').onclick = () => queueClear();
   $('#wpQueue').onchange = (e) => setWatch({ queue: e.target.checked });
 
   // ---------------------------------------------------------------- custom emotes
@@ -1953,5 +1994,5 @@ export function createAudience(app) {
   }
 
 
-  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
+  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, queueCallNext, queuePass, queueClear, pollLock, pollResolve, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
 }

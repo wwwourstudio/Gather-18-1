@@ -1658,6 +1658,33 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 </div>
               </section>
 
+              <!-- Gaming view: the show's own moments, for a host whose eyes are on the game -->
+              <details class="psec ctrl-psec ctrl-gaming" id="ctrlGaming" data-sec="ctrl-gaming" open hidden aria-label="Gaming">
+                <summary><b>Gaming</b><span class="hint num" id="ctrlGmHype">Hype &mdash;</span></summary>
+                <div class="psec-body">
+                  <div class="cgm-hype"><i id="ctrlGmHypeBar"></i></div>
+                  <div class="cgm-block" id="ctrlGmQueueBlock">
+                    <div class="cgm-head"><span>Next up</span><em class="num" id="ctrlGmQueueMeta">line closed</em></div>
+                    <b class="cgm-name" id="ctrlGmQueueName">Nobody waiting</b>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmCall">Call next <kbd>N</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmPass">Pass <kbd>P</kbd></button>
+                    </div>
+                  </div>
+                  <div class="cgm-block" id="ctrlGmPollBlock">
+                    <div class="cgm-head"><span id="ctrlGmPollKind">Prediction</span><em class="num" id="ctrlGmPollMeta"></em></div>
+                    <b class="cgm-name" id="ctrlGmPollQ">No prediction open</b>
+                    <div class="cgm-opts" id="ctrlGmPollOpts"></div>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmLock">Lock <kbd>L</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmClip">Clip that <kbd>C</kbd></button>
+                    </div>
+                  </div>
+                  <ul class="cgm-chat" id="ctrlGmChat" aria-label="Newest chat"></ul>
+                  <p class="cgm-keys" id="ctrlGmKeys">Keys while this window has focus: <kbd>N</kbd> call next &middot; <kbd>P</kbd> pass &middot; <kbd>L</kbd> lock &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> resolve &middot; <kbd>C</kbd> clip</p>
+                </div>
+              </details>
+
               <!-- 3D Tactile Transport Pads -->
               <details class="psec ctrl-psec" data-sec="ctrl-remote" open aria-label="Live transport">
                 <summary><b>Broadcast Controls</b><span class="hint">mic, cam, live &amp; clips</span></summary>

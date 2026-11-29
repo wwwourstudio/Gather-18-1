@@ -3,6 +3,7 @@
 // Live Chat Mood Meter synced with reactions, Consolidated Stage Tab, and 30s Clip Studio.
 import { configureGoogle, googleConfigured, googleSignInToken } from './google.js';
 import { cssEsc, replaceKids } from './ui.js';
+import { hypeReading } from './hype.js';
 import { createWatchHub } from './watch-hub.js';
 import { createClipStudio } from './watch-clip.js';
 import { createWatchParty } from './watch-party.js';
@@ -141,50 +142,7 @@ function clockText(since) {
 }
 
 // ---------------------------------------------------------------- Live Chat Mood Meter synced with viewer reactions
-const MOOD_POS = new Set([
-  'love', 'loved', 'loving', 'great', 'awesome', 'amazing', 'fire', 'nice', 'good', 'cool', 'best',
-  'congrats', 'congratulations', 'happy', 'thanks', 'thank', 'helpful', 'brilliant', 'insane', 'w',
-  'gg', 'pog', 'poggers', 'hype', 'hyped', 'lfg', 'letsgo', 'yes', 'yay', 'wow', 'beautiful',
-  'clean', 'genius', 'super', 'excited', 'fun', 'enjoying', 'enjoyed', 'fav', 'favorite', 'respect',
-  'clap', 'gem', 'goat', 'agreed', 'agree', 'true', 'facts', 'solid', 'epic', 'clutch', 'perfect',
-  'incredible', 'unreal', 'sweet', 'dope', 'sick', 'lit', 'valid', 'smart', 'sharp', 'bright',
-  'kind', 'welcome', 'cheers', 'bravo', 'win', 'winning', 'hilarious', 'funny', 'lmao', 'lol',
-]);
-const MOOD_NEG = new Set([
-  'bad', 'hate', 'hated', 'worst', 'boring', 'awful', 'terrible', 'broken', 'lag', 'laggy', 'lagging',
-  'muted', 'echo', 'glitch', 'glitching', 'bug', 'trash', 'cringe', 'sad', 'angry', 'mad', 'annoying',
-  'dislike', 'confusing', 'confused', 'lost', 'ugly', 'slow', 'fail', 'failed', 'scam', 'fake', 'l',
-  'stop', 'ugh', 'yikes', 'mid', 'awkward', 'unwatchable', 'toxic', 'spam', 'wrong', 'weak', 'sucks',
-  'horrible', 'disappointed', 'rip', 'dead', 'freeze', 'frozen', 'stutter', 'noisy', 'loud',
-]);
-const MOOD_NEGATORS = new Set(['not', 'no', 'never', 'dont', "don't", 'cant', "can't", 'isnt', "isn't", 'wasnt', "wasn't", 'didnt', "didn't", 'hardly', 'barely']);
-const MOOD_BOOST = new Set(['so', 'very', 'super', 'really', 'extremely', 'totally', 'mega', 'ultra', 'hella', 'incredibly', 'absolutely']);
-const MOOD_EMOJI_POS = /[\u{2764}\u{1F9E1}\u{1F49B}\u{1F49A}\u{1F499}\u{1F49C}\u{1FA77}\u{1F90D}\u{1F525}\u{1F44F}\u{1F389}\u{1F64C}\u{1F973}\u{1F60D}\u{1F929}\u{1F604}\u{1F601}\u{1F60A}\u{1F602}\u{1F923}\u{1F4AF}\u{2728}\u{1F680}\u{1F44D}\u{1F64F}\u{1FAF6}\u{1F496}\u{1F3B6}\u{1F451}\u{1F3C6}]/gu;
-const MOOD_EMOJI_NEG = /[\u{1F621}\u{1F92C}\u{1F44E}\u{1F494}\u{1F62D}\u{1F622}\u{1F61E}\u{1F614}\u{1F612}\u{1F644}\u{1F624}\u{1F922}\u{1F92E}\u{1F480}\u{1F629}\u{1F62B}\u{1F616}]/gu;
-
-function scoreMessageSentiment(text, meta = {}) {
-  const s = String(text || '');
-  let raw = meta.paid ? 0.55 : 0;
-  const posE = (s.match(MOOD_EMOJI_POS) || []).length;
-  const negE = (s.match(MOOD_EMOJI_NEG) || []).length;
-  raw += posE * 0.7 - negE * 0.8;
-  const words = s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    let hit = MOOD_POS.has(w) ? 1 : MOOD_NEG.has(w) ? -1 : 0;
-    if (!hit) continue;
-    const prev = i > 0 ? words[i - 1] : '';
-    const prev2 = i > 1 ? words[i - 2] : '';
-    if (MOOD_BOOST.has(prev)) hit *= 1.35;
-    if (MOOD_NEGATORS.has(prev) || MOOD_NEGATORS.has(prev2)) hit *= -0.8;
-    raw += hit;
-  }
-  const exclaims = Math.min(3, (s.match(/!/g) || []).length);
-  if (raw > 0) raw += exclaims * 0.12;
-  else if (raw < 0) raw -= exclaims * 0.1;
-  return Math.tanh(raw * 0.65);
-}
-
+// The reading itself lives in ./hype.js, so the studio's Gaming view shows the same number.
 // One word for one number: the meter, its percentage and the button next to it all say "Hype".
 // The richer reading (Upbeat, Tense, …) stays in the subtitle, where it has room to mean something.
 function syncMoodUI(state, label, pct, metaText) {
@@ -207,38 +165,10 @@ const moodMeta = (label, pct, parts) => ({
 });
 
 function renderMoodMeter(info) {
-  const rm = $('#wRoomMeter');
-  if (!rm) return;
-  const items = (info?.chat || W.recentChat || []).filter((m) => m && !W.muted.has(String(m.name).toLowerCase())).slice(-30);
-  const reacts = info?.reacts || {};
-  const reactTotal = Object.values(reacts).reduce((a, b) => a + b, 0);
-  const hypeFactor = Math.min(1, (reactTotal + W.reactMomentum) / 25);
-
-  if (!items.length && reactTotal === 0 && W.reactMomentum === 0) {
-    syncMoodUI('idle', 'Calm', 50, moodMeta('Calm', 50, ''));
-    return;
-  }
-
-  let weighted = 0, wSum = 0, pos = 0;
-  for (let i = 0; i < items.length; i++) {
-    const sc = scoreMessageSentiment(items[i].text, items[i]);
-    if (sc >= 0.2) pos++;
-    const w = Math.pow(0.92, items.length - 1 - i);
-    weighted += sc * w;
-    wSum += w;
-  }
-  const chatAvg = wSum ? weighted / wSum : 0;
-  const chatPct = Math.round(((chatAvg + 1) / 2) * 100);
-  const reactWeight = items.length ? Math.min(0.45, 0.15 + hypeFactor * 0.3) : 1;
-  const reactPct = Math.round(58 + hypeFactor * 40);
-  const pct = Math.max(0, Math.min(100, Math.round(chatPct * (1 - reactWeight) + reactPct * reactWeight)));
-
-  const state = pct >= 76 ? 'hype' : pct >= 60 ? 'warm' : pct >= 44 ? 'steady' : pct >= 28 ? 'mixed' : 'tense';
-  const label = { hype: 'Hyped 🔥', warm: 'Upbeat', steady: 'Steady', mixed: 'Mixed', tense: 'Tense' }[state];
-  const parts = [];
-  if (items.length) parts.push(`${items.length} msg${items.length === 1 ? '' : 's'} (${pos} positive)`);
-  if (reactTotal + W.reactMomentum > 0) parts.push(`${reactTotal + Math.round(W.reactMomentum)} reactions`);
-  syncMoodUI(state, label, pct, moodMeta(label, pct, parts.join(' · ')));
+  if (!$('#wRoomMeter')) return;
+  const chat = (info?.chat || W.recentChat || []).filter((m) => m && !W.muted.has(String(m.name).toLowerCase()));
+  const r = hypeReading({ chat, reacts: info?.reacts || {}, momentum: W.reactMomentum });
+  syncMoodUI(r.idle ? 'idle' : r.state, r.label, r.pct, moodMeta(r.label, r.pct, r.parts));
 }
 
 // ---------------------------------------------------------------- feed (adaptive fast polling for crisp live chat)

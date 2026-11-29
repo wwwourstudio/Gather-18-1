@@ -132,6 +132,13 @@ async function main(): Promise<void> {
       await snap(p, w, '05-studio-gamer-panel');
       await openPanel(p, 'controller', 'controller', w);
       await snap(p, w, '06-studio-controller');
+      // The Gaming view, in the floating Stream Controller (headless Chromium has no Document PiP,
+      // so this is the same fallback window a host without it gets).
+      await p.click('#ctrlPopFloat').catch(() => undefined);
+      await p.waitForTimeout(600);
+      await snap(p, w, '07-controller-gaming');
+      await p.click('#ctrlFloatDock').catch(() => undefined);
+      await p.waitForTimeout(300);
 
       // the watch page, while this studio is still open so the direct feed is live
       await watchShots(browser, w, h, code);

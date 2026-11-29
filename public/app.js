@@ -1,6 +1,7 @@
 import { createAudioChain, createVideoFx, needsProcessing } from './fx.js';
 import { initPanels, refreshSections } from './panels.js';
 import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
+import { hypeReading } from './hype.js';
 import { TIERS, tierOf, drawOrder, isSystem, ensureSystem, blockerFor, snapMove, snapResize, resolve, SAFE, GRID, PRESETS, materialize } from './layout.js';
 import { createNotifier } from './notify.js';
 import { drawThemedFeatured, drawPurchaseAlert, drawShopDropBadge, drawVoiceOnAir, drawGoalConfetti, drawCountdownScreen, drawSponsorCard } from './stage-theme.js';
@@ -7858,6 +7859,26 @@ const sharedToolsApi = {
   }),
   getDuckGame: () => !!S.duckGame,
   setDuckGame: (on) => { S.duckGame = !!on; store.set('duckGame', !!S.duckGame); routeGameAudio(); },
+  // What the Gaming view of the Stream Controller shows and does. Every action below is the very same
+  // function the Gaming panel's own buttons call, so the two can never drift apart.
+  getWatchRoom: () => {
+    const f = S.watchFeed || null;
+    const r = hypeReading({ chat: f?.chat || [], reacts: f?.reacts || {} });
+    const poll = S.state?.poll || null;
+    return {
+      hype: r.pct,
+      hypeState: r.state,
+      hypeLabel: r.label,
+      chat: (f?.chat || []).filter((m) => m && m.text && !m.host).slice(-6),
+      viewers: Number(S.platViewers?.watch) || 0,
+      queue: (S.queue || []).map((x) => ({ name: x.name, tag: x.tag || '', status: x.status || 'waiting', ts: x.ts || 0 })),
+      poll: poll ? { q: poll.q, kind: poll.kind, opts: poll.opts || [], counts: S.pollCounts || [], until: poll.until, answer: poll.answer ?? -1, open: poll.until > Date.now() } : null,
+    };
+  },
+  queueCallNext: () => audience?.queueCallNext() || null,
+  queuePass: () => audience?.queuePass() || null,
+  pollLock: () => audience?.pollLock() || null,
+  pollResolve: (i) => audience?.pollResolve(i) || null,
   getCanvas: () => canvas,
   getStream: () => { try { return canvas.captureStream ? canvas.captureStream(30) : null; } catch { return null; } },
   getMixStream: () => { audioCtx(); return recDest?.stream || null; }, // the program's audio mix (clips.js)
@@ -8023,6 +8044,7 @@ const obsStudio = (() => {
   }
 })();
 if (obsStudio) sharedToolsApi.obs = obsStudio;
+window.__gatherToolsApi = sharedToolsApi; // the console and the tests reach the studio's own actions here
 
 const audioStudioApi = (() => { try { return initAudioStudio(sharedToolsApi); } catch (e) { console.warn('audio-studio init:', e); return null; } })();
 if (audioStudioApi) sharedToolsApi.audioClips = audioStudioApi.audioClips;

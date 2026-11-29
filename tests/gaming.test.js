@@ -208,6 +208,65 @@ const setStreamType = (p, type) => p.evaluate((t) => {
     check('once the host has picked a scene, adding a game source doesn’t cut to Game + facecam',
       kept.chosen && kept.scene !== 'p-game', `${chosen} -> ${kept.scene}`);
 
+    // ---- the Gaming view in the Stream Controller
+    await a.click('.rail-btn[data-tab="controller"]');
+    await a.waitForTimeout(400);
+    const gmShown = await a.evaluate(() => !document.querySelector('#ctrlGaming')?.hidden);
+    check('the Stream Controller grows a Gaming view on a gaming show', gmShown);
+
+    // It is one floating controller, not a second one.
+    const windows = await a.evaluate(() => document.querySelectorAll('.ctrl-float-win').length);
+    check('…inside the one Floating Stream Controller, not a second window', windows === 1, String(windows));
+
+    // Every action in the view is the panel's own function: swap the function and the button follows.
+    const wired = await a.evaluate(() => {
+      const calls = [];
+      const api = window.__gatherToolsApi;
+      const keep = { queueCallNext: api.queueCallNext, queuePass: api.queuePass, pollLock: api.pollLock, pollResolve: api.pollResolve, triggerClip: api.triggerClip };
+      api.queueCallNext = () => { calls.push('queueCallNext'); return null; };
+      api.queuePass = () => { calls.push('queuePass'); return null; };
+      api.pollLock = () => { calls.push('pollLock'); return null; };
+      api.pollResolve = (i) => { calls.push('pollResolve:' + i); return null; };
+      api.triggerClip = () => { calls.push('triggerClip'); };
+      for (const id of ['#ctrlGmCall', '#ctrlGmPass', '#ctrlGmLock', '#ctrlGmClip']) {
+        const b = document.querySelector(id);
+        b.disabled = false;
+        b.click();
+      }
+      const deck = document.querySelector('#streamCtrlDeck');
+      for (const key of ['n', 'p', 'l', 'c', '2']) deck.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      Object.assign(api, keep);
+      return calls;
+    });
+    check('Call next, Pass, Lock and Clip in the Gaming view run the panel’s own functions',
+      ['queueCallNext', 'queuePass', 'pollLock', 'triggerClip'].every((k) => wired.includes(k)), JSON.stringify(wired));
+    check('…and so do the keyboard shortcuts',
+      wired.filter((k) => k === 'queueCallNext').length === 2 && wired.filter((k) => k === 'pollLock').length === 2, JSON.stringify(wired));
+
+    // Resolving a prediction from the view settles the real one.
+    await a.evaluate(() => {
+      document.querySelector('.rail-btn[data-tab="show"]').click();
+    });
+    await a.waitForTimeout(200);
+    const settled = await a.evaluate(async () => {
+      const api = window.__gatherToolsApi;
+      window.__gather.state.poll = { id: 'p1', kind: 'predict', q: 'Do we clutch this round?', opts: ['Yes', 'No'], until: Date.now() + 60000, answer: -1 };
+      window.__gather.pollCounts = [3, 1];
+      const locked = !!api.pollLock();
+      const after = api.getWatchRoom().poll;
+      const resolved = !!api.pollResolve(0);
+      return { locked, openAfterLock: after.open, answer: window.__gather.state.poll?.answer, resolved };
+    });
+    check('Lock closes voting and Resolve settles it, through the same host actions',
+      settled.locked && settled.openAfterLock === false && settled.resolved && settled.answer === 0, JSON.stringify(settled));
+
+    const roomNums = await a.evaluate(() => {
+      const r = window.__gatherToolsApi.getWatchRoom();
+      return { hype: r.hype, hasHype: typeof r.hype === 'number', label: r.hypeLabel };
+    });
+    check('the Gaming view reads the same hype the watch page shows',
+      roomNums.hasHype && roomNums.hype >= 0 && roomNums.hype <= 100 && !!roomNums.label, JSON.stringify(roomNums));
+
     const perf = await a.evaluate(() => ({ fps: document.querySelector('#gmPerfFps').textContent, limit: document.querySelector('#gmPerfLimit').textContent, first: document.querySelector('#gmGameFirst').checked }));
     check('the performance strip reads the program’s real rate', /\d+ \/ 60 fps/.test(perf.fps), JSON.stringify(perf));
     check('…with Game first on by default', perf.first === true);
