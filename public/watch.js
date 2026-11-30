@@ -56,6 +56,7 @@ if (STUDIO_CHAT) document.documentElement.classList.add('studio-chat');
 const ACCT = { user: null, av: '', then: null, up: false };
 const W = {
   info: null,
+  myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
   shown: new Set(),
   source: 'direct',
   iframe: '',
@@ -1764,12 +1765,76 @@ function renderHost(info) {
 // Auction (bid), giveaway (enter), shoutout (go follow) and raid (countdown, then off to the next show). The cards
 // themselves are drawn into the video by the studio; this bar holds what a viewer can do about them.
 W.myBids = store.get('bids:' + code, {});
+W.myGroups = store.get('groups:' + code, {});
 W.entered = store.get('entered:' + code, {});
 W.raidStay = '';
 const usd = (c) => '$' + ((c || 0) / 100).toFixed((c || 0) % 100 ? 2 : 0);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function actRow(kind, html) { const d = document.createElement('div'); d.className = 'wv-act'; d.dataset.kind = kind; d.innerHTML = html; return d; }
 function needName() { if (!sess?.named) { openSignIn(); return true; } return false; }
+
+/**
+ * Join a group buy. The amount held is the TOP tier -- the most this can ever cost -- and the server captures the
+ * tier the group actually reached when it closes. Saying so plainly matters: the buyer's bank will show the larger
+ * figure as pending until then.
+ */
+async function joinGroup(gb, btn) {
+  try {
+    await ensureSession(); if (needName()) return;
+    btn.disabled = true;
+    const r = await api('wgroupjoin', { ...creds(), group: gb.id });
+    if (r.already) { toast('You\u2019re already in this one.'); return; }
+    if (!(r.mode === 'stripe' && r.clientSecret && r.pk)) { toast('Card payments aren\u2019t set up on this show.', true); return; }
+    const host = $('#wShopCheckout'); if (!host) return;
+    if ($('#wMode')) $('#wMode').hidden = false;
+    host.hidden = false;
+    host.innerHTML = '<div class="wv-co-bar"><b></b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
+    // Say what is actually happening to their card. The bank will show this larger figure as pending until the
+    // group closes, and a buyer who was told "$30" and sees "$40" held will reasonably think they were overcharged.
+    host.querySelector('b').textContent = `${gb.title} \u00b7 hold ${usd(r.hold)}, pay the price the group unlocks`;
+    $('#wCoCancel').onclick = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
+    const stripe = (await loadStripe())(r.pk, r.account ? { stripeAccount: r.account } : undefined);
+    try { shopCheckoutMount?.destroy(); } catch {}
+    shopCheckoutMount = await stripe.initEmbeddedCheckout({
+      fetchClientSecret: async () => r.clientSecret,
+      onComplete: async () => {
+        try { shopCheckoutMount?.destroy(); } catch {}
+        shopCheckoutMount = null; host.hidden = true; replaceKids(host);
+        const done = await api('wgroupdone', { ...creds() }).catch(() => ({}));
+        if (done.state === 'in') { W.myGroups[gb.id] = true; store.set('groups:' + code, W.myGroups); }
+        toast(done.state === 'in' ? 'You\u2019re in \u2014 you pay whatever price the group unlocks.' : 'Holding your place\u2026');
+        poll();
+      },
+    });
+    shopCheckoutMount.mount($('#wCoMount'));
+    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { toast(e.message, true); poll(); }
+  finally { btn.disabled = false; }
+}
+
+/** Buy from a drop, or take the unit the waitlist offered you. */
+async function buyDrop(d, btn) {
+  try {
+    await ensureSession(); if (needName()) return;
+    btn.disabled = true;
+    await api('wdropbuy', { ...creds(), qty: 1 });
+    toast('Yours!');
+    poll();
+  } catch (e) { toast(e.message, true); poll(); }
+  finally { btn.disabled = false; }
+}
+
+/** Queue for stock that comes back from an expired cart or a refund. */
+async function joinWaitlist(d, btn) {
+  try {
+    await ensureSession(); if (needName()) return;
+    btn.disabled = true;
+    const r = await api('wdropwait', { ...creds() });
+    toast(r.place === 1 ? 'You\u2019re first in line.' : `You\u2019re number ${r.place} in line.`);
+    poll();
+  } catch (e) { toast(e.message, true); poll(); }
+  finally { btn.disabled = false; }
+}
 
 async function placeBid(a, amt, btn) {
   try {
@@ -1881,6 +1946,42 @@ function renderLiveActs(info) {
     if (!live && mine && a.status === 'sold') r.append(actButton(`Pay ${usd(a.top.amt)}`, true, (b) => payAuction(a, b)));
     rows.push(r);
   }
+  const gb = info.groupbuy;
+  if (gb && gb.status === 'open') {
+    const r = actRow('groupbuy', `<span class="wv-act-tag">Group buy</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" data-ends="${gb.endsAt}"></span>`);
+    r.querySelector('.wv-act-t').textContent = `${gb.title} · ${usd(gb.price)}`;
+    // What unlocks next, in the words a viewer can act on: how many more people, and what it drops to.
+    r.querySelector('.wv-act-s').textContent = gb.next
+      ? `${gb.count} in · ${gb.next.need} more for ${usd(gb.next.cents)}`
+      : `${gb.count} in · lowest price unlocked`;
+    const mine = W.myGroups?.[gb.id];
+    r.classList.toggle('mine', !!mine);
+    if (mine) r.querySelector('.wv-act-s').textContent += ' · you’re in';
+    else r.append(actButton(`Join · hold ${usd(gb.top)}`, true, (b) => joinGroup(gb, b)));
+    rows.push(r);
+  }
+
+  const dr = info.drop;
+  if (dr && !dr.ended && dr.status !== 'done') {
+    const mineTurn = dr.offer && sess?.name && dr.offer.name === sess.name;
+    const r = actRow('drop', `<span class="wv-act-tag">Drop</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${dr.offer ? `data-ends="${dr.offer.until}"` : dr.startsAt ? `data-ends="${dr.startsAt}"` : ''}></span>`);
+    r.querySelector('.wv-act-t').textContent = dr.title;
+    r.querySelector('.wv-act-s').textContent = dr.status === 'scheduled' ? 'Starts soon'
+      : mineTurn ? 'Your turn — it’s held for you'
+        : dr.offer ? `Offered to ${dr.offer.name}`
+          : dr.stock > 0 ? `${dr.stock} left` : 'Sold out';
+    r.classList.toggle('mine', !!mineTurn);
+    if (dr.status === 'open' && (dr.stock > 0 || mineTurn)) r.append(actButton(mineTurn ? 'Claim yours' : 'Buy', true, (b) => buyDrop(dr, b)));
+    rows.push(r);
+  } else if (dr && !dr.ended) {
+    // Sold out is exactly when the waitlist matters, so the card stays and offers a place in the queue.
+    const r = actRow('drop', `<span class="wv-act-tag">Drop</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span>`);
+    r.querySelector('.wv-act-t').textContent = dr.title;
+    r.querySelector('.wv-act-s').textContent = 'Sold out — join the list for returns';
+    r.append(actButton('Join the list', false, (b) => joinWaitlist(dr, b)));
+    rows.push(r);
+  }
+
   if (gv && gv.status !== 'cancelled' && (gv.status === 'open' || now - (gv.endedAt || 0) < 60_000)) {
     const open = gv.status === 'open' && gv.endsAt > now, inIt = !!W.entered[gv.id];
     const won = !!(gv.status === 'drawn' && gv.winner && gv.winner === sess?.name && inIt);
