@@ -50,7 +50,7 @@ function buildAuction(api) {
         <label class="fld"><span>Closes at</span><select id="auBuyPct"><option value="25">25% of it</option><option value="50" selected>50% of it</option><option value="75">75% of it</option></select></label>
       </div>
       <label class="fld" data-aufmt="standard sudden buynow"><span>Reserve (hidden from viewers)</span><input id="auReserve" inputmode="decimal" placeholder="none"></label>
-      <label class="toggle-row"><span><b>Watch page shows auctions as buttons, not on video</b><small>On: watch-page viewers bid from the bar under the video and the card is left off the picture. While you are live to YouTube, Twitch or Kick the card stays on the picture, because those viewers cannot bid.</small></span><input type="checkbox" class="toggle" id="auButtons" role="switch" checked></label>
+      <label class="toggle-row"><span><b>Watch page shows live offers as buttons, not on video</b><small>On: watch-page viewers bid, join and buy from the bar under the video, and the cards are left off the picture. While you are live to YouTube, Twitch or Kick the card stays on the picture, because those viewers cannot bid.</small></span><input type="checkbox" class="toggle" id="auButtons" role="switch" checked></label>
       <button type="button" class="btn primary block" id="auGo">Start auction</button>
     </div>
     <div class="le-live" id="auLive" hidden>
@@ -354,6 +354,58 @@ function drawAuction(g, W, H, a, c, font, now, y) {
   return h + 12;
 }
 
+/**
+ * Group buy on the program canvas. External viewers (YouTube, Twitch) have no action bar, so the card has to carry
+ * the whole pitch by itself: the price now, how many are in, and exactly what unlocks the next one.
+ */
+function drawGroupBuy(g, W, H, gb, c, font, now, y) {
+  if (gb.status !== 'open' && now - (gb.settled?.at || 0) > 15_000) return 0;
+  const w = Math.min(460, Math.round(W * 0.4)), h = 112, x = Math.round(W * 0.025);
+  y -= h; card(g, x, y, w, h, c);
+  g.textAlign = 'left';
+  const open = gb.status === 'open';
+  pill(g, x + 16, y + 14, open ? 'GROUP BUY' : gb.settled?.go ? 'UNLOCKED' : 'NO SALE', open ? c.accent : gb.settled?.go ? '#16a34a' : '#475569', font);
+  if (open) { g.font = `800 18px ${font}`; g.textAlign = 'right'; g.fillStyle = c.ink; g.textBaseline = 'middle'; g.fillText(clock(gb.endsAt - now), x + w - 16, y + 24); g.textAlign = 'left'; }
+  g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
+  g.fillText(fit(g, gb.title, w - 32), x + 16, y + 42);
+  g.font = `800 28px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
+  const price = money(open ? gb.price : gb.settled?.cents || gb.price);
+  g.fillText(price, x + 16, y + h - 30);
+  const pw = g.measureText(price).width;
+  g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+  const line = open
+    ? (gb.next ? `${gb.count} in · ${gb.next.need} more for ${money(gb.next.cents)}` : `${gb.count} in · lowest price unlocked`)
+    : gb.settled?.go ? `${gb.settled.count} bought` : gb.settled?.reason || 'no sale';
+  g.fillText(fit(g, line, w - pw - 44), x + 26 + pw, y + h - 32);
+  // The bar is the whole point of a group buy: it shows the price falling as people join.
+  if (open) {
+    const bx = x + 16, bw = w - 32, by = y + h - 16;
+    g.fillStyle = c.muted; g.globalAlpha = 0.25; rr(g, bx, by, bw, 6, 3); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = c.accent; rr(g, bx, by, Math.max(4, Math.round(bw * (gb.progress || 0))), 6, 3); g.fill();
+  }
+  return h + 12;
+}
+
+/** A drop on the program canvas: what is left, or whose turn it is. */
+function drawDrop(g, W, H, d, c, font, now, y) {
+  if (d.ended) return 0;
+  const w = Math.min(420, Math.round(W * 0.36)), h = 92, x = Math.round(W * 0.025);
+  y -= h; card(g, x, y, w, h, c);
+  g.textAlign = 'left';
+  const soldOut = d.stock <= 0 && !d.offer;
+  pill(g, x + 16, y + 14, d.status === 'scheduled' ? 'DROP SOON' : soldOut ? 'SOLD OUT' : 'DROP', d.status === 'scheduled' ? '#7c3aed' : soldOut ? '#475569' : c.accent, font);
+  if (d.status === 'scheduled' && d.startsAt) { g.font = `800 18px ${font}`; g.textAlign = 'right'; g.fillStyle = c.ink; g.textBaseline = 'middle'; g.fillText(clock(d.startsAt - now), x + w - 16, y + 24); g.textAlign = 'left'; }
+  g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
+  g.fillText(fit(g, d.title, w - 32), x + 16, y + 44);
+  g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+  const line = d.status === 'scheduled' ? 'starting soon'
+    : d.offer ? `offered to ${d.offer.name} · ${clock(d.offer.until - now)} to claim`
+      : soldOut ? 'sold out · join the list on the watch page'
+        : `${d.stock} left${d.sold ? ` · ${d.sold} gone` : ''}`;
+  g.fillText(fit(g, line, w - 32), x + 16, y + 66);
+  return h + 12;
+}
+
 function drawGiveaway(g, W, H, gv, c, font, now, y) {
   if (gv.status !== 'open' && now - (gv.endedAt || 0) > 15_000) return 0;
   if (gv.status === 'cancelled') return 0;
@@ -398,7 +450,10 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
   const activeMode = mode || st.streamType || 'live';
   let y = H - Math.round(H * 0.16); // stack above name tags / lower thirds
   if (activeMode === 'shopping') {
-    if (L.auction && shouldDrawAuctionOnStage(st, !!L.api?.externalLive?.())) y -= drawAuction(g, W, H, L.auction, c, font, now, y);
+    const onStage = shouldDrawAuctionOnStage(st, !!L.api?.externalLive?.());
+    if (L.auction && onStage) y -= drawAuction(g, W, H, L.auction, c, font, now, y);
+    if (L.groupbuy && onStage) y -= drawGroupBuy(g, W, H, L.groupbuy, c, font, now, y);
+    if (L.drop && onStage) y -= drawDrop(g, W, H, L.drop, c, font, now, y);
     if (L.giveaway) drawGiveaway(g, W, H, L.giveaway, c, font, now, y);
   }
   if (activeMode === 'gamer') {
