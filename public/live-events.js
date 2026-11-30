@@ -12,7 +12,7 @@ const cents = (v) => { const n = Number(String(v || '').replace(/[^0-9.]/g, ''))
 export const money = (c) => '$' + ((c || 0) / 100).toFixed((c || 0) % 100 ? 2 : 0);
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-const L = { auction: null, giveaway: null, api: null };
+const L = { auction: null, giveaway: null, groupbuy: null, drop: null, api: null };
 
 function section(key, title, hint, html) {
   const d = document.createElement('details');
@@ -105,6 +105,93 @@ function buildAuction(api) {
   return sec;
 }
 
+/**
+ * Group buy: the price falls as more people commit. Three tiers is enough for every real show and avoids a
+ * dynamic list; a blank tier is simply left out.
+ */
+function buildGroupBuy(api) {
+  const sec = section('shop-groupbuy', 'Group buy', 'the price drops as more people commit', `
+    <div class="le-setup" id="gbSetup">
+      <label class="fld"><span>Item</span><select id="gbItem"><option value="">Something else…</option></select></label>
+      <label class="fld" id="gbTitleFld"><span>What’s on offer</span><input id="gbTitle" maxlength="80" placeholder="The hoodie"></label>
+      <div class="row3">
+        <label class="fld"><span>Full price</span><input id="gbP1" inputmode="decimal" value="$40"></label>
+        <label class="fld"><span>At … buyers</span><input id="gbQ2" inputmode="numeric" placeholder="20"></label>
+        <label class="fld"><span>…it’s</span><input id="gbP2" inputmode="decimal" placeholder="$35"></label>
+      </div>
+      <div class="row3">
+        <label class="fld"><span>At … buyers</span><input id="gbQ3" inputmode="numeric" placeholder="50"></label>
+        <label class="fld"><span>…it’s</span><input id="gbP3" inputmode="decimal" placeholder="$30"></label>
+        <label class="fld"><span>Minimum</span><input id="gbMin" inputmode="numeric" value="1"></label>
+      </div>
+      <label class="fld"><span>Open for</span><select id="gbMins"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="30">30 min</option><option value="60">1 hour</option></select></label>
+      <p class="hint">Everyone is held at the full price and charged the tier the group reaches. Nobody pays if the minimum isn’t met.</p>
+      <button type="button" class="btn primary block" id="gbGo">Open the group buy</button>
+    </div>
+    <div id="gbLive" hidden>
+      <div class="row"><b id="gbLiveTitle"></b><span class="pill num" id="gbClock"></span></div>
+      <p class="hint" id="gbState"></p>
+      <ol class="le-bids" id="gbNames"></ol>
+      <div class="row"><button type="button" class="btn sm" id="gbClose">Close &amp; charge</button><button type="button" class="btn sm ghost" id="gbCancel">Cancel</button><button type="button" class="btn sm ghost" id="gbClear" hidden>Clear</button></div>
+    </div>`);
+  $('#gbGo', sec).onclick = () => {
+    if (!api.isHost()) return api.toast('Only the host runs a group buy.', { err: true });
+    const item = (api.shopCfg?.().items || []).find((x) => x.id === $('#gbItem', sec).value);
+    const tiers = [{ qty: 1, cents: cents($('#gbP1', sec).value) }];
+    for (const [q, pr] of [['#gbQ2', '#gbP2'], ['#gbQ3', '#gbP3']]) {
+      const qty = Number($(q, sec).value), c = cents($(pr, sec).value);
+      if (qty > 0 && c > 0) tiers.push({ qty, cents: c });
+    }
+    if (tiers.length < 2) return api.toast('Add at least one cheaper tier.', { err: true });
+    api.send({
+      type: 'groupbuy', act: 'start', itemId: item?.id || '',
+      title: $('#gbTitle', sec).value.trim() || item?.title || 'Group buy',
+      tiers, minQty: Number($('#gbMin', sec).value) || 1, mins: Number($('#gbMins', sec).value),
+    });
+  };
+  $('#gbClose', sec).onclick = () => { if (confirm('Close the group buy and charge everyone the unlocked price?')) api.send({ type: 'groupbuy', act: 'close' }); };
+  $('#gbCancel', sec).onclick = () => { if (confirm('Cancel? Nobody is charged and every hold is released.')) api.send({ type: 'groupbuy', act: 'cancel' }); };
+  $('#gbClear', sec).onclick = () => api.send({ type: 'groupbuy', act: 'clear' });
+  return sec;
+}
+
+/** A drop: limited stock, an optional start time, a per-buyer limit and a waitlist for returns. */
+function buildDrop(api) {
+  const sec = section('shop-drop', 'Drop', 'limited stock, with a waitlist for returns', `
+    <div class="le-setup" id="drSetup">
+      <label class="fld"><span>Item</span><select id="drItem"><option value="">Something else…</option></select></label>
+      <label class="fld" id="drTitleFld"><span>What’s dropping</span><input id="drTitle" maxlength="80" placeholder="Limited hoodie"></label>
+      <div class="row3">
+        <label class="fld"><span>How many</span><input id="drStock" inputmode="numeric" value="10"></label>
+        <label class="fld"><span>Each person</span><input id="drPer" inputmode="numeric" value="1"></label>
+        <label class="fld"><span>Starts in</span><select id="drIn"><option value="0" selected>now</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
+      </div>
+      <p class="hint">Sold out keeps the waitlist open: anything that comes back is offered to the next person for five minutes.</p>
+      <button type="button" class="btn primary block" id="drGo">Set the drop up</button>
+    </div>
+    <div id="drLive" hidden>
+      <div class="row"><b id="drLiveTitle"></b><span class="pill num" id="drLeft"></span></div>
+      <p class="hint" id="drState"></p>
+      <div class="row"><button type="button" class="btn sm" id="drRelease">Put 1 back</button><button type="button" class="btn sm ghost" id="drClose">Close</button><button type="button" class="btn sm ghost" id="drClear" hidden>Clear</button></div>
+    </div>`);
+  $('#drGo', sec).onclick = () => {
+    if (!api.isHost()) return api.toast('Only the host runs a drop.', { err: true });
+    const item = (api.shopCfg?.().items || []).find((x) => x.id === $('#drItem', sec).value);
+    const mins = Number($('#drIn', sec).value) || 0;
+    api.send({
+      type: 'drop', act: 'start', itemId: item?.id || '',
+      title: $('#drTitle', sec).value.trim() || item?.title || 'The drop',
+      stock: Number($('#drStock', sec).value) || 1,
+      perBuyer: Number($('#drPer', sec).value) || 0,
+      startsAt: mins ? Date.now() + mins * 60000 : 0,
+    });
+  };
+  $('#drRelease', sec).onclick = () => api.send({ type: 'drop', act: 'release', qty: 1 });
+  $('#drClose', sec).onclick = () => { if (confirm('Close the drop? The waitlist closes with it.')) api.send({ type: 'drop', act: 'close' }); };
+  $('#drClear', sec).onclick = () => api.send({ type: 'drop', act: 'clear' });
+  return sec;
+}
+
 function buildGiveaway(api) {
   const sec = section('shop-giveaway', 'Giveaway', 'one fair winner, drawn by the server', `
     <div class="le-setup" id="gwSetup">
@@ -156,6 +243,39 @@ function buildShoutout(api) {
 // ---------------------------------------------------------------- panel state
 function renderPanels() {
   const a = L.auction, gv = L.giveaway, now = Date.now();
+  const gb = L.groupbuy, gbBox = $('#gbLive');
+  if (gbBox) {
+    const open = gb?.status === 'open';
+    $('#gbSetup').hidden = !!gb; gbBox.hidden = !gb;
+    if (gb) {
+      $('#gbLiveTitle').textContent = gb.title;
+      $('#gbClock').textContent = open ? clock(gb.endsAt - now) : 'Closed';
+      // The host needs the two numbers they will be asked about: where the price is, and what unlocks next.
+      $('#gbState').textContent = open
+        ? `${gb.count} in at ${money(gb.price)}${gb.next ? ` · ${gb.next.need} more for ${money(gb.next.cents)}` : ' · lowest price unlocked'}`
+        : gb.settled?.go
+          ? `Charged ${gb.settled.count} ${gb.settled.count === 1 ? 'buyer' : 'buyers'} ${money(gb.settled.cents)}${gb.settled.failed ? ` · ${gb.settled.failed} card(s) failed` : ''}`
+          : `No sale — ${gb.settled?.reason || 'closed'}. Nobody was charged.`;
+      const names = $('#gbNames');
+      if (names) names.replaceChildren(...(gb.names || []).map((nm) => { const li = document.createElement('li'); li.textContent = nm; return li; }));
+      $('#gbClose').hidden = !open; $('#gbCancel').hidden = !open; $('#gbClear').hidden = open;
+    }
+  }
+
+  const dr = L.drop, drBox = $('#drLive');
+  if (drBox) {
+    $('#drSetup').hidden = !!dr; drBox.hidden = !dr;
+    if (dr) {
+      $('#drLiveTitle').textContent = dr.title;
+      $('#drLeft').textContent = dr.status === 'scheduled' ? clock(dr.startsAt - now) : `${dr.stock} left`;
+      $('#drState').textContent = dr.ended ? 'Closed.'
+        : dr.offer ? `Offered to ${dr.offer.name} · ${clock(dr.offer.until - now)} to claim`
+          : dr.status === 'scheduled' ? 'Starts shortly.'
+            : dr.stock > 0 ? `${dr.sold} sold` : `${dr.sold} sold · sold out, waitlist open`;
+      $('#drRelease').hidden = !!dr.ended; $('#drClose').hidden = !!dr.ended; $('#drClear').hidden = !dr.ended;
+    }
+  }
+
   const au = $('#auLive'); if (au) {
     const live = a?.status === 'live';
     $('#auSetup').hidden = !!a; au.hidden = !a;
@@ -291,6 +411,8 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
 export function onMsg(m) {
   if (m.type === 'sales') return onSales(m);
   if (m.type === 'orders') return onOrders(m);
+  if (m.type === 'groupbuy') { L.groupbuy = m.groupbuy || null; renderPanels(); return; }
+  if (m.type === 'drop') { L.drop = m.drop || null; renderPanels(); return; }
   if (m.type === 'auction') L.auction = m.auction || null;
   if (m.type === 'giveaway') L.giveaway = m.giveaway || null;
   renderPanels();
@@ -300,7 +422,7 @@ export function onMsg(m) {
 export function initLiveEvents(api) {
   L.api = api;
   const shop = $('#shopSec'), tips = $('details[data-sec="shop-shopify"]', shop);
-  if (shop) { const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); }
+  if (shop) { const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api)); }
   const play = $('.panel[data-panel="gaming"] .panel-body');
   if (play) play.prepend(buildShoutout(api));
   // The host catches up after a reload; while something runs, the panel clock ticks and entries are re-counted.
@@ -308,8 +430,8 @@ export function initLiveEvents(api) {
   setInterval(() => {
     if (!api.inStudio()) return;
     const now = Date.now();
-    const busy = L.auction?.status === 'live' || L.giveaway?.status === 'open';
-    if (api.isHost() && (now - lastGet > (busy ? 3000 : 30_000))) { lastGet = now; api.send({ type: 'auction', act: 'get' }); api.send({ type: 'giveaway', act: 'get' }); }
+    const busy = L.auction?.status === 'live' || L.giveaway?.status === 'open' || L.groupbuy?.status === 'open' || (L.drop && !L.drop.ended);
+    if (api.isHost() && (now - lastGet > (busy ? 3000 : 30_000))) { lastGet = now; api.send({ type: 'auction', act: 'get' }); api.send({ type: 'giveaway', act: 'get' }); api.send({ type: 'groupbuy', act: 'get' }); api.send({ type: 'drop', act: 'get' }); }
     if (busy) renderPanels();
     askSales();
     askOrders();

@@ -49,6 +49,28 @@ const signUp = async (page, name) => {
     check('host: a flash sale cannot be started as an auction', await a.isDisabled('#auGo'));
     await a.selectOption('#auFormat', 'standard');
     check('host: back to standard re-enables starting', !(await a.isDisabled('#auGo')));
+
+    // Group buys and drops: the host controls exist and drive the server, which until now they could not.
+    check('host: the Shop panel has a group buy section', await a.isVisible('#gbSetup'));
+    await a.fill('#gbTitle', 'Crew hoodie');
+    await a.fill('#gbP1', '$40'); await a.fill('#gbQ2', '2'); await a.fill('#gbP2', '$35');
+    await a.click('#gbGo');
+    check('host: opening a group buy shows it live', await wait(a, () => !document.querySelector('#gbLive').hidden && /Crew hoodie/.test(document.querySelector('#gbLiveTitle').textContent)));
+    check('host: it reports where the price is and what unlocks next',
+      await wait(a, () => /0 in at \$40 · 2 more for \$35/.test(document.querySelector('#gbState').textContent || '')),
+      await a.textContent('#gbState'));
+    await a.evaluate(() => { window.confirm = () => true; });
+    await a.click('#gbCancel');
+    check('host: cancelling says nobody was charged', await wait(a, () => /Nobody was charged/.test(document.querySelector('#gbState').textContent || '')), await a.textContent('#gbState'));
+    await a.click('#gbClear');
+
+    check('host: the Shop panel has a drop section', await a.isVisible('#drSetup'));
+    await a.fill('#drTitle', 'Limited tee'); await a.fill('#drStock', '3'); await a.fill('#drPer', '1');
+    await a.click('#drGo');
+    check('host: the drop goes live with its stock', await wait(a, () => !document.querySelector('#drLive').hidden && /3 left/.test(document.querySelector('#drLeft').textContent || '')), await a.textContent('#drLeft'));
+    await a.click('#drClose');
+    check('host: closing the drop says so', await wait(a, () => /Closed/.test(document.querySelector('#drState').textContent || '')), await a.textContent('#drState'));
+    await a.click('#drClear');
     await a.fill('#auTitle', 'Signed vinyl'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5'); await a.selectOption('#auSec', '120'); await a.click('#auGo');
     check('host: auction is live in the panel', await wait(a, () => !document.querySelector('#auLive').hidden));
     check('viewer: the auction appears under the video', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs')?.textContent || '')));
