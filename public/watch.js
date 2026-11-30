@@ -1812,6 +1812,22 @@ async function joinGroup(gb, btn) {
   finally { btn.disabled = false; }
 }
 
+/**
+ * Share a group buy. The whole format depends on people dragging friends in, so the text has to carry the ask by
+ * itself -- a bare link tells the recipient nothing about why they should care or what their joining achieves.
+ */
+async function shareGroup(gb) {
+  const goal = gb.next ? `unlock ${usd(gb.next.cents)}` : `grab ${usd(gb.price)}`;
+  const need = gb.next ? ` — ${gb.next.need} more ${gb.next.need === 1 ? 'person' : 'people'} needed` : '';
+  const text = `Help ${goal} on ${gb.title}${need}`;
+  const url = location.href;
+  try {
+    if (navigator.share) { await navigator.share({ title: gb.title, text, url }); return; }
+  } catch { return; } // the viewer dismissed the sheet; that is not an error worth a toast
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link copied — go twist an arm.'); }
+  catch { toast(text); }
+}
+
 /** Buy from a drop, or take the unit the waitlist offered you. */
 async function buyDrop(d, btn) {
   try {
@@ -1958,6 +1974,9 @@ function renderLiveActs(info) {
     r.classList.toggle('mine', !!mine);
     if (mine) r.querySelector('.wv-act-s').textContent += ' · you’re in';
     else r.append(actButton(`Join · hold ${usd(gb.top)}`, true, (b) => joinGroup(gb, b)));
+    // Sharing is the mechanic, not a nicety: the price only falls if more people arrive. Offered to everyone,
+    // including those already in, who have the strongest reason of all to go and recruit.
+    if (gb.next) r.append(actButton(`Help unlock ${usd(gb.next.cents)}`, false, () => shareGroup(gb)));
     rows.push(r);
   }
 

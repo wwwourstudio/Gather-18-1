@@ -16,8 +16,9 @@ join flow is not exercised; the cards and the panel render from server state, wh
 | 5 — Price Is Live | not started |
 
 The UI for Phases 1 and 2 has since landed: viewer cards in the action bar, host controls in the Shop panel, and
-both on the program canvas (the group buy with its progress bar, which is the point of the format). Still missing
-from Phase 1 is the **share link** ("Help unlock $30"), and from Phase 2 the **$1 reservation** -- see below.
+both on the program canvas (the group buy with its progress bar, which is the point of the format). The share
+link is on the card too ("Help unlock $35", naming the next tier and how many more people it needs). Still missing
+from Phase 2 is the **$1 reservation** -- see below.
 
 ## Phase 1 — group buys
 
@@ -124,7 +125,7 @@ None of this is legal advice. Flagged, not answered.
 
 ## Known limitations
 
-- Phase 1's share link is not built, so a group buy cannot yet be spread outside the show -- which is most of why the format works.
+- The share link uses the Web Share sheet where there is one and the clipboard otherwise. It shares the watch page, not a deep link to the group buy itself: there is no per-offer URL yet.
 - Group-buy holds are not re-authorised and the duration is not reconciled with the card hold window.
 - The $1 reservation is unimplemented pending the decision above.
 - `publicGroup`/`publicDrop` strip payment intents and viewer ids; names are shown, which is deliberate (social
