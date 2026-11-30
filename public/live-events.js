@@ -451,7 +451,8 @@ function drawGroupBuy(g, W, H, gb, c, font, now, y) {
 function drawPriceGame(g, W, H, pg, c, font, now, y) {
   const open = pg.status === 'open' && pg.endsAt > now;
   if (!open && now - (pg.endsAt || 0) > 20_000) return 0;
-  const w = Math.min(440, Math.round(W * 0.38)), h = 100, x = Math.round(W * 0.025);
+  const rank = !open ? (pg.board || []).filter((b) => !b.over).slice(0, 3) : [];
+  const w = Math.min(440, Math.round(W * 0.38)), h = 100 + rank.length * 22, x = Math.round(W * 0.025);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   pill(g, x + 16, y + 14, open ? 'PRICE IS LIVE' : pg.winner ? 'WINNER' : 'NOBODY', open ? '#7c3aed' : pg.winner ? '#16a34a' : '#475569', font);
@@ -462,6 +463,13 @@ function drawPriceGame(g, W, H, pg, c, font, now, y) {
   const line = open ? `${pg.players} playing · guess on the watch page · ${pg.prizePct}% off`
     : pg.winner ? `${pg.winner.name} said ${money(pg.winner.cents)} · ${pg.prizePct}% off` : 'everyone went over';
   g.fillText(fit(g, line, w - 32), x + 16, y + 70);
+  // Closest three, under the winner's line. Ties on the stage are decided the same way as the prize: earliest first.
+  rank.forEach((b, i) => {
+    const ry = y + 94 + i * 22;
+    g.font = `700 13px ${font}`; g.fillStyle = c.muted; g.fillText(`${i + 1}`, x + 16, ry);
+    g.fillStyle = c.ink; g.fillText(fit(g, b.name, w - 150), x + 34, ry);
+    g.textAlign = 'right'; g.fillStyle = c.muted; g.fillText(money(b.cents), x + w - 16, ry); g.textAlign = 'left';
+  });
   return h + 12;
 }
 

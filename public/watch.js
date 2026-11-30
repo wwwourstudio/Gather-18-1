@@ -58,6 +58,8 @@ const W = {
   info: null,
   myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
   myGuess: {},  // price-game guesses, likewise
+  prize: null,  // a Price Is Live win: the code, and what it takes off
+  prizeAsked: {},
   shown: new Set(),
   source: 'direct',
   iframe: '',
@@ -1768,6 +1770,9 @@ function renderHost(info) {
 W.myBids = store.get('bids:' + code, {});
 W.myGroups = store.get('groups:' + code, {});
 W.myGuess = store.get('guess:' + code, {});
+// A prize survives a reload: it is the one thing in here the viewer would be upset to lose. The server is still
+// the authority -- this is only so the card can name the code again without another round trip.
+W.prize = store.get('prize:' + code, null);
 W.entered = store.get('entered:' + code, {});
 W.raidStay = '';
 const usd = (c) => '$' + ((c || 0) / 100).toFixed((c || 0) % 100 ? 2 : 0);
@@ -1855,6 +1860,19 @@ async function sendGuess(game, input, btn) {
     poll();
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
+}
+
+/**
+ * Collect the prize. Only the winner's own request returns anything -- the server matches it against the viewer id
+ * it was stored under -- so this is asked for exactly once, when a round closes with this viewer's name on it.
+ */
+async function fetchPrize(game) {
+  if (W.prizeAsked?.[game.id]) return;
+  (W.prizeAsked ||= {})[game.id] = true;
+  try {
+    const r = await api('wprize', creds());
+    if (r.prize) { W.prize = r.prize; store.set('prize:' + code, r.prize); poll(); }
+  } catch { /* no prize, or no session: the card just says they won, which is still true */ }
 }
 
 /** Queue for stock that comes back from an expired cart or a refund. */
@@ -1956,6 +1974,41 @@ function syncActCard(act) {
   card.querySelector('.wv-act-s').textContent = act.sub || '';
   card.querySelector('.wv-act-go').textContent = act.kind === 'auction' ? 'Bid now' : 'Enter now';
 }
+/**
+ * The Price Is Live board, in the Live tab. Reuses `.wv-fans-list` -- the same rank / name / value rows as Top Fans,
+ * with the same `.me` highlight -- so this adds no component styles.
+ *
+ * While the round is OPEN the server sends names only, with no guesses, so that is all this can show. After it
+ * closes every guess is there, ordered closest-first with the ones that went over at the end.
+ */
+function syncPriceBoard(pg) {
+  const cards = $('#wCards'); if (!cards) return;
+  let card = cards.querySelector('[data-card="pil"]');
+  const show = pg && (pg.status === 'open' || Date.now() - (pg.endsAt || 0) < 120_000) && (pg.board || []).length;
+  if (!show) { card?.remove(); return; }
+  if (!card) {
+    card = document.createElement('div'); card.className = 'wv-card'; card.dataset.card = 'pil';
+    card.innerHTML = '<div class="k"><span>🎯 Price is live</span></div><b class="wv-act-t"></b><ol class="wv-fans-list"></ol>';
+    cards.prepend(card);
+  }
+  const open = pg.status === 'open' && pg.endsAt > Date.now();
+  card.querySelector('.wv-act-t').textContent = open
+    ? `${pg.players} guessing \u00b7 ${pg.prizePct}% off for the closest under`
+    : pg.winner ? `It was ${usd(pg.actualCents)}` : `It was ${usd(pg.actualCents)} \u2014 everyone went over`;
+  const k = JSON.stringify([pg.id, pg.status, pg.board, sess?.name]);
+  if (card.dataset.k === k) return;
+  card.dataset.k = k;
+  replaceKids(card.querySelector('.wv-fans-list'), ...(pg.board || []).slice(0, 8).map((b, i) => {
+    const li = document.createElement('li'); if (b.name === sess?.name) li.className = 'me';
+    const rank = document.createElement('span'); rank.className = 'wv-fan-rank num';
+    rank.textContent = open ? '\u00b7' : b.over ? '\u2014' : ['\ud83e\udd47', '\ud83e\udd48', '\ud83e\udd49'][i] || `#${i + 1}`;
+    const nm = document.createElement('b'); nm.textContent = b.name; nm.style.color = nameColor(b.name);
+    const val = document.createElement('em'); val.className = 'num';
+    val.textContent = open ? 'in' : `${usd(b.cents)}${b.over ? ' over' : ''}`;
+    li.append(rank, nm, val); return li;
+  }));
+}
+
 function renderLiveActs(info) {
   const box = $('#wActs'); if (!box || !info) return;
   const now = Date.now(), a = info.auction, gv = info.giveaway, so = info.shoutout, raid = info.raid;
@@ -1980,6 +2033,7 @@ function renderLiveActs(info) {
     rows.push(r);
   }
   const pg = info.pricegame;
+  syncPriceBoard(pg);
   if (pg && (pg.status === 'open' || Date.now() - (pg.endsAt || 0) < 60_000)) {
     const open = pg.status === 'open' && pg.endsAt > Date.now();
     const mine = W.myGuess?.[pg.id];
@@ -1988,7 +2042,14 @@ function renderLiveActs(info) {
     r.querySelector('.wv-act-s').textContent = open
       ? (mine != null ? `You said ${usd(mine)} · free to play · ${pg.players} playing` : `Free to play · closest under wins ${pg.prizePct}% off · ${pg.players} playing`)
       : pg.winner ? `${pg.winner.name} guessed ${usd(pg.winner.cents)} — ${pg.prizePct}% off` : 'Everyone went over — no winner';
-    r.classList.toggle('mine', !!(pg.winner && sess?.name && pg.winner.name === sess.name));
+    const iWon = !!(pg.winner && sess?.name && pg.winner.name === sess.name);
+    r.classList.toggle('mine', iWon);
+    // The code is collected once the round names this viewer. It is a receipt, not a key: the discount is applied
+    // automatically at checkout because the server stored it against this viewer, so there is nothing to type in.
+    if (iWon) {
+      void fetchPrize(pg);
+      if (W.prize?.game === pg.id) r.querySelector('.wv-act-s').textContent = `${W.prize.code} \u00b7 ${W.prize.pct}% off, applied at checkout`;
+    }
     if (open && mine == null) {
       // Free to enter: no purchase, no stake, nothing taken. Reuses the existing .input styling.
       const box = Object.assign(document.createElement('input'), { className: 'input sm', inputMode: 'decimal', placeholder: '$0.00', maxLength: 12 });
@@ -2064,7 +2125,7 @@ function renderLiveActs(info) {
     gv && [gv.id, gv.status, gv.entries, gv.winner, W.entered[gv.id]],
     gb && [gb.id, gb.status, gb.count, gb.price, gb.next?.need, W.myGroups?.[gb.id]],
     dr && [dr.id, dr.status, dr.ended, dr.stock, dr.offer?.name, dr.offer?.until],
-    pg && [pg.id, pg.status, pg.players, pg.actualCents, pg.winner?.name, W.myGuess?.[pg.id]],
+    pg && [pg.id, pg.status, pg.players, pg.actualCents, pg.winner?.name, W.myGuess?.[pg.id], W.prize?.code],
     so, sess?.name,
   ]);
   if (box.dataset.k !== key) {
