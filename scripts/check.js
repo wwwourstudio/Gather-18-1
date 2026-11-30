@@ -1,4 +1,5 @@
-// Fast static checks: every JavaScript file parses, and the TypeScript scripts typecheck under --strict.
+// Fast static checks: every JavaScript file parses, the TypeScript scripts typecheck under --strict,
+// and firestore.rules passes the Firebase security-rules linter.
 //   npm run check
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -16,4 +17,14 @@ console.log(`${files.length - failed}/${files.length} JavaScript files parse`);
 const tsc = spawnSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'scripts'], { cwd: ROOT, encoding: 'utf8' });
 if (tsc.status !== 0) { failed++; console.log(tsc.stdout.trim() || tsc.stderr.trim()); }
 else console.log('scripts/*.ts typecheck under --strict');
+// Firestore security rules. eslint.config.mjs ignores every source directory and loads only
+// @firebase/eslint-plugin-security-rules, so this lints firestore.rules and nothing else. The plugin
+// reports findings as warnings, so --max-warnings 0 is what makes a finding fail the check.
+const eslintPkg = require.resolve('eslint/package.json');
+const eslintBin = require(eslintPkg).bin;
+const eslintPath = path.join(path.dirname(eslintPkg), typeof eslintBin === 'string' ? eslintBin : eslintBin.eslint);
+const rules = spawnSync(process.execPath, [eslintPath, 'firestore.rules', '--max-warnings', '0'], { cwd: ROOT, encoding: 'utf8' });
+if (rules.status !== 0) { failed++; console.log(rules.stdout.trim() || rules.stderr.trim()); }
+else console.log('firestore.rules passes the Firebase security-rules linter');
+
 process.exit(failed ? 1 : 0);

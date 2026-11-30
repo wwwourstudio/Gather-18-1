@@ -11,6 +11,7 @@
     "build:charts": "esbuild src/mood-chart.js --bundle --format=esm --target=es2022 --minify --outfile=public/mood-chart.js",
     "build:cloud": "esbuild src/firebase-client.js --bundle --format=esm --target=es2022 --minify --outfile=public/firebase-client.js",
     "lint": "node scripts/check.js",
+    "lint:rules": "eslint firestore.rules --max-warnings 0",
     "test": "node tests/run.js",
     "check": "node scripts/check.js",
     "audit": "node scripts/audit.ts",
