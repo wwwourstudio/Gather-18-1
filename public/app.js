@@ -1265,7 +1265,7 @@ async function onServer(m) {
     case 'queue': renderQueue(m.items); break;
     case 'wreport': if (m.count >= 3) toast(`A watch-page message was hidden after ${m.count} spam reports.`, { ms: 6000 }); break;
     case 'ai': upsertAI(m.item, false); break;
-    case 'auction': case 'giveaway': case 'sales': case 'orders': case 'groupbuy': case 'drop': liveEvents.onMsg(m); break;
+    case 'auction': case 'giveaway': case 'sales': case 'orders': case 'groupbuy': case 'drop': case 'pricegame': liveEvents.onMsg(m); break;
     case 'caption': showCaption(m.from, m.name, m.text, m.final); break;
     case 'host': {
       const wasHost = S.host === S.id;

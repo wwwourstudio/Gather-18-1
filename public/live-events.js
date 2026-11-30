@@ -12,7 +12,7 @@ const cents = (v) => { const n = Number(String(v || '').replace(/[^0-9.]/g, ''))
 export const money = (c) => '$' + ((c || 0) / 100).toFixed((c || 0) % 100 ? 2 : 0);
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-const L = { auction: null, giveaway: null, groupbuy: null, drop: null, api: null };
+const L = { auction: null, giveaway: null, groupbuy: null, drop: null, pricegame: null, api: null };
 
 function section(key, title, hint, html) {
   const d = document.createElement('details');
@@ -155,6 +155,45 @@ function buildGroupBuy(api) {
   return sec;
 }
 
+/**
+ * Price Is Live. The real price is typed by the host and never leaves the server until the round closes, so this
+ * section is the only place it is visible -- which is why it says so.
+ */
+function buildPriceGame(api) {
+  const sec = section('shop-pricegame', 'Price is live', 'viewers guess, closest without going over wins', `
+    <div class="le-setup" id="pgSetup">
+      <label class="fld"><span>Item</span><select id="pgItem"><option value="">Something else…</option></select></label>
+      <label class="fld" id="pgTitleFld"><span>What are they guessing</span><input id="pgTitle" maxlength="80" placeholder="this lamp"></label>
+      <div class="row3">
+        <label class="fld"><span>The real price</span><input id="pgActual" inputmode="decimal" placeholder="$42"></label>
+        <label class="fld"><span>Prize</span><select id="pgPct"><option value="10">10% off</option><option value="15" selected>15% off</option><option value="25">25% off</option></select></label>
+        <label class="fld"><span>Time</span><select id="pgSecs"><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+      </div>
+      <p class="hint">Free to enter — no purchase, and the prize is a discount, never money. The real price stays on the server until the round closes.</p>
+      <button type="button" class="btn primary block" id="pgGo">Start the round</button>
+    </div>
+    <div id="pgLive" hidden>
+      <div class="row"><b id="pgLiveTitle"></b><span class="pill num" id="pgClock"></span></div>
+      <p class="hint" id="pgState"></p>
+      <ol class="le-bids" id="pgBoard"></ol>
+      <div class="row"><button type="button" class="btn sm" id="pgClose">Close &amp; reveal</button><button type="button" class="btn sm ghost" id="pgClear" hidden>Clear</button></div>
+    </div>`);
+  $('#pgGo', sec).onclick = () => {
+    if (!api.isHost()) return api.toast('Only the host runs the price game.', { err: true });
+    const item = (api.shopCfg?.().items || []).find((x) => x.id === $('#pgItem', sec).value);
+    const actual = cents($('#pgActual', sec).value);
+    if (!actual) return api.toast('Put the real price in first.', { err: true });
+    api.send({
+      type: 'pricegame', act: 'start', itemId: item?.id || '',
+      title: $('#pgTitle', sec).value.trim() || item?.title || 'this one',
+      actualCents: actual, prizePct: Number($('#pgPct', sec).value), secs: Number($('#pgSecs', sec).value),
+    });
+  };
+  $('#pgClose', sec).onclick = () => api.send({ type: 'pricegame', act: 'close' });
+  $('#pgClear', sec).onclick = () => api.send({ type: 'pricegame', act: 'clear' });
+  return sec;
+}
+
 /** A drop: limited stock, an optional start time, a per-buyer limit and a waitlist for returns. */
 function buildDrop(api) {
   const sec = section('shop-drop', 'Drop', 'limited stock, with a waitlist for returns', `
@@ -259,6 +298,28 @@ function renderPanels() {
       const names = $('#gbNames');
       if (names) names.replaceChildren(...(gb.names || []).map((nm) => { const li = document.createElement('li'); li.textContent = nm; return li; }));
       $('#gbClose').hidden = !open; $('#gbCancel').hidden = !open; $('#gbClear').hidden = open;
+    }
+  }
+
+  const pg = L.pricegame, pgBox = $('#pgLive');
+  if (pgBox) {
+    const open = pg?.status === 'open';
+    $('#pgSetup').hidden = !!pg; pgBox.hidden = !pg;
+    if (pg) {
+      $('#pgLiveTitle').textContent = pg.title;
+      $('#pgClock').textContent = open ? clock(pg.endsAt - now) : 'Done';
+      $('#pgState').textContent = open
+        ? `${pg.players} ${pg.players === 1 ? 'guess' : 'guesses'} in · nobody can see each other\u2019s`
+        : pg.winner ? `${pg.winner.name} guessed ${money(pg.winner.cents)} \u2014 it was ${money(pg.actualCents)}`
+          : `Everyone went over \u2014 it was ${money(pg.actualCents)}`;
+      const board = $('#pgBoard');
+      // While it runs the host sees only who is playing: they are on camera and could read a guess out loud.
+      if (board) board.replaceChildren(...(pg.board || []).slice(0, 8).map((b) => {
+        const li = document.createElement('li');
+        li.textContent = open ? b.name : `${b.name} · ${money(b.cents)}${b.over ? ' (over)' : ''}`;
+        return li;
+      }));
+      $('#pgClose').hidden = !open; $('#pgClear').hidden = open;
     }
   }
 
@@ -386,6 +447,24 @@ function drawGroupBuy(g, W, H, gb, c, font, now, y) {
   return h + 12;
 }
 
+/** Price Is Live on the program canvas. Never the answer while the round is open -- it is on screen. */
+function drawPriceGame(g, W, H, pg, c, font, now, y) {
+  const open = pg.status === 'open' && pg.endsAt > now;
+  if (!open && now - (pg.endsAt || 0) > 20_000) return 0;
+  const w = Math.min(440, Math.round(W * 0.38)), h = 100, x = Math.round(W * 0.025);
+  y -= h; card(g, x, y, w, h, c);
+  g.textAlign = 'left';
+  pill(g, x + 16, y + 14, open ? 'PRICE IS LIVE' : pg.winner ? 'WINNER' : 'NOBODY', open ? '#7c3aed' : pg.winner ? '#16a34a' : '#475569', font);
+  if (open) { g.font = `800 20px ${font}`; g.textAlign = 'right'; g.fillStyle = pg.endsAt - now < 6000 ? '#f43f5e' : c.ink; g.textBaseline = 'middle'; g.fillText(clock(pg.endsAt - now), x + w - 16, y + 25); g.textAlign = 'left'; }
+  g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
+  g.fillText(fit(g, open ? `What does ${pg.title} cost?` : `${pg.title} — ${money(pg.actualCents)}`, w - 32), x + 16, y + 44);
+  g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+  const line = open ? `${pg.players} playing · guess on the watch page · ${pg.prizePct}% off`
+    : pg.winner ? `${pg.winner.name} said ${money(pg.winner.cents)} · ${pg.prizePct}% off` : 'everyone went over';
+  g.fillText(fit(g, line, w - 32), x + 16, y + 70);
+  return h + 12;
+}
+
 /** A drop on the program canvas: what is left, or whose turn it is. */
 function drawDrop(g, W, H, d, c, font, now, y) {
   if (d.ended) return 0;
@@ -454,6 +533,7 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
     if (L.auction && onStage) y -= drawAuction(g, W, H, L.auction, c, font, now, y);
     if (L.groupbuy && onStage) y -= drawGroupBuy(g, W, H, L.groupbuy, c, font, now, y);
     if (L.drop && onStage) y -= drawDrop(g, W, H, L.drop, c, font, now, y);
+    if (L.pricegame && onStage) y -= drawPriceGame(g, W, H, L.pricegame, c, font, now, y);
     if (L.giveaway) drawGiveaway(g, W, H, L.giveaway, c, font, now, y);
   }
   if (activeMode === 'gamer') {
@@ -468,6 +548,7 @@ export function onMsg(m) {
   if (m.type === 'orders') return onOrders(m);
   if (m.type === 'groupbuy') { L.groupbuy = m.groupbuy || null; renderPanels(); return; }
   if (m.type === 'drop') { L.drop = m.drop || null; renderPanels(); return; }
+  if (m.type === 'pricegame') { L.pricegame = m.pricegame || null; renderPanels(); L.api?.requestStageRender?.(); return; }
   if (m.type === 'auction') L.auction = m.auction || null;
   if (m.type === 'giveaway') L.giveaway = m.giveaway || null;
   renderPanels();
@@ -477,7 +558,7 @@ export function onMsg(m) {
 export function initLiveEvents(api) {
   L.api = api;
   const shop = $('#shopSec'), tips = $('details[data-sec="shop-shopify"]', shop);
-  if (shop) { const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api)); }
+  if (shop) { const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api), buildPriceGame(api)); }
   const play = $('.panel[data-panel="gaming"] .panel-body');
   if (play) play.prepend(buildShoutout(api));
   // The host catches up after a reload; while something runs, the panel clock ticks and entries are re-counted.
@@ -485,8 +566,8 @@ export function initLiveEvents(api) {
   setInterval(() => {
     if (!api.inStudio()) return;
     const now = Date.now();
-    const busy = L.auction?.status === 'live' || L.giveaway?.status === 'open' || L.groupbuy?.status === 'open' || (L.drop && !L.drop.ended);
-    if (api.isHost() && (now - lastGet > (busy ? 3000 : 30_000))) { lastGet = now; api.send({ type: 'auction', act: 'get' }); api.send({ type: 'giveaway', act: 'get' }); api.send({ type: 'groupbuy', act: 'get' }); api.send({ type: 'drop', act: 'get' }); }
+    const busy = L.auction?.status === 'live' || L.giveaway?.status === 'open' || L.groupbuy?.status === 'open' || (L.drop && !L.drop.ended) || L.pricegame?.status === 'open';
+    if (api.isHost() && (now - lastGet > (busy ? 3000 : 30_000))) { lastGet = now; api.send({ type: 'auction', act: 'get' }); api.send({ type: 'giveaway', act: 'get' }); api.send({ type: 'groupbuy', act: 'get' }); api.send({ type: 'drop', act: 'get' }); api.send({ type: 'pricegame', act: 'get' }); }
     if (busy) renderPanels();
     askSales();
     askOrders();

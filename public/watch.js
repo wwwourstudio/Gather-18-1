@@ -57,6 +57,7 @@ const ACCT = { user: null, av: '', then: null, up: false };
 const W = {
   info: null,
   myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
+  myGuess: {},  // price-game guesses, likewise
   shown: new Set(),
   source: 'direct',
   iframe: '',
@@ -1766,6 +1767,7 @@ function renderHost(info) {
 // themselves are drawn into the video by the studio; this bar holds what a viewer can do about them.
 W.myBids = store.get('bids:' + code, {});
 W.myGroups = store.get('groups:' + code, {});
+W.myGuess = store.get('guess:' + code, {});
 W.entered = store.get('entered:' + code, {});
 W.raidStay = '';
 const usd = (c) => '$' + ((c || 0) / 100).toFixed((c || 0) % 100 ? 2 : 0);
@@ -1835,6 +1837,21 @@ async function buyDrop(d, btn) {
     btn.disabled = true;
     await api('wdropbuy', { ...creds(), qty: 1 });
     toast('Yours!');
+    poll();
+  } catch (e) { toast(e.message, true); poll(); }
+  finally { btn.disabled = false; }
+}
+
+/** Guess the price. One each, no purchase needed, and the prize is a discount -- never money. */
+async function sendGuess(game, input, btn) {
+  try {
+    await ensureSession(); if (needName()) return;
+    const cents = Math.round((Number(String(input.value).replace(/[^0-9.]/g, '')) || 0) * 100);
+    if (!(cents > 0)) { toast('Put a price in first.', true); return; }
+    btn.disabled = true;
+    const r = await api('wguess', { ...creds(), game: game.id, cents });
+    W.myGuess[game.id] = r.cents; store.set('guess:' + code, W.myGuess);
+    toast(`Locked in at ${usd(r.cents)}.`);
     poll();
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
@@ -1962,6 +1979,26 @@ function renderLiveActs(info) {
     if (!live && mine && a.status === 'sold') r.append(actButton(`Pay ${usd(a.top.amt)}`, true, (b) => payAuction(a, b)));
     rows.push(r);
   }
+  const pg = info.pricegame;
+  if (pg && (pg.status === 'open' || Date.now() - (pg.endsAt || 0) < 60_000)) {
+    const open = pg.status === 'open' && pg.endsAt > Date.now();
+    const mine = W.myGuess?.[pg.id];
+    const r = actRow('pricegame', `<span class="wv-act-tag">Price is live</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${open ? `data-ends="${pg.endsAt}"` : ''}></span>`);
+    r.querySelector('.wv-act-t').textContent = open ? `What does ${pg.title} cost?` : `${pg.title} · ${usd(pg.actualCents)}`;
+    r.querySelector('.wv-act-s').textContent = open
+      ? (mine != null ? `You said ${usd(mine)} · ${pg.players} playing` : `${pg.players} playing · closest without going over wins ${pg.prizePct}% off`)
+      : pg.winner ? `${pg.winner.name} guessed ${usd(pg.winner.cents)} — ${pg.prizePct}% off` : 'Everyone went over — no winner';
+    r.classList.toggle('mine', !!(pg.winner && sess?.name && pg.winner.name === sess.name));
+    if (open && mine == null) {
+      // Free to enter: no purchase, no stake, nothing taken. Reuses the existing .input styling.
+      const box = Object.assign(document.createElement('input'), { className: 'input sm', inputMode: 'decimal', placeholder: '$0.00', maxLength: 12 });
+      const go = actButton('Guess', true, (b) => sendGuess(pg, box, b));
+      box.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+      r.append(box, go);
+    }
+    rows.push(r);
+  }
+
   const gb = info.groupbuy;
   if (gb && gb.status === 'open') {
     const r = actRow('groupbuy', `<span class="wv-act-tag">Group buy</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" data-ends="${gb.endsAt}"></span>`);
@@ -2018,7 +2055,18 @@ function renderLiveActs(info) {
     rows.push(r);
   }
   // Rebuild only when something a viewer can see changed (keeps focus and avoids flicker on every poll).
-  const key = JSON.stringify([raid, W.raidStay, a && [a.id, a.status, a.top, a.endsAt], gv && [gv.id, gv.status, gv.entries, gv.winner, W.entered[gv.id]], so, sess?.name]);
+  // Every piece of state a row reads has to be in this key, or the row is built and then thrown away until
+  // something else happens to change. The group buy, drop and price game were missing: their cards only appeared
+  // when an unrelated change (a viewer signing in) moved the key by coincidence.
+  const key = JSON.stringify([
+    raid, W.raidStay,
+    a && [a.id, a.status, a.top, a.endsAt],
+    gv && [gv.id, gv.status, gv.entries, gv.winner, W.entered[gv.id]],
+    gb && [gb.id, gb.status, gb.count, gb.price, gb.next?.need, W.myGroups?.[gb.id]],
+    dr && [dr.id, dr.status, dr.ended, dr.stock, dr.offer?.name, dr.offer?.until],
+    pg && [pg.id, pg.status, pg.players, pg.actualCents, pg.winner?.name, W.myGuess?.[pg.id]],
+    so, sess?.name,
+  ]);
   if (box.dataset.k !== key) {
     const had = new Set([...box.children].map((x) => x.dataset.kind));
     for (const r of rows) if (!had.has(r.dataset.kind)) r.classList.add('fresh'); // only new rows slide in

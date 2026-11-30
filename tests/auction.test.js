@@ -71,6 +71,23 @@ const signUp = async (page, name) => {
     await a.click('#drClose');
     check('host: closing the drop says so', await wait(a, () => /Closed/.test(document.querySelector('#drState').textContent || '')), await a.textContent('#drState'));
     await a.click('#drClear');
+
+    // Price is live: the host types the real price and it must not reach a viewer until the round closes.
+    check('host: the Shop panel has the price game', await a.isVisible('#pgSetup'));
+    await a.fill('#pgTitle', 'Vintage lamp'); await a.fill('#pgActual', '$42');
+    await a.click('#pgGo');
+    check('host: the round goes live', await wait(a, () => !document.querySelector('#pgLive').hidden && /Vintage lamp/.test(document.querySelector('#pgLiveTitle').textContent || '')));
+    check('host: it reports guesses in, and that nobody can see them', await wait(a, () => /0 guesses in/.test(document.querySelector('#pgState').textContent || '')), await a.textContent('#pgState'));
+    check('viewer: is asked what it costs, with no answer in sight',
+      await wait(v, () => { const t = document.querySelector('#wActs')?.textContent || ''; return /What does Vintage lamp cost\?/.test(t) && !/\$42/.test(t); }));
+    await v.fill('#wActs [data-kind="pricegame"] input.input', '40');
+    await v.click('#wActs [data-kind="pricegame"] .btn.primary');
+    check('viewer: the guess is locked in and shown back', await wait(v, () => /You said \$40/.test(document.querySelector('#wActs')?.textContent || '')));
+    check('host: the guess is counted', await wait(a, () => /1 guess in/.test(document.querySelector('#pgState').textContent || '')), await a.textContent('#pgState'));
+    await a.click('#pgClose');
+    check('host: closing reveals the price and the winner', await wait(a, () => /guessed \$40 — it was \$42/.test(document.querySelector('#pgState').textContent || '')), await a.textContent('#pgState'));
+    check('viewer: sees they won and what they get', await wait(v, () => /15% off/.test(document.querySelector('#wActs')?.textContent || '')));
+    await a.click('#pgClear');
     await a.fill('#auTitle', 'Signed vinyl'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5'); await a.selectOption('#auSec', '120'); await a.click('#auGo');
     check('host: auction is live in the panel', await wait(a, () => !document.querySelector('#auLive').hidden));
     check('viewer: the auction appears under the video', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs')?.textContent || '')));
