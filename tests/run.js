@@ -31,7 +31,12 @@ function run(file) {
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
-    const timer = setTimeout(() => { child.kill('SIGKILL'); out += '\nFAIL timed out after 240s'; }, 240_000);
+    // 420s, not 240s. fxfollow (camera effects in a real browser) was observed at 160s, then 223s, then killed at
+    // exactly 240s with exit code null on a slower runner -- a pass and a SIGKILL are indistinguishable in a report,
+    // so a cap this close to the real runtime turns a slow machine into a phantom failure. clips and feat also run
+    // long. This raises the ceiling; it does not hide a hang, which would still be caught.
+    const CAP_MS = Number(process.env.TEST_SUITE_TIMEOUT_MS) || 420_000;
+    const timer = setTimeout(() => { child.kill('SIGKILL'); out += `\nFAIL timed out after ${Math.round(CAP_MS / 1000)}s`; }, CAP_MS);
     child.on('close', (code) => { clearTimeout(timer); res({ code, out }); });
   });
 }
