@@ -2,7 +2,12 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Pillar 0: Global Default-Deny Safety Net
+    // Pillar 0: an explicit statement of intent, NOT a safety net.
+    // Firestore evaluates rules as a logical OR: a request is allowed if ANY match grants it.
+    // `if false` therefore grants nothing and also BLOCKS nothing -- a permissive rule added
+    // further down this file still wins, and this block will not catch it. The real default-deny
+    // is Firestore's own: a path with no matching `allow` is denied. This block is kept only to
+    // say so out loud. Do not add a rule here expecting it to constrain anything below.
     match /{document=**} {
       allow read, write: if false;
     }
@@ -40,6 +45,21 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(uid));
     }
 
+    // A cloud clip moves local -> syncing -> synced, with syncing -> error -> syncing for a retry.
+    // 'synced' is terminal: syncAllPendingClips() skips clips already marked synced, so nothing in
+    // the app ever moves one back out. Enforcing it here is what makes invariant 7's "Terminal
+    // Protection" real rather than a name -- the enum check alone allows synced -> local.
+    function isValidSyncTransition(from, to) {
+      return from == to
+        || (from == 'local' && to == 'syncing')
+        || (from == 'syncing' && (to == 'synced' || to == 'error'))
+        || (from == 'error' && to == 'syncing');
+    }
+
+    // NOTE ON LISTS (invariant 6): rules have no iteration, so a list's element types cannot be
+    // checked past a fixed index. The checks below bound list LENGTH exactly and sample element 0
+    // only: ['ok', {evil: 1}, 42] satisfies them. Per-element typing has to live in the write path
+    // (src/firebase-client.js) or in emulator tests -- do not read these as full element validation.
     // ---- Validation Blueprints (Anti-Update-Gap) ----
     function isValidUserProfile(data, uid) {
       return data.keys().hasAll(['uid', 'displayName', 'autoPrune', 'autoSyncCloudClips', 'createdAt', 'updatedAt'])
@@ -215,6 +235,12 @@ service cloud.firestore {
           'displayName', 'photoURL', 'autoPrune', 'autoSyncCloudClips',
           'aiName', 'aiVoice', 'aiVoiceName', 'sceneAiEnabled', 'updatedAt'
         ]);
+      // DELETION ORDER MATTERS. Firestore does NOT cascade: deleting this document leaves every
+      // subcollection below intact, including private/info (email) and paymentSettings/default
+      // (payout handles). Worse, every subcollection write and delete here is gated on
+      // userParentExists(uid), so once the parent is gone those orphans can no longer be removed
+      // by the client at all. Any "delete my account" flow MUST delete subcollection documents
+      // first and this document last (a recursive delete). No client code deletes this today.
       allow delete: if isVerifiedOwner(uid) && isValidId(uid);
 
       // ---- Split Private PII Subcollection ----
@@ -235,7 +261,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'driveFolderId', 'driveFolderName', 'updatedAt'])
           && userParentExists(uid);
-        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'info';
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'info' && userParentExists(uid);
       }
 
       // ---- Host Direct Payment Settings Subcollection ----
@@ -367,6 +393,7 @@ service cloud.firestore {
             ]) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['label', 'fileName', 'updatedAt'])
           )
+          && isValidSyncTransition(existing().syncStatus, incoming().syncStatus)
           && userParentExists(uid);
         allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(clipId) && userParentExists(uid);
       }
