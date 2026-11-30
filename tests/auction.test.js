@@ -72,6 +72,21 @@ const signUp = async (page, name) => {
     check('host: the CSV has the auction line', /Auction win,Jordan,Signed vinyl,10\.00,awaiting payment/.test(csv), csv.slice(0, 200));
     await a.screenshot({ path: SP + '/sales-host.png' });
 
+    // Orders: the durable, seller-keyed ledger. This is the end-to-end proof that a real sale reaches it --
+    // the unit tests in tests/ledger.test.js cover the state machine, this covers the wiring.
+    await a.click('[data-sec="shop-orders"] summary');
+    check('host: the Orders section lists the auction win',
+      await wait(a, () => /Signed vinyl/.test(document.querySelector('#ordList')?.textContent || '')));
+    check('…as pending, because the winner has not paid yet',
+      await wait(a, () => /pending/i.test(document.querySelector('#ordList')?.textContent || '')));
+    // The guard is server-side (lib/ledger.js refuses pending -> shipped); the panel must not offer the move either.
+    check('…and it offers no "mark shipped" on an unpaid order',
+      !(await a.isVisible('#ordList button:has-text("Mark shipped…")')));
+    const [ordDl] = await Promise.all([a.waitForEvent('download'), a.click('#ordCsv')]);
+    const ordCsv = require('node:fs').readFileSync(await ordDl.path(), 'utf8');
+    check('host: the orders CSV carries the win', /"Order","Placed","Status"/.test(ordCsv) && /Signed vinyl/.test(ordCsv), ordCsv.split('\r\n')[1] || ordCsv.slice(0, 120));
+    await a.screenshot({ path: SP + '/orders-host.png' });
+
     // 2 Giveaway.
     await a.fill('#gwPrize', 'Free hoodie'); await a.click('#gwGo');
     check('viewer: can enter the giveaway', await wait(v, () => !!document.querySelector('#wActs [data-kind="giveaway"] .btn.primary')));
