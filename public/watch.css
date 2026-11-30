@@ -573,15 +573,17 @@ body { background: var(--bg, #080c16); color: var(--ink); }
 
 /* overlay audio unlock, floating bursts, combo & captions */
 .wv-unmute {
+  /* Bottom LEFT, not centred: the on-video auction card (live-events.js drawAuction) is drawn from
+     2.5% of the width and sits above the lower 16% of the frame, so a centred prompt at bottom: 70px
+     landed on top of it. This sits under the card, clear of it at every size. */
   position: absolute;
   z-index: 3;
-  left: 50%;
-  bottom: 70px;
-  transform: translateX(-50%);
+  left: 10px;
+  bottom: 4px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 18px;
+  gap: 7px;
+  padding: 6px 13px;
   border-radius: var(--r-md);
   background: var(--accent);
   color: var(--accent-ink, #fff);
@@ -1771,6 +1773,10 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
   .wv-ctrls input.wv-vol, #wChatToggle { display: none; }
   .wv-unmute .long { display: none; }
   .wv-unmute .short { display: inline; }
+  /* The clear band under the auction card is 16% of the frame -- about 35px on a phone -- so the prompt
+     has to be short enough to sit inside it. See the unmute measurement in audit/shop-1/measure.json. */
+  .wv-unmute { left: 8px; bottom: 3px; padding: 4px 10px; gap: 5px; font-size: 11.5px; }
+  .wv-unmute .i { width: 14px; height: 14px; }
 
   .wv-chat {
     grid-row: 4;
@@ -2431,7 +2437,10 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 
 /* ---------------------------------------------------------------- live actions under the video (renderLiveActs) */
 /* #wActs only: chat messages have their own .wv-acts (the reply/report/mute icons), which must stay one inline row. */
-#wActs.wv-acts { display: grid; gap: 6px; padding: 8px 20px 0; }
+/* A query container: the bar's width is set by the layout, not the viewport, and the two diverge --
+   at a 1000px viewport the bar is 640px wide, at 900px it is 860px. A media query cannot see that,
+   so the wrap below is keyed to the bar's own width. */
+#wActs.wv-acts { display: grid; gap: 6px; padding: 8px 20px 0; container-type: inline-size; }
 #wActs.wv-acts[hidden] { display: none; }
 .wv-act { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px 8px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); }
 .wv-act.fresh { animation: wv-in .22s var(--ease-out, ease-out); }
@@ -2449,6 +2458,11 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 .wv-act.mine .wv-act-s { color: #86efac; font-weight: 600; }
 @media (max-width: 640px) {
   #wActs.wv-acts { padding: 8px 10px 0; }
+}
+/* Under 520px of BAR width the tag, title and countdown take the first row and the bid buttons drop to
+   their own full-width row, so the countdown is never squeezed by them. .wv-act-main keeps min-width: 0
+   so a long item title ellipsizes instead of pushing anything out of the row. */
+@container (max-width: 520px) {
   .wv-act { flex-wrap: wrap; row-gap: 8px; }
   .wv-act-main { flex-basis: calc(100% - 140px); }
   .wv-act .btn { flex: 1 1 0; }

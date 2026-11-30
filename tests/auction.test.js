@@ -32,6 +32,9 @@ const signUp = async (page, name) => {
     // 1 Auction from the Shop panel; the viewer bids from the bar under the video.
     await a.click('[data-tab="shop"]');
     check('the Shop panel has jump chips for the new sections', await a.isVisible('.panel[data-panel="shop"] .ph-chip[data-sec="shop-auction"]'));
+    // Checked here, before the auction starts: #auSetup (which holds the switch) collapses once one is live.
+    check('host: the panel has the "buttons, not on video" switch, on by default',
+      await a.isVisible('#auButtons') && await a.isChecked('#auButtons'));
     await a.fill('#auTitle', 'Signed vinyl'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5'); await a.selectOption('#auSec', '120'); await a.click('#auGo');
     check('host: auction is live in the panel', await wait(a, () => !document.querySelector('#auLive').hidden));
     check('viewer: the auction appears under the video', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs')?.textContent || '')));
@@ -39,6 +42,21 @@ const signUp = async (page, name) => {
     check('viewer: bidding makes them the leader', await wait(v, () => /You’re winning/.test(document.querySelector('#wActs').textContent)));
     check('viewer: the Live tab shows the auction as a card, with who leads', await wait(v, () => { const c = document.querySelector('#wCards [data-card="act"]'); return !!c && /Auction/.test(c.textContent) && /Jordan leads/.test(c.textContent) && /Bid now/.test(c.textContent); }));
     check('host: the panel shows who leads', await wait(a, () => /Jordan leads/.test(document.querySelector('#auLeader').textContent)));
+    // The on-video card and the watch-page buttons must not both show the same auction. The rule is pure,
+    // so it is checked directly rather than by reading pixels off the program canvas.
+    const stageRule = await a.evaluate(async () => {
+      const m = await import('/live-events.js');
+      return {
+        onByDefault: m.shouldDrawAuctionOnStage({}, false),
+        hostTurnedItOff: m.shouldDrawAuctionOnStage({ shop: { auctionButtons: false } }, false),
+        externalLive: m.shouldDrawAuctionOnStage({ shop: { auctionButtons: true } }, true),
+        externalLiveBeatsSetting: m.shouldDrawAuctionOnStage({}, true),
+      };
+    });
+    check('stage card is skipped when the watch page shows buttons', stageRule.onByDefault === false, JSON.stringify(stageRule));
+    check('stage card is drawn when the host turns the setting off', stageRule.hostTurnedItOff === true);
+    check('stage card stays while an external destination is live', stageRule.externalLive === true && stageRule.externalLiveBeatsSetting === true);
+
     await a.screenshot({ path: SP + '/auction-host.png' });
     await v.screenshot({ path: SP + '/auction-viewer.png' });
     await a.click('#auEnd');
@@ -63,7 +81,7 @@ const signUp = async (page, name) => {
     check('viewer: the only entrant wins', await wait(v, () => /You won! The host will be in touch/.test(document.querySelector('#wActs').textContent)));
 
     // 3 Shoutout and raid from the Play panel.
-    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="gaming"]');
+    await a.click('.rail-btn[data-tab="gaming"]');
     await a.fill('#soName', 'PixelPete'); await a.fill('#soUrl', '/w/pixelpete'); await a.fill('#soGame', 'Rocket League'); await a.click('#soGo');
     check('viewer: shoutout with a follow link', await wait(v, () => { const r = document.querySelector('#wActs [data-kind="shoutout"]'); return r && /PixelPete/.test(r.textContent) && r.querySelector('a')?.getAttribute('href') === '/w/pixelpete'; }));
     await a.click('#soRaid');

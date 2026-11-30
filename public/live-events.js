@@ -32,6 +32,7 @@ function buildAuction(api) {
         <label class="fld"><span>Time</span><select id="auSec"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></label>
       </div>
       <label class="toggle-row"><span><b>Sudden death</b><small>No extra time for late bids. Off: a bid in the last 10 s adds 10 s, so the highest bid wins, not the fastest.</small></span><input type="checkbox" class="toggle" id="auSudden" role="switch"></label>
+      <label class="toggle-row"><span><b>Watch page shows auctions as buttons, not on video</b><small>On: watch-page viewers bid from the bar under the video and the card is left off the picture. While you are live to YouTube, Twitch or Kick the card stays on the picture, because those viewers cannot bid.</small></span><input type="checkbox" class="toggle" id="auButtons" role="switch" checked></label>
       <button type="button" class="btn primary block" id="auGo">Start auction</button>
     </div>
     <div class="le-live" id="auLive" hidden>
@@ -57,6 +58,11 @@ function buildAuction(api) {
     if (inc < 1) return api.toast('The raise needs to be at least 1¢.', { err: true });
     api.send({ type: 'auction', act: 'start', title, itemId: item?.id || '', img: item?.img || '', start, inc, sec: Number($('#auSec', sec).value), sudden: $('#auSudden', sec).checked });
   };
+  const auButtons = $('#auButtons', sec);
+  if (auButtons) {
+    auButtons.checked = (api.shopCfg?.() || {}).auctionButtons !== false; // on unless the host turned it off
+    auButtons.onchange = () => { api.setShop?.({ auctionButtons: auButtons.checked }); api.requestStageRender?.(); };
+  }
   $('#auEnd', sec).onclick = () => api.send({ type: 'auction', act: 'end' });
   $('#auCancel', sec).onclick = () => { if (confirm('Cancel this auction? Nobody wins.')) api.send({ type: 'auction', act: 'cancel' }); };
   $('#auClear', sec).onclick = () => api.send({ type: 'auction', act: 'clear' });
@@ -155,6 +161,22 @@ function pill(g, x, y, text, bg, font) {
 }
 const fit = (g, s, w) => { if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
 
+/**
+ * Should the auction be drawn ON the program canvas?
+ *
+ * Watch-page viewers get the auction as real buttons in the action bar under the video, so drawing it on
+ * the video too shows it twice. The host setting (on by default) drops the on-video card -- but only while
+ * nothing is going out through Go live. An external destination (YouTube, Twitch, Kick...) has no action
+ * bar and no way to bid, so for those outputs the card is the only thing a viewer sees, and it stays.
+ *
+ * @param {{shop?: {auctionButtons?: boolean}}} state the synced stage state
+ * @param {boolean} externalLive true while a Go live destination is streaming
+ */
+export function shouldDrawAuctionOnStage(state, externalLive) {
+  if (externalLive) return true;
+  return (state?.shop || {}).auctionButtons === false;
+}
+
 function drawAuction(g, W, H, a, c, font, now, y) {
   const shownAfter = a.status === 'sold' ? 15_000 : 6_000;
   if (a.status !== 'live' && now - (a.endedAt || 0) > shownAfter) return 0;
@@ -220,7 +242,7 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
   const activeMode = mode || st.streamType || 'live';
   let y = H - Math.round(H * 0.16); // stack above name tags / lower thirds
   if (activeMode === 'shopping') {
-    if (L.auction) y -= drawAuction(g, W, H, L.auction, c, font, now, y);
+    if (L.auction && shouldDrawAuctionOnStage(st, !!L.api?.externalLive?.())) y -= drawAuction(g, W, H, L.auction, c, font, now, y);
     if (L.giveaway) drawGiveaway(g, W, H, L.giveaway, c, font, now, y);
   }
   if (activeMode === 'gamer') {

@@ -7820,7 +7820,7 @@ if (obsStudio) sharedToolsApi.obs = obsStudio;
 
 const audioStudioApi = (() => { try { return initAudioStudio(sharedToolsApi); } catch (e) { console.warn('audio-studio init:', e); return null; } })();
 if (audioStudioApi) sharedToolsApi.audioClips = audioStudioApi.audioClips;
-try { liveEvents.initLiveEvents({ ...sharedToolsApi, send: wsSend, inStudio: () => !!S.studio, requestStageRender }); } catch (e) { console.warn('live-events init:', e); }
+try { liveEvents.initLiveEvents({ ...sharedToolsApi, send: wsSend, inStudio: () => !!S.studio, requestStageRender, externalLive: () => S.live?.phase === 'live' }); } catch (e) { console.warn('live-events init:', e); }
 try { refreshSections(); } catch {}
 // If the user opened a direct studio link or is already entering a studio, kick off studio bundles immediately;
 // otherwise keep studio-tools.js, audience.js, and firebase-client.js off the splash page cold load.
