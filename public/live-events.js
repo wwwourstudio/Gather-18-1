@@ -309,7 +309,7 @@ function renderPanels() {
       $('#pgLiveTitle').textContent = pg.title;
       $('#pgClock').textContent = open ? clock(pg.endsAt - now) : 'Done';
       $('#pgState').textContent = open
-        ? `${pg.players} ${pg.players === 1 ? 'guess' : 'guesses'} in · nobody can see each other\u2019s`
+        ? `${pg.players} ${pg.players === 1 ? 'guess' : 'guesses'} in · nobody sees each other\u2019s guesses`
         : pg.winner ? `${pg.winner.name} guessed ${money(pg.winner.cents)} \u2014 it was ${money(pg.actualCents)}`
           : `Everyone went over \u2014 it was ${money(pg.actualCents)}`;
       const board = $('#pgBoard');

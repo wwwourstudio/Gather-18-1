@@ -57,10 +57,24 @@ async function main(): Promise<void> {
     await host.click('#drGo');
     await host.waitForFunction(() => !(document.querySelector('#drLive') as HTMLElement | null)?.hidden, null, { timeout: 10000 });
 
+    // A price round only lasts a minute at most (the server caps `secs` at 120), and three viewer contexts take
+    // longer than that to sign up one after another. So the round is re-opened whenever it has lapsed, rather
+    // than started once and hoped for -- otherwise the later widths would shoot a closed round.
+    const openRound = async (): Promise<void> => {
+      if (await host.isVisible('#pgClear')) await host.click('#pgClear');
+      await host.waitForSelector('#pgSetup:not([hidden])');
+      await host.fill('#pgTitle', 'this lamp');
+      await host.fill('#pgActual', '$42');
+      await host.selectOption('#pgSecs', '60');
+      await host.click('#pgGo');
+      await host.waitForFunction(() => !(document.querySelector('#pgLive') as HTMLElement | null)?.hidden, null, { timeout: 10000 });
+    };
+    await openRound();
+
     // `details.psec[...]`, not `[data-sec=...]`: panels.js also generates a jump CHIP carrying the same
     // data-sec, and it comes first in the document. Failures are reported, not swallowed -- a screenshot that
     // silently does not happen is worse than one that fails loudly.
-    for (const [sec, file] of [['shop-groupbuy', 'host-groupbuy.png'], ['shop-drop', 'host-drop.png']] as Array<[string, string]>) {
+    for (const [sec, file] of [['shop-groupbuy', 'host-groupbuy.png'], ['shop-drop', 'host-drop.png'], ['shop-pricegame', 'host-pricegame.png']] as Array<[string, string]>) {
       try {
         await host.locator(`details.psec[data-sec="${sec}"]`).screenshot({ path: path.join(OUT, file) });
       } catch (e) {
@@ -75,6 +89,9 @@ async function main(): Promise<void> {
       await p.goto(`${BASE}/w/${code}`);
       await signUp(p, `Viewer${w}`);
       await p.waitForFunction(() => /Crew hoodie|Numbered tee/.test(document.querySelector('#wActs')?.textContent || ''), null, { timeout: 15000 });
+      // Signing up is the slow part, so the round is re-opened AFTER it, not before.
+      if (!(await host.isVisible('#pgClose'))) await openRound();
+      await p.waitForFunction(() => /Price is live/.test(document.querySelector('#wActs')?.textContent || ''), null, { timeout: 15000 });
       await p.waitForTimeout(500);
       await p.screenshot({ path: path.join(OUT, `${w}-watch.png`) });
       const bar = p.locator('#wActs');

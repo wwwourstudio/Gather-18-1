@@ -1986,7 +1986,7 @@ function renderLiveActs(info) {
     const r = actRow('pricegame', `<span class="wv-act-tag">Price is live</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${open ? `data-ends="${pg.endsAt}"` : ''}></span>`);
     r.querySelector('.wv-act-t').textContent = open ? `What does ${pg.title} cost?` : `${pg.title} · ${usd(pg.actualCents)}`;
     r.querySelector('.wv-act-s').textContent = open
-      ? (mine != null ? `You said ${usd(mine)} · ${pg.players} playing` : `${pg.players} playing · closest without going over wins ${pg.prizePct}% off`)
+      ? (mine != null ? `You said ${usd(mine)} · free to play · ${pg.players} playing` : `Free to play · closest under wins ${pg.prizePct}% off · ${pg.players} playing`)
       : pg.winner ? `${pg.winner.name} guessed ${usd(pg.winner.cents)} — ${pg.prizePct}% off` : 'Everyone went over — no winner';
     r.classList.toggle('mine', !!(pg.winner && sess?.name && pg.winner.name === sess.name));
     if (open && mine == null) {

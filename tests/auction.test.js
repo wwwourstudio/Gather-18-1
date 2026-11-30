@@ -80,6 +80,11 @@ const signUp = async (page, name) => {
     check('host: it reports guesses in, and that nobody can see them', await wait(a, () => /0 guesses in/.test(document.querySelector('#pgState').textContent || '')), await a.textContent('#pgState'));
     check('viewer: is asked what it costs, with no answer in sight',
       await wait(v, () => { const t = document.querySelector('#wActs')?.textContent || ''; return /What does Vintage lamp cost\?/.test(t) && !/\$42/.test(t); }));
+    // No purchase necessary has to be ON THE CARD, not implied by the absence of a price. Asserted on the row the
+    // viewer actually sees, because .wv-act-s truncates with an ellipsis and this is the clause that must survive.
+    check('viewer: the card says entering is free and the prize is a discount',
+      await wait(v, () => { const t = document.querySelector('#wActs [data-kind="pricegame"]')?.textContent || ''; return /Free to play/.test(t) && /% off/.test(t); }),
+      await v.textContent('#wActs [data-kind="pricegame"]'));
     await v.fill('#wActs [data-kind="pricegame"] input.input', '40');
     await v.click('#wActs [data-kind="pricegame"] .btn.primary');
     check('viewer: the guess is locked in and shown back', await wait(v, () => /You said \$40/.test(document.querySelector('#wActs')?.textContent || '')));
