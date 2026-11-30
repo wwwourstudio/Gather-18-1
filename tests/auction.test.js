@@ -35,6 +35,20 @@ const signUp = async (page, name) => {
     // Checked here, before the auction starts: #auSetup (which holds the switch) collapses once one is live.
     check('host: the panel has the "buttons, not on video" switch, on by default',
       await a.isVisible('#auButtons') && await a.isChecked('#auButtons'));
+
+    // Format: only the fields a format needs are shown, and a flash sale is not an auction at all.
+    check('host: standard shows the anti-snipe fields and hides buy-it-now',
+      await a.isVisible('#auSoft') && !(await a.isVisible('#auBuyNow')));
+    await a.selectOption('#auFormat', 'buynow');
+    check('host: buy-it-now shows its price and threshold, and drops anti-snipe',
+      await a.isVisible('#auBuyNow') && await a.isVisible('#auBuyPct') && !(await a.isVisible('#auSoft')));
+    check('host: the hidden reserve is offered on buy-it-now too', await a.isVisible('#auReserve'));
+    await a.selectOption('#auFormat', 'sudden');
+    check('host: sudden death drops the anti-snipe fields', !(await a.isVisible('#auSoft')));
+    await a.selectOption('#auFormat', 'flash');
+    check('host: a flash sale cannot be started as an auction', await a.isDisabled('#auGo'));
+    await a.selectOption('#auFormat', 'standard');
+    check('host: back to standard re-enables starting', !(await a.isDisabled('#auGo')));
     await a.fill('#auTitle', 'Signed vinyl'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5'); await a.selectOption('#auSec', '120'); await a.click('#auGo');
     check('host: auction is live in the panel', await wait(a, () => !document.querySelector('#auLive').hidden));
     check('viewer: the auction appears under the video', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs')?.textContent || '')));

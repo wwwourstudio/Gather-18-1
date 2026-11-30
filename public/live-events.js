@@ -32,7 +32,24 @@ function buildAuction(api) {
         <label class="fld"><span>Raise by</span><input id="auInc" inputmode="decimal" value="$1"></label>
         <label class="fld"><span>Time</span><select id="auSec"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></label>
       </div>
-      <label class="toggle-row"><span><b>Sudden death</b><small>No extra time for late bids. Off: a bid in the last 10 s adds 10 s, so the highest bid wins, not the fastest.</small></span><input type="checkbox" class="toggle" id="auSudden" role="switch"></label>
+      <label class="fld"><span>Format</span><select id="auFormat">
+        <option value="standard" selected>Standard</option>
+        <option value="sudden">Sudden death</option>
+        <option value="buynow">Buy it now</option>
+        <option value="flash">Flash sale</option>
+      </select></label>
+      <p class="hint" data-aufmt="standard">A bid in the last few seconds adds time, so the highest bid wins rather than the fastest connection.</p>
+      <p class="hint" data-aufmt="sudden">No extra time for late bids: when the clock runs out it is over.</p>
+      <p class="hint" data-aufmt="flash">A flash sale is a shop item, not an auction: pin the item and set its sale price and stock in the catalogue above.</p>
+      <div class="row2" data-aufmt="standard">
+        <label class="fld"><span>Adds</span><select id="auSoft"><option value="0">no extra time</option><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option></select></label>
+        <label class="fld"><span>At most</span><select id="auCap"><option value="30">30 s added</option><option value="60" selected>60 s added</option><option value="120">2 min added</option></select></label>
+      </div>
+      <div class="row2" data-aufmt="buynow">
+        <label class="fld"><span>Buy it now</span><input id="auBuyNow" inputmode="decimal" placeholder="$100"></label>
+        <label class="fld"><span>Closes at</span><select id="auBuyPct"><option value="25">25% of it</option><option value="50" selected>50% of it</option><option value="75">75% of it</option></select></label>
+      </div>
+      <label class="fld" data-aufmt="standard sudden buynow"><span>Reserve (hidden from viewers)</span><input id="auReserve" inputmode="decimal" placeholder="none"></label>
       <label class="toggle-row"><span><b>Watch page shows auctions as buttons, not on video</b><small>On: watch-page viewers bid from the bar under the video and the card is left off the picture. While you are live to YouTube, Twitch or Kick the card stays on the picture, because those viewers cannot bid.</small></span><input type="checkbox" class="toggle" id="auButtons" role="switch" checked></label>
       <button type="button" class="btn primary block" id="auGo">Start auction</button>
     </div>
@@ -57,8 +74,26 @@ function buildAuction(api) {
     if (!title) return api.toast('Say what’s up for bid first.', { err: true });
     const start = cents($('#auStart', sec).value), inc = cents($('#auInc', sec).value);
     if (inc < 1) return api.toast('The raise needs to be at least 1¢.', { err: true });
-    api.send({ type: 'auction', act: 'start', title, itemId: item?.id || '', img: item?.img || '', start, inc, sec: Number($('#auSec', sec).value), sudden: $('#auSudden', sec).checked });
+    const format = $('#auFormat', sec).value;
+    api.send({
+      type: 'auction', act: 'start', title, itemId: item?.id || '', img: item?.img || '',
+      start, inc, sec: Number($('#auSec', sec).value),
+      format, sudden: format === 'sudden',
+      softSec: format === 'sudden' ? 0 : Number($('#auSoft', sec).value),
+      extendCap: Number($('#auCap', sec).value),
+      buyNow: format === 'buynow' ? cents($('#auBuyNow', sec).value) : 0,
+      buyNowPct: Number($('#auBuyPct', sec).value),
+      reserve: cents($('#auReserve', sec).value),
+    });
   };
+  const fmt = $('#auFormat', sec);
+  const showFormatFields = () => {
+    for (const el of sec.querySelectorAll('[data-aufmt]')) el.hidden = !el.dataset.aufmt.split(' ').includes(fmt.value);
+    $('#auGo', sec).disabled = fmt.value === 'flash'; // a flash sale is a shop item, not an auction
+  };
+  fmt.onchange = showFormatFields;
+  showFormatFields();
+
   const auButtons = $('#auButtons', sec);
   if (auButtons) {
     auButtons.checked = (api.shopCfg?.() || {}).auctionButtons !== false; // on unless the host turned it off
