@@ -40,8 +40,15 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     const race = await Promise.all(viewers.slice(0, 4).map((v) => post('wbid', { ...v, auction: au.id, amt: 1000 })));
     check('four equal opening bids at once: exactly one leads', race.filter((r) => r.status === 200).length === 1, race.map((r) => r.status).join(','));
     const leader = race.findIndex((r) => r.status === 200);
+    // Proxy bidding changed this contract deliberately: an amount is now the viewer's MAXIMUM, so the leader
+    // raising their own ceiling is a normal move, and the price does NOT jump to it -- with no one else bidding
+    // they still hold the item at the opening price.
     const self = await post('wbid', { ...viewers[leader], auction: au.id, amt: 2000 });
-    check('the leader can’t outbid themselves', self.status === 409, self.error);
+    check('the leader can raise their own maximum', self.status === 200, self.error);
+    check('…and raising a maximum does not raise the price', self.auction?.top?.amt === 1000, JSON.stringify(self.auction?.top));
+    check('…and the maximum is told only to the bidder', self.yourMax === 2000 && !JSON.stringify(self.auction).includes('maxes'), JSON.stringify(self).slice(0, 160));
+    const selfLower = await post('wbid', { ...viewers[leader], auction: au.id, amt: 1500 });
+    check('re-bidding at or under your own maximum is refused', selfLower.status === 409, selfLower.error);
     const other = viewers[(leader + 1) % 4];
     const short = await post('wbid', { ...other, auction: au.id, amt: 1200 });
     check('a raise smaller than the increment is refused', short.status === 409 && /\$15/.test(short.error || ''), short.error);
@@ -52,12 +59,14 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     check('the feed never exposes viewer ids', !JSON.stringify((await post('wfeed', { studio: code })).auction).includes(other.vid));
     await hostOp({ type: 'auction', act: 'end' });
     const sold = (await post('wfeed', { studio: code }));
-    check('ending sells to the top bidder', sold.auction.status === 'sold' && sold.auction.top.name === 'Buyer' + ((leader + 1) % 4) && sold.auction.top.amt === 1500, JSON.stringify(sold.auction.top));
-    check('the win is announced in chat', sold.chat.some((m) => /SOLD! .* won Signed vinyl for \$15/.test(m.text)));
+    // The other viewer's $15 cannot take it: the leader's standing maximum is $20, so the server bids on their
+    // behalf up to one increment over the challenger ($15 + $5 = $20, capped at their max) and they hold it.
+    check('a standing maximum outbids a lower challenger', sold.auction.status === 'sold' && sold.auction.top.name === 'Buyer' + leader && sold.auction.top.amt === 2000, JSON.stringify(sold.auction.top));
+    check('the win is announced in chat', sold.chat.some((m) => /SOLD! .* won Signed vinyl for \$20/.test(m.text)));
     const payWrong = await post('wauctionpay', { ...viewers[5], auction: au.id });
     check('only the winner can pay', payWrong.status === 403, payWrong.error);
-    const payWin = await post('wauctionpay', { ...other, auction: au.id });
-    check('without card payments the winner is told the host will settle up (no outside pay links)', payWin.status === 200 && payWin.mode === 'host' && payWin.amount === '$15' && !payWin.pay && !payWin.url, JSON.stringify(payWin));
+    const payWin = await post('wauctionpay', { ...viewers[leader], auction: au.id });
+    check('without card payments the winner is told the host will settle up (no outside pay links)', payWin.status === 200 && payWin.mode === 'host' && payWin.amount === '$20' && !payWin.pay && !payWin.url, JSON.stringify(payWin));
     const after = await post('wbid', { ...viewers[5], auction: au.id, amt: 99999 });
     check('no bids after the auction ends', after.status === 409);
 
