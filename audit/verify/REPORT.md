@@ -226,3 +226,64 @@ Captured: **38 shots** — 13 at 1440, 13 at 1024, 12 at 390. Skipped and report
    reports either signal. Phase 4 defines the interface; something has to supply it.
 4. **What is the single "studio is busy" predicate?** Live, on-stage, green-room and screen-share live in four
    different places today (`S.live?.phase`, a per-frame `stageIds` computation, `S.phase`, `S.local.screen`).
+
+---
+
+## Phase 1 — the spec
+
+`docs/VERIFY.md`, 620 lines, protocol 1. Sections: plain-language overview, terminology, the three precision
+modes, the protocol flow, exact wire formats, the float check, the exact check, challenge derivation, validation
+rules, streaming/spot-checks/batches, typed rejection reasons, sampling policy, faults vs escalation, the audit
+log, security considerations, versioning, test vectors.
+
+### What the gate found
+
+GATE 1 is "someone could implement a compatible worker or verifier from VERIFY.md alone". Self-auditing against
+that turned up **three defects in my own draft**, all now fixed. They are listed because each is the kind of thing
+that would have surfaced only in Phase 8, after the Python reference had been written against a wrong document.
+
+**1. Philox was referenced but never specified.** The draft named "Philox4x32-10" and said how to seed it, but gave
+no constants, no round function and no counter convention. Nobody could have implemented it. §8.0 now specifies it
+completely.
+
+**2. The key width was wrong.** The draft said the seed's "last 16 bytes" are a "4×u32 key". Philox4x32 takes a
+**two**-word key. The seed layout is now `[0,16)` counter, `[16,24)` key, `[24,32)` reserved-and-ignored.
+
+**3. A normative claim about overflow was false.** The draft said the middle limb `mid` "can overflow u32" and
+required carry handling. It cannot:
+
+```
+max p1 + max(p0>>16) + max(p2 & 0xFFFF) = 4,294,836,225 + 65,534 + 65,535 = 4,294,967,294 = 2³² − 2
+```
+
+An implementation following the draft would have added carry logic that is wrong, not merely redundant. The spec
+now states the bound with its arithmetic and says explicitly that no carry handling is needed.
+
+### Checks run against the spec, not just over it
+
+- **Philox implemented strictly from §8.0** — no reference to any existing implementation — reproduces all three
+  published Random123 `philox4x32-10` vectors (`ctr = key = 0`; all-ones; the digits-of-π case). This is the
+  component most likely to be silently wrong and most expensive to debug later, so it was checked first.
+- **The prime counts are computed, not quoted.** A sieve to 2²⁶ gives π(2²⁵) = 2,063,689, π(2²⁶) = 3,957,809,
+  P = 1,894,120. The draft's `t = 1` row had been computed with the exact `P` while the surrounding text said the
+  table used the conservative `P ≥ 1.8×10⁶`; the row is now 5.9×10⁻⁷, consistent with the stated `P`. `t = 2`
+  (3.4×10⁻¹⁴) and `t = 3` (1.5×10⁻²¹) were already right.
+
+### Decisions recorded in the spec that the brief left open
+
+- **Tree shape.** An odd node at a level is **promoted unchanged**, never duplicated and paired with itself —
+  duplication is the CVE-2012-2459 shape where two different leaf sequences share a root.
+- **The root binds the row count**: `root = H("…/root" || u32le(rows) || top)`, so trees over different numbers of
+  rows cannot collide even if their top nodes do.
+- **`−0.0` is normalised to `+0.0` before hashing**, so two numerically equal results cannot produce different
+  roots.
+- **Rejection sampling is mandatory** for uniform `r` in `[0, p)`; plain `u32 mod p` is biased toward small
+  residues, which is exploitable.
+- **Out-of-range parameters are rejected, not clamped** — called out in the spec because the surrounding
+  codebase's `num()` helper clamps, and clamping `n` would silently change the job.
+
+### Gate table
+
+| Gate | Required | Verdict |
+|---|---|---|
+| 1 | implementable from the spec alone | **provisionally pass** — Philox was implemented from §8.0 alone and matches the published vectors. The real test is Phase 8, where the Python reference is written from this document without reading `lib/verify.js`; any disagreement there is a spec defect and is fixed in the spec. |
