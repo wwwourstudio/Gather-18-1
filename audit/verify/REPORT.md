@@ -287,3 +287,50 @@ now states the bound with its arithmetic and says explicitly that no carry handl
 | Gate | Required | Verdict |
 |---|---|---|
 | 1 | implementable from the spec alone | **provisionally pass** — Philox was implemented from §8.0 alone and matches the published vectors. The real test is Phase 8, where the Python reference is written from this document without reading `lib/verify.js`; any disagreement there is a spec defect and is fixed in the spec. |
+
+---
+
+## Phase 2 — lib/verify.js
+
+`lib/verify.js` (no dependencies, `node:crypto` only) and `tests/verify.test.js`, registered first in the `ALL`
+list in `tests/run.js`.
+
+Exports: `PROTO`, `PREC`, `VerifyError`, `checkProto`, `f16round`, `isF16Exact`, `isInt8`, `philox4x32_10`,
+`philoxStream`, `mulhilo32`, `merkle{leaf,node,root,proof,verifyProof}`, `deriveChallenge`,
+`samplePrimesDistinct`, `isProbablePrime`, `freivaldsFloat`, `freivaldsExact`, `spotCheck`, `verifyStream`,
+`verifyBatch`, `policy`, `auditLog`.
+
+### Gate
+
+| Gate | Required | Measured | Verdict |
+|---|---|---|---|
+| 2 | honest results pass, all three modes, n ∈ {64, 257, 1024} | 9 of 9 accepted | pass |
+| 2 | every rejection path has a test | 81 checks, each typed rejection asserted on its **reason**, not merely that it threw | pass |
+| — | CI budget under 4 min | **8 s** | pass |
+
+### Two findings worth recording
+
+**The float check's detection threshold moves with n, and it matters more than the brief implies.** A 0.1%
+single-entry error gives a z-score of **16.4 at n = 64** but only **3.6 at n = 257** — below τ = 8, so the round
+check does not catch it. This is not a bug: a single-entry perturbation is fixed in size while the row bound grows
+with the row's scale, so the same absolute error is a smaller multiple of the noise floor as n grows. It is
+exactly why the spec calls the float mode a statistical detector and refuses to claim soundness. Phase 3 measures
+the curve properly; the practical consequence is that **spot checks, not rounds, are what catch small localised
+float errors at large n**, and `s` may need to scale with n rather than stay at 8.
+
+**One test was wrong in a way that made it vacuous.** "A correct result under the wrong root is rejected" built
+the wrong root from `gen(n, mode)` — which is deterministic, so the second matrix was byte-identical and the
+"wrong" root was the same root. The check could not have failed. The wrong root is now the root of genuinely
+different bytes. This is the second time in this work a check has passed for a reason unrelated to what it
+claimed to measure, so the suite asserts typed **reasons** throughout rather than just "it threw".
+
+### Decisions inside the implementation
+
+- `freivaldsExact` **asserts** the 2⁵³ bound on every accumulator rather than assuming it, and reduces after each
+  multiply-add. Accumulating a row before reducing would silently drop low bits and make the check unsound.
+- `verifyStream` refuses rows out of order and returns `stream_aborted` when `rowsSeen !== n`, so a worker cannot
+  stop early on the rows it got wrong.
+- `policy.shouldVerify` returns **1** when the loss is unknown or zero — an identity with nothing staked gets no
+  benefit of the doubt — and decay tracks clean **jobs**, never elapsed time.
+- `policy.classify` escalates immediately on a commit/upload mismatch, because the worker hashed what it sent and
+  that cannot be a transient computation fault.
