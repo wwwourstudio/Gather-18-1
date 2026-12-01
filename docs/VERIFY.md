@@ -233,17 +233,27 @@ and accepts row `i` iff
 | w_i − z_i |  ≤  τ · sqrt( (2·u_in² + n·u_acc²) · Σ_t A_it² · ‖B_t,:‖² )
 ```
 
-with `u_in = 0` for `f32`, `u_in = 2⁻¹¹` for `f16in-f32acc`, `u_acc = 2⁻²⁴`, and `τ = 8` by default.
+with **`u_in = 0` for both float modes**, `u_acc = 2⁻²⁴`, and `τ = 8` by default.
+
+> **Changed in light of Phase 3's measurements.** An earlier draft of this spec set `u_in = 2⁻¹¹` for
+> `f16in-f32acc`. That value makes the mode **detect nothing at all**: `2·u_in² = 4.8×10⁻⁷` dwarfs
+> `n·u_acc² = 3.6×10⁻¹²` at n = 1024, inflating the tolerance by roughly 365× and swallowing every error.
+> Measured over 200 trials per error size, `f16in` with `u_in = 2⁻¹¹` detected **0%** at every size from 1e-1 to
+> 1e-5, with a maximum honest z-score of 0.000. With `u_in = 0` the same mode detects 91% of 1e-1 single-entry
+> errors and 37% at 1e-2 — identical to `f32`, which is what it should be.
+>
+> The reason is in the mode's own definition: `f16in-f32acc` inputs **MUST be exactly representable in f16**, and
+> the verifier rejects any that are not (§3.2, §9.2). Exact inputs carry no rounding error, so there is no input
+> term to budget for. The only error is the f32 accumulation, which `n·u_acc²` already covers.
 
 ### 6.1 Where the bound comes from
 
 The computed `C_ij` differs from the exact product by two independent sources:
 
-- **input rounding**, contributing a relative error of at most `u_in` to each of A and B, hence `2·u_in` per
-  product term to first order. For `f32` the inputs are exact in the format they are computed in, so `u_in = 0`;
-  for `f16in-f32acc` the inputs are f16-exact by precondition, so they too are exact — `u_in = 2⁻¹¹` is carried as
-  the bound on the *unit roundoff of the input format*, which is what limits how finely an adversary must perturb
-  inputs to stay inside the format.
+- **input rounding**, which in both modes is **zero**. `f32` inputs are exact in the format they are computed in,
+  and `f16in-f32acc` inputs are f16-exact by precondition and rejected otherwise. The `2·u_in²` term is therefore
+  zero in protocol 1 and is kept in the formula only so a future mode with inexact inputs has somewhere to put its
+  budget.
 - **accumulation**, contributing at most `n·u_acc` relative to the running sum over n terms, with
   `u_acc = 2⁻²⁴` the unit roundoff of f32.
 

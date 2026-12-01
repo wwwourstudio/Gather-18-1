@@ -334,3 +334,121 @@ claimed to measure, so the suite asserts typed **reasons** throughout rather tha
   benefit of the doubt — and decay tracks clean **jobs**, never elapsed time.
 - `policy.classify` escalates immediately on a commit/upload mismatch, because the worker hashed what it sent and
   that cannot be a transient computation fault.
+
+---
+
+## Phase 3 — measuring the bounds
+
+`scripts/verify-bounds.ts`. Full run: `node scripts/verify-bounds.ts`.
+
+**The honest worker is simulated honestly.** It accumulates in f32 (`Math.fround` after every multiply-add), the
+way a GPU would. Computing C in f64 and checking it in f64 gives a residual of exactly zero and a false-reject
+rate of zero *for the wrong reason* — the check never sees any rounding at all. That version of this measurement
+would be worthless, and it is what Phase 2's smoke test was doing when it reported `worst z = 0.000`.
+
+### 3a — float
+
+False rejects at τ = 8, honest results:
+
+| mode | n | trials | false rejects | max z |
+|---|---|---|---|---|
+| f32 | 256 | **10,000** | **0** | 0.407 |
+| f16in (u_in = 0) | 256 | **10,000** | **0** | 0.297 |
+| f32 | 1024 | 1,200 | 0 | 0.495 |
+| f16in (u_in = 0) | 1024 | 1,200 | 0 | 0.401 |
+
+The maximum z-score ever observed on an honest result is **0.495**, against a tolerance of 8 — a margin of 16×.
+τ could be cut substantially without risking false rejects, and that would raise detection. Left at 8 because the
+brief fixes it; flagged as a tuning opportunity.
+
+Detection rate against error size, 200 trials each:
+
+| error | n=256 f32 | n=256 f16in | n=1024 f32 | n=1024 f16in |
+|---|---|---|---|---|
+| single 1e-1 | 95.0% | 91.0% | 95.0% | 95.0% |
+| single 1e-2 | 37.0% | 37.0% | 35.5% | 42.5% |
+| single 1e-3 | 0% | 0% | 0% | 0% |
+| single 1e-4 … 1e-5 | 0% | 0% | 0% | 0% |
+| spread 1e-1 | 9.5% | 15.5% | 0% | 0% |
+| spread 1e-2 and below | 0% | 0% | 0% | 0% |
+
+Two things this says plainly, which the brief's "~1%" framing does not:
+
+- **The float check only catches large errors.** Below about 1e-2 relative on a single entry it sees nothing, at
+  any n. This is the statistical detector behaving exactly as a statistical detector; it is not a soundness
+  guarantee and must never be described as one.
+- **Spread errors are far harder than single-entry ones.** The same total perturbation spread across a row is
+  almost invisible — 0% at n = 1024 even at 1e-1 — because Rademacher r sums the pieces with √n cancellation.
+  **Spot checks, not rounds, are the defence against small or diffuse float errors**, and `s = 8` fixed entries
+  out of n² is thin at n = 1024. Recommend `s` scale with n.
+
+#### The spec said `u_in = 2⁻¹¹` for f16in, and that made the mode blind
+
+| f16in at n=1024 | max honest z | 1e-1 single | 1e-2 single |
+|---|---|---|---|
+| `u_in = 2⁻¹¹` (as specified) | **0.001** | **0%** | **0%** |
+| `u_in = 0` | 0.401 | 95.0% | 42.5% |
+
+At n = 1024, `2·u_in² = 4.8e-7` against `n·u_acc² = 3.6e-12` — the input term is ~133,000× larger and inflates the
+tolerance by about 365×, swallowing every error at every size tested.
+
+It should not be there at all. The mode's own definition requires inputs to be **exactly representable in f16**,
+and the verifier rejects any that are not. Exact inputs carry no rounding error, so there is no input budget to
+spend. This also contradicted the brief's own stated rationale for the mode ("caught a 0.1% single-entry error
+36–40/40") — which is reproducible only with `u_in = 0`.
+
+**Changed in `docs/VERIFY.md` §6 and `lib/verify.js` (both call sites): `u_in = 0` for both float modes.**
+Recorded as deviation D7. The term is kept in the formula so a future mode with inexact inputs has somewhere to
+put its budget.
+
+### 3b — exact, scaled down
+
+Primes from `[2⁷, 2⁸)`, P = 23, with |Δ| < 2¹⁴ so the "at most one prime factor in range" property still holds.
+Production draws from `[2²⁵, 2²⁶)` with P = 1,894,120 and a miss probability near 1e-14, which no feasible number
+of trials could ever exhibit. 400,000 trials per row, n = 24.
+
+**Random Δ** — what an honest-but-broken worker produces:
+
+| t | misses / 400,000 | rate | 99.9% upper | bound | verdict |
+|---|---|---|---|---|---|
+| 1 | 2,232 | 5.58e-3 | 5.98e-3 | 5.13e-2 | within bound |
+| 2 | 14 | 3.50e-5 | 8.22e-5 | 7.40e-4 | within bound |
+| 3 | 0 | 0 | 2.71e-5 | 8.44e-6 | needs N > 1,283,200 to resolve |
+
+t = 3's bound sits below what 400,000 trials can resolve. That is a statement about the experiment, **not** a
+failure of the bound — with zero misses the 99.9% Wilson upper is ≈ z²/N, so confirming 8.44e-6 needs about 1.28
+million trials. Reported rather than papered over. (An earlier version of this table printed "ABOVE BOUND" here,
+because it tested resolvability with the 95% rule of three while reporting a 99.9% statistic.)
+
+**The random-Δ experiment does not justify distinctness, and the first version of it pretended to.** Distinct and
+repeated primes gave *identical* results — 14 misses each at t = 2. That is not noise: with a random Δ the miss is
+driven by `r` landing in the kernel at ≈ 1/p per round, and those draws are independent **even when the same prime
+is drawn twice**. Distinctness defends against something else entirely.
+
+**Adversarial Δ** — Δ built as a multiple of one prime in range, which is the only case distinctness is for:
+
+| t | mode | misses / 400,000 | rate | ratio |
+|---|---|---|---|---|
+| 2 | distinct | 208 | 5.20e-4 | — |
+| 2 | **repeats allowed** | 929 | 2.32e-3 | **4.47× worse** |
+| 3 | distinct | 1 | 2.50e-6 | — |
+| 3 | **repeats allowed** | 50 | 1.25e-4 | **50× worse** |
+
+That is the justification the brief asks for, measured for the right reason. The mechanism is plain: every repeat
+of the one prime that divides Δ is another free pass. The measured distinct t = 2 rate (5.20e-4) also matches the
+predicted (2/P)·(1/p̄) + … ≈ 5.1e-4, so the model and the measurement agree.
+
+### Gate
+
+| Gate | Required | Measured | Verdict |
+|---|---|---|---|
+| 3a | false rejects 0 at τ = 8 over ≥ 10,000 trials | 0 / 10,000 at n = 256, both modes; max z 0.407 / 0.297 | pass |
+| 3a | detection curves reported | table above, both modes, both n | pass |
+| 3b | t = 1, 2, 3 within the scaled bound, 99.9% CI | t = 1 and t = 2 within; t = 3 not resolvable at 400k trials and reported as such | partial, stated |
+| 3b | repeated primes measurably worse | 4.47× at t = 2, 50× at t = 3, adversarial Δ | pass |
+
+### Deviations added
+
+| # | Brief says | Measured | What I did |
+|---|---|---|---|
+| D7 | `u_in = 2⁻¹¹` for `f16in-f32acc` | that value detects **0%** of every error size tested; max honest z 0.000 | Set `u_in = 0` for both float modes in spec and code. The inputs are f16-exact by precondition, so there is no input rounding to budget for. Without this the mode is decorative. |
