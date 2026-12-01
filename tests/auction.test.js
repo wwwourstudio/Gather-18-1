@@ -46,9 +46,9 @@ const signUp = async (page, name) => {
     await a.selectOption('#auFormat', 'sudden');
     check('host: sudden death drops the anti-snipe fields', !(await a.isVisible('#auSoft')));
     await a.selectOption('#auFormat', 'flash');
-    check('host: a flash sale cannot be started as an auction', await a.isDisabled('#auGo'));
+    check('host: a flash sale asks for a sale price, not a starting bid', await a.isVisible('#auFlashPrice') && !(await a.isVisible('#auSoft')));
     await a.selectOption('#auFormat', 'standard');
-    check('host: back to standard re-enables starting', !(await a.isDisabled('#auGo')));
+    check('host: back to standard brings the bidding fields back', await a.isVisible('#auSoft') && !(await a.isVisible('#auFlashPrice')));
 
     // Group buys and drops: the host controls exist and drive the server, which until now they could not.
     check('host: the Shop panel has a group buy section', await a.isVisible('#gbSetup'));
@@ -195,6 +195,36 @@ const signUp = async (page, name) => {
     await v2.close();
 
     await a.click('#auCancel').catch(() => {}); await a.click('#auClear').catch(() => {});
+
+    // ---------------------------------------------------------------- flash sale, from the Format select
+    // The suite has no catalogue of its own, so one item is added through the same op the Shop panel sends.
+    // Added through the host's own Shop panel. An out-of-band write to /api/studio is accepted (200) and then
+    // lost: the host app owns S.state and pushes its own copy back on the next sync, which quietly wipes it.
+    await a.click('details.psec[data-sec="shop-items"] details.sub-fold > summary');
+    await a.fill('#shopTitle', 'Tour poster');
+    await a.fill('#shopPrice', '$40');
+    await a.fill('#shopUrl', 'https://example.com/poster');
+    await a.click('#shopAdd');
+    const seeded = await wait(a, () => (document.querySelector('#auItem')?.options?.length || 0) > 1);
+    check('host: the catalogue item reaches the Item picker', seeded,
+      await a.evaluate(() => [...(document.querySelector('#auItem')?.options || [])].map((o) => o.text).join(' | ')));
+
+    // The mechanism already existed -- shop.sale with a countdown, the live "X left" pill and the discount on the
+    // buy path. What did not was any way to start one from here: choosing "Flash sale" disabled the button and
+    // told the host to go and find the catalogue, mid-show.
+    await a.selectOption('#auFormat', 'flash');
+    check('host: the Flash sale format offers its own fields', await a.isVisible('#auFlashPrice'));
+    check('…and does not show the bidding fields', !(await a.isVisible('#auSoft')));
+    await a.selectOption('#auItem', { index: 1 });
+    await a.fill('#auFlashPrice', '$30');
+    check('host: it shows what the sale actually lands on before committing',
+      await wait(a, () => /→ \$30/.test(document.querySelector('#auFlashNote')?.textContent || '')), await a.textContent('#auFlashNote'));
+    await a.click('#auGo');
+    check('host: starting it puts the item on sale, with its countdown',
+      await wait(a, () => /Flash sale/i.test(document.querySelector('#shopList')?.textContent || '')), await a.textContent('#shopList'));
+    check('…at the percentage the typed price works out to',
+      await wait(a, () => /25% off/.test(document.querySelector('#shopList')?.textContent || '')), await a.textContent('#shopList'));
+    await a.selectOption('#auFormat', 'standard');
 
     // 2 Giveaway.
     await a.fill('#gwPrize', 'Free hoodie'); await a.click('#gwGo');

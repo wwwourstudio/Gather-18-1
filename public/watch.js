@@ -2081,7 +2081,7 @@ function renderLiveActs(info) {
   }
   if (a && (a.status === 'live' || now - (a.endedAt || 0) < 60_000) && a.status !== 'cancelled') {
     const live = a.status === 'live' && a.endsAt > now;
-    const mine = !!(a.top && W.myBids[a.id] === a.top.amt && a.top.name === sess?.name);
+    const mine = !!(a.top && a.top.name === sess?.name && (W.myBids[a.id] != null || W.myMax?.[a.id] != null));
     const next = a.top ? a.top.amt + a.inc : a.start;
     const r = actRow('auction', `<span class="wv-act-tag">${live ? 'Auction' : a.status === 'sold' ? 'Sold' : 'Ended'}</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${live ? `data-ends="${a.endsAt}"` : ''}></span>`);
     r.querySelector('.wv-act-t').textContent = `${a.title} · ${usd(a.top ? a.top.amt : a.start)}`;

@@ -40,7 +40,13 @@ function buildAuction(api) {
       </select></label>
       <p class="hint" data-aufmt="standard">A bid in the last few seconds adds time, so the highest bid wins rather than the fastest connection.</p>
       <p class="hint" data-aufmt="sudden">No extra time for late bids: when the clock runs out it is over.</p>
-      <p class="hint" data-aufmt="flash">A flash sale is a shop item, not an auction: pin the item and set its sale price and stock in the catalogue above.</p>
+      <p class="hint" data-aufmt="flash">A flash sale is a shop item at a cut price for a few minutes. Stock and the live “X left” count come from the item in the catalogue above.</p>
+      <div class="row3" data-aufmt="flash">
+        <label class="fld"><span>Sale price</span><input id="auFlashPrice" inputmode="decimal" placeholder="$30"></label>
+        <label class="fld"><span>For</span><select id="auFlashMins"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="30">30 min</option><option value="60">1 hour</option></select></label>
+        <label class="fld"><span>Code</span><input id="auFlashCode" maxlength="24" placeholder="LIVE30"></label>
+      </div>
+      <p class="hint" data-aufmt="flash" id="auFlashNote"></p>
       <div class="row2" data-aufmt="standard">
         <label class="fld"><span>Adds</span><select id="auSoft"><option value="0">no extra time</option><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option></select></label>
         <label class="fld"><span>At most</span><select id="auCap"><option value="30">30 s added</option><option value="60" selected>60 s added</option><option value="120">2 min added</option></select></label>
@@ -69,6 +75,20 @@ function buildAuction(api) {
   api.onStateSync(fillItems);
   $('#auGo', sec).onclick = () => {
     if (!api.isHost()) return api.toast('Only the host runs auctions.', { err: true });
+    // A flash sale is not an auction -- it is the shop item at a cut price with a clock on it, which the whole
+    // shop path already understands. It lives in this select because to the host it is one of the ways to sell
+    // the thing they are holding up, and making them go and find the catalogue mid-show is not that.
+    if ($('#auFormat', sec).value === 'flash') {
+      const plan = flashPlan();
+      if (plan.err) return api.toast(plan.err, { err: true });
+      const mins = Number($('#auFlashMins', sec).value) || 10;
+      api.setShop?.({
+        pinned: plan.it.id,
+        sale: { id: plan.it.id, pct: plan.pct, code: $('#auFlashCode', sec).value.trim().slice(0, 24), until: Date.now() + mins * 60000 },
+      });
+      api.requestStageRender?.();
+      return api.toast(`Flash sale on ${plan.it.title}: ${money(plan.lands)} for ${mins} min.`);
+    }
     const item = (api.getState()?.shop?.items || []).find((x) => x.id === $('#auItem', sec).value);
     const title = item?.title || $('#auTitle', sec).value.trim();
     if (!title) return api.toast('Say what’s up for bid first.', { err: true });
@@ -87,11 +107,33 @@ function buildAuction(api) {
     });
   };
   const fmt = $('#auFormat', sec);
+  /** The item a flash sale would run on, and what it costs now. */
+  const flashItem = () => (api.shopCfg?.().items || []).find((x) => x.id === $('#auItem', sec).value);
+  /**
+   * A sale is stored as a PERCENTAGE off, which is what the whole shop path already applies and what the viewer
+   * deck, the stage card and the ledger all read. The host thinks in a sale price, so they type one and the
+   * percentage is derived -- and the result is shown back to them before they commit, because the rounding can
+   * land a cent away from what they typed and finding that out on air is not the moment.
+   */
+  const flashPlan = () => {
+    const it = flashItem(); if (!it) return { err: 'Pick an item from the catalogue first.' };
+    const was = cents(it.price); const now = cents($('#auFlashPrice', sec).value);
+    if (!was) return { err: `${it.title} has no price, so it cannot go on sale.` };
+    if (!now || now >= was) return { err: `The sale price has to be under ${money(was)}.` };
+    const pct = Math.min(95, Math.max(1, Math.round((1 - now / was) * 100)));
+    return { it, was, pct, lands: Math.round(was * (100 - pct) / 100) };
+  };
   const showFormatFields = () => {
     for (const el of sec.querySelectorAll('[data-aufmt]')) el.hidden = !el.dataset.aufmt.split(' ').includes(fmt.value);
-    $('#auGo', sec).disabled = fmt.value === 'flash'; // a flash sale is a shop item, not an auction
+    if (fmt.value === 'flash') {
+      const plan = flashPlan();
+      $('#auFlashNote', sec).textContent = plan.err
+        ? plan.err
+        : `${plan.it.title}: ${money(plan.was)} → ${money(plan.lands)} (${plan.pct}% off)${plan.lands !== cents($('#auFlashPrice', sec).value) ? ' — rounded to the nearest whole percent' : ''}`;
+    }
   };
   fmt.onchange = showFormatFields;
+  for (const id of ['#auItem', '#auFlashPrice']) $(id, sec).addEventListener('input', showFormatFields);
   showFormatFields();
 
   const auButtons = $('#auButtons', sec);

@@ -29,8 +29,8 @@ this is flagged, not asserted — but it is the first thing to confirm before an
 | | Phase | State |
 |---|---|---|
 | **A1** | Watch-page fixes | **done** (4/4) |
-| **A2** | Auction formats | **done except flash sale** (6/7) |
-| **A3** | Live auction feel | **partial** |
+| **A2** | Auction formats | **done** (7/7) |
+| **A3** | Live auction feel | **partial** — animated price outstanding |
 | **B1** | Durable ledger | **done** |
 | **B2** | Shipping | **not started** |
 | **B3** | Refunds and disputes | **not started** |
@@ -60,16 +60,28 @@ Proxy bidding, soft close with a cap, pre-bids, buy-it-now with its threshold an
 `lib/watch.js` with 24 checks in `tests/formats.test.js`. `publicAuction` strips `top.vid`, `maxes` and
 `reserve`, exposing only `hasReserve` / `reserveMet`.
 
-**Flash sale is not implemented.** The Format select has the option, but choosing it disables the start
-button and shows a hint telling the host to use the catalogue (`public/live-events.js:92`). The live
-"X left" count the brief asks for exists for *drops*, not for flash sales.
+**Correction — I previously reported flash sale as unimplemented. That was wrong.** The mechanism was already
+there end to end: `shop.sale` with a countdown, the discount applied on the buy path, and a live "X left!" pill
+with a `.low` state at five or fewer (`public/watch-deck.js:105`). What was missing was only the entry point —
+choosing "Flash sale" *disabled* the start button and told the host to go and find the catalogue, mid-show.
+
+It now runs from the Format select, with its own fields. A sale is stored as a **percentage**, which is what the
+whole shop path, the viewer deck, the stage card and the ledger already read; the host thinks in a sale price, so
+they type one and the percentage is derived. The result is shown back before they commit — `Tour poster: $40 →
+$30 (25% off)` — because the rounding can land a cent from what they typed and finding that out on air is not the
+moment.
 
 ### A3 — live auction feel · partial
 - **done:** one-tap "+inc" that bids exactly what it says; "Set max…" as its own in-place control;
-  "You're winning · max $X"; the leader and bid count on the stage card.
-- **not done:** the "+10s" flash on a soft-close extension, the animated live price, and the outbid toast
-  to whoever lost the lead. (`placeBid` now tells the *bidder* when their bid did not take the lead, which
-  is not the same thing.)
+  "You're winning · max $X"; the leader and bid count on the stage card; the outbid notice, which names the
+  number that beat you; the "+Ns" extension notice on the watch page and a fading one on the stage card.
+- **not done:** the animated live price.
+
+**A bug the two-viewer test found.** The card decided you were the leader by matching the leading *amount*
+against your last bid. That breaks the moment the server raises on your behalf — which is the entire point of a
+maximum: the top moves without you bidding again, your recorded bid no longer equals it, and your own card starts
+reporting "Riley leads" to Riley. Having bid at all in the auction is the guard the amount was standing in for.
+Fixed at `public/watch.js:2088`.
 
 ### B1 — durable ledger · done
 `lib/ledger.js`, keyed `ord:a:<seller>` and `ord:e:<seller>:<orderId>`, **no EXPIRE anywhere**; states and
