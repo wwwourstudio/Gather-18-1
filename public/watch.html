@@ -480,6 +480,9 @@
       </div>
 
       <div class="wv-scpop" id="wScPop" hidden aria-live="assertive"></div>
+      <!-- Pinned above the message list, not inside it: anything running (auction, giveaway, poll, drop, queue)
+           stays put while the chat scrolls underneath, and is visible on the Chat tab where viewers already are. -->
+      <div class="wv-cards wv-pinned" id="wCards" aria-label="Happening now"></div>
       <ol class="wv-msgs" id="wMsgs" aria-live="polite">
         <li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:38%"></span><span class="sk sk-line sm" style="--w:82%"></span></li>
         <li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:30%"></span><span class="sk sk-line sm" style="--w:64%"></span></li>
@@ -576,11 +579,10 @@
           </div>
         </div>
 
-        <div class="wv-cards" id="wCards"></div>
         <div class="wv-stage-empty" id="wStageEmpty">
           <svg class="i" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>
           <b>Live stage moments</b>
-          <span>Polls, predictions, featured shop drops, giveaways, and the play-with-me queue appear right here when launched.</span>
+          <span>Auctions, giveaways, polls and drops are pinned above the chat so you never miss one. This tab has the clip and friend-room tools.</span>
         </div>
 
         <div class="wv-live-showcard" id="wLiveShowCard">

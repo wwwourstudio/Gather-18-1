@@ -104,7 +104,17 @@ const signUp = async (page, name) => {
     await v.click('#wActs [data-kind="auction"] .btn.primary'); // Bid $10
     check('viewer: bidding makes them the leader', await wait(v, () => /You’re winning/.test(document.querySelector('#wActs').textContent)));
     check('viewer: a one-tap bid pays exactly what the button said', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs').textContent)), await v.textContent('#wActs'));
-    check('viewer: the Live tab shows the auction as a card, with who leads', await wait(v, () => { const c = document.querySelector('#wCards [data-card="act"]'); return !!c && /Auction/.test(c.textContent) && /Jordan leads/.test(c.textContent) && /Bid now/.test(c.textContent); }));
+    check('viewer: the auction card is pinned above the chat, with who leads', await wait(v, () => { const c = document.querySelector('#wCards [data-card="act"]'); return !!c && /Auction/.test(c.textContent) && /Jordan leads/.test(c.textContent) && /Bid now/.test(c.textContent); }));
+    check('…in the chat column, not inside the hidden Live tab', await v.evaluate(() => {
+      const cards = document.querySelector('#wCards');
+      const panel = document.querySelector('#wStagePanel');
+      return !!cards && !!panel && cards.classList.contains('wv-pinned') && !panel.contains(cards)
+        && !!document.querySelector('#wMsgs') && !!(cards.compareDocumentPosition(document.querySelector('#wMsgs')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), 'pinned, outside #wStagePanel, and before #wMsgs');
+    check('…and visible while the Chat tab is active', await v.evaluate(() => {
+      const c = document.querySelector('#wCards');
+      return !!c && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 0;
+    }));
     check('host: the panel shows who leads', await wait(a, () => /Jordan leads/.test(document.querySelector('#auLeader').textContent)));
     // The on-video card and the watch-page buttons must not both show the same auction. The rule is pure,
     // so it is checked directly rather than by reading pixels off the program canvas.

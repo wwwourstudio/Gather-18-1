@@ -1156,11 +1156,33 @@ body { background: var(--bg, #080c16); color: var(--ink); }
 }
 .wv-pulsepanel[hidden], .wv-stagepanel[hidden], .wv-shop[hidden], .wv-about[hidden] { display: none; }
 
-.wv-chat.pulse .wv-rail-meta, .wv-chat.pulse .wv-msgs, .wv-chat.pulse .wv-compose, .wv-chat.pulse .wv-newer,
-.wv-chat.stage .wv-rail-meta, .wv-chat.stage .wv-msgs, .wv-chat.stage .wv-compose, .wv-chat.stage .wv-newer,
-.wv-chat.shop .wv-rail-meta, .wv-chat.shop .wv-msgs, .wv-chat.shop .wv-compose, .wv-chat.shop .wv-newer,
-.wv-chat.about .wv-rail-meta, .wv-chat.about .wv-msgs, .wv-chat.about .wv-compose, .wv-chat.about .wv-newer {
+.wv-chat.pulse .wv-rail-meta, .wv-chat.pulse .wv-msgs, .wv-chat.pulse .wv-compose, .wv-chat.pulse .wv-newer, .wv-chat.pulse .wv-pinned,
+.wv-chat.stage .wv-rail-meta, .wv-chat.stage .wv-msgs, .wv-chat.stage .wv-compose, .wv-chat.stage .wv-newer, .wv-chat.stage .wv-pinned,
+.wv-chat.shop .wv-rail-meta, .wv-chat.shop .wv-msgs, .wv-chat.shop .wv-compose, .wv-chat.shop .wv-newer, .wv-chat.shop .wv-pinned,
+.wv-chat.about .wv-rail-meta, .wv-chat.about .wv-msgs, .wv-chat.about .wv-compose, .wv-chat.about .wv-newer, .wv-chat.about .wv-pinned {
   display: none;
+}
+
+/* Happening now — auctions, giveaways, polls and drops, pinned above the chat.
+   A sibling of the message list rather than a child, so it stays put while the chat scrolls underneath. It is
+   capped and scrolls internally: three things running at once must not push the conversation off the screen. */
+.wv-pinned:not(:empty) {
+  flex: none;
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-3) var(--sp-2);
+  padding: var(--sp-2);
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .wv-pinned:not(:empty) { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Pulse Tab Widgets (Mood Meter, Pinned Note, Who's Here, Top Supporters) */
