@@ -1748,9 +1748,17 @@ export function createAudience(app) {
   $('#openWatch').onclick = () => window.open(watchLinkUrl(), '_blank', 'noopener');
   $('#inviteDlg').addEventListener('toggle', () => { if ($('#inviteDlg').open && S.studio) renderInviteDialog(); });
   /** On stream: "Watch & chat live · host/w/code", bottom right, unless the host turned it off or placed the QR card. */
+  /**
+   * "Watch & chat live" on the program canvas.
+   *
+   * Only while an external destination is actually taking the feed. On the watch page the link IS the page the
+   * viewer is already on, so the badge tells them to go where they are -- and on a Direct stage it is burned into
+   * a recording that may be published anywhere. The host's own on/off and label settings still win over this.
+   */
   function drawWatchBadge() {
     S.badgeRect = null;
     if (!S.studio || watchCfg().badge === false) return;
+    if (S.live?.phase !== 'live') return;
     if ((S.state.elements || []).some((e) => e.type === 'callin' && !e.hidden)) return;
     const text = watchLinkText(), label = (watchCfg().badgeLabel || 'Watch & chat live').toUpperCase();
     g.save();

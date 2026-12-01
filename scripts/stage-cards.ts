@@ -1,7 +1,7 @@
 /**
  * Renders the live-event stage cards from the REAL module, with no studio running.
  *
- *   node scripts/stage-cards.ts before   # → audit/shop-5/<label>/stage-cards-<width>.png
+ *   node scripts/stage-cards.ts before   # → audit/shopping/<label>/stage-cards-<width>.png
  *
  * It loads `/live-events.js` into a bare page on the server's own origin and drives it through `onMsg`, the same
  * entry point the app uses, so what lands in the PNG is what a viewer of the program feed would see -- not a
@@ -14,13 +14,13 @@ const path = require('node:path') as typeof import('node:path');
 
 const label = (process.argv[2] || 'before').replace(/[^a-z0-9-]/gi, '');
 const BASE = (process.env.GATHER_URL || 'http://localhost:8080').replace(/\/$/, '');
-const OUT = path.resolve(__dirname, '..', 'audit', 'shop-5', label);
+const OUT = path.resolve(__dirname, '..', 'audit', 'shopping', label);
 
 const now = 1_700_000_000_000;
 const STATE = {
   auction: { id: 'au1', title: 'Signed vinyl', status: 'live', start: 1000, inc: 500, top: { name: 'Jordan', amt: 2500 }, endsAt: now + 45_000 },
   groupbuy: { id: 'gb1', title: 'Crew hoodie', status: 'open', price: 4000, top: 4000, count: 12, progress: 0.42, next: { qty: 20, cents: 3500, need: 8 }, endsAt: now + 540_000 },
-  drop: { id: 'dr1', title: 'Numbered tee', status: 'open', stock: 6, ended: false, offer: null },
+  drop: { id: 'dr1', title: 'Numbered tee', status: 'open', stock: 6, ended: false, offer: null, priceCents: 2500 },
   pricegame: { id: 'pil1', title: 'this lamp', status: 'open', players: 9, prizePct: 15, endsAt: now + 18_000, board: [], winner: null, actualCents: null },
 };
 

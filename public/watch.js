@@ -58,6 +58,7 @@ const W = {
   info: null,
   myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
   myGuess: {},  // price-game guesses, likewise
+  myMax: {},    // proxy maximums, so "you're winning" can say what the ceiling was
   prize: null,  // a Price Is Live win: the code, and what it takes off
   prizeAsked: {},
   shown: new Set(),
@@ -1768,6 +1769,8 @@ function renderHost(info) {
 // Auction (bid), giveaway (enter), shoutout (go follow) and raid (countdown, then off to the next show). The cards
 // themselves are drawn into the video by the studio; this bar holds what a viewer can do about them.
 W.myBids = store.get('bids:' + code, {});
+// What this viewer told the server they would go up to, so the card can say so. The server is the authority.
+W.myMax = store.get('max:' + code, {});
 W.myGroups = store.get('groups:' + code, {});
 W.myGuess = store.get('guess:' + code, {});
 // A prize survives a reload: it is the one thing in here the viewer would be upset to lose. The server is still
@@ -1888,17 +1891,62 @@ async function joinWaitlist(d, btn) {
   finally { btn.disabled = false; }
 }
 
-async function placeBid(a, amt, btn) {
+/**
+ * Bid. `amt` is the MOST this viewer will pay; the server bids the minimum increment on their behalf up to it.
+ *
+ * One tap sends exactly the next increment, so it is an ordinary bid and pays what it says. A max set through
+ * "Set max" is the same call with a bigger number -- the difference is that the viewer chose it deliberately.
+ *
+ * The toast reports what the SERVER says the price is, never `amt`. Under proxy bidding those differ whenever a
+ * max beats the under-bidder by less than the whole max, and "You lead at $50" when the price is $22 is a lie the
+ * viewer can check against the card right next to it.
+ */
+async function placeBid(a, amt, btn, isMax = false) {
   try {
     await ensureSession(); if (needName()) return;
     btn.disabled = true;
     const r = await api('wbid', { ...creds(), auction: a.id, amt });
-    W.myBids[a.id] = amt; store.set('bids:' + code, W.myBids);
-    toast(`You lead at ${usd(amt)}!`);
+    W.myBids[a.id] = r.auction?.top?.amt ?? amt; store.set('bids:' + code, W.myBids);
+    if (isMax) { W.myMax[a.id] = amt; store.set('max:' + code, W.myMax); }
+    const at = r.auction?.top?.amt;
+    const leading = r.auction?.top?.name === sess?.name;
+    toast(leading
+      ? `You lead at ${usd(at ?? amt)}${isMax && at != null && at < amt ? ` · max ${usd(amt)}` : ''}`
+      : `Outbid — it is at ${usd(at ?? amt)} already.`, !leading);
     if (W.info) { W.info.auction = r.auction; renderLiveActs(W.info); }
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
 }
+/**
+ * "Set max": the ceiling this viewer will go to, entered in place on the row.
+ *
+ * In place rather than in a dialog because an auction is ticking -- a modal that steals focus during a soft close
+ * is how someone loses a lot they meant to win. Reuses `.input.sm` and the existing action buttons, so it adds no
+ * component styles.
+ */
+function openMaxBid(a, next, btn) {
+  const row = btn.closest('.wv-act'); if (!row) return;
+  const open = row.querySelector('input.input');
+  if (open) { open.focus(); return; }
+  const input = Object.assign(document.createElement('input'), {
+    className: 'input sm', inputMode: 'decimal', maxLength: 12,
+    placeholder: `${usd(next)} or more`, value: String((next / 100).toFixed(next % 100 ? 2 : 0)),
+  });
+  const send = (b) => {
+    const amt = Math.round((Number(String(input.value).replace(/[^0-9.]/g, '')) || 0) * 100);
+    // Checked here so the viewer is told before a round trip; the server validates it again, which is the one
+    // that counts -- nothing from this page is trusted with an amount.
+    if (amt < next) { toast(`A max has to be at least ${usd(next)}.`, true); input.focus(); return; }
+    placeBid(a, amt, b, true);
+  };
+  const go = actButton('Confirm max', true, send);
+  input.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+  // Appended straight onto the row, exactly as the price-game card does with its guess field, so the existing
+  // .wv-act flex layout and .input.sm styling carry it and nothing new is added to watch.css.
+  btn.replaceWith(input, go);
+  input.focus(); input.select();
+}
+
 async function confirmShopOrder(orderId) {
   for (let i = 0; i < 8; i++) {
     try {
@@ -2012,9 +2060,17 @@ function renderLiveActs(info) {
     const next = a.top ? a.top.amt + a.inc : a.start;
     const r = actRow('auction', `<span class="wv-act-tag">${live ? 'Auction' : a.status === 'sold' ? 'Sold' : 'Ended'}</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${live ? `data-ends="${a.endsAt}"` : ''}></span>`);
     r.querySelector('.wv-act-t').textContent = `${a.title} · ${usd(a.top ? a.top.amt : a.start)}`;
-    r.querySelector('.wv-act-s').textContent = a.top ? (live ? (mine ? 'You’re winning' : `${a.top.name} leads`) : mine ? 'You won!' : `Won by ${a.top.name}`) : live ? `No bids yet · raises of ${usd(a.inc)}` : 'No bids';
+    const myMax = W.myMax?.[a.id];
+    const winning = myMax && myMax > (a.top?.amt || 0) ? `You’re winning · max ${usd(myMax)}` : 'You’re winning';
+    r.querySelector('.wv-act-s').textContent = a.top ? (live ? (mine ? winning : `${a.top.name} leads`) : mine ? 'You won!' : `Won by ${a.top.name}`) : live ? `No bids yet · raises of ${usd(a.inc)}` : 'No bids';
     r.classList.toggle('mine', mine);
-    if (live && !mine) for (const amt of [next, next + a.inc * 2]) r.append(actButton(`Bid ${usd(amt)}`, amt === next, (b) => placeBid(a, amt, b)));
+    if (live && !mine) {
+      // One tap is the next increment and nothing more. A maximum is a different decision -- it is an instruction
+      // to keep bidding without being asked again -- so it is behind its own control rather than a second button
+      // that looks like the first but quietly means something else.
+      r.append(actButton(`Bid ${usd(next)}`, true, (b) => placeBid(a, next, b)));
+      r.append(actButton('Set max…', false, (b) => openMaxBid(a, next, b)));
+    }
     if (!live && mine && a.status === 'sold') r.append(actButton(`Pay ${usd(a.top.amt)}`, true, (b) => payAuction(a, b)));
     rows.push(r);
   }

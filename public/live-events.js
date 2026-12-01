@@ -402,16 +402,46 @@ export function shouldDrawAuctionOnStage(state, externalLive) {
   return (state?.shop || {}).auctionButtons === false;
 }
 
+/**
+ * Geometry shared by every shop card on the program canvas. They stack at the same x, so a card that is 40px
+ * narrower than the one above it reads as a mistake rather than as a difference -- which is what it was.
+ */
+const shopCardW = (W) => Math.min(460, Math.round(W * 0.4));
+const shopCardX = (W) => Math.round(W * 0.025);
+
+/** The countdown in the top-right of a card. Four cards drew this with the same six statements. */
+function cardClock(g, c, font, x, y, w, ms, { size = 18, hot = false } = {}) {
+  g.font = `800 ${size}px ${font}`;
+  g.textAlign = 'right';
+  g.fillStyle = hot ? '#f43f5e' : c.ink;
+  g.textBaseline = 'middle';
+  g.fillText(clock(ms), x + w - 16, y + (size >= 20 ? 25 : 24));
+  g.textAlign = 'left';
+}
+
+/**
+ * The big accent price with a muted note beside it, measured off the price so the note never runs under it.
+ * The auction, the group buy and the drop all lead with this; it is the line that tells a viewer on YouTube --
+ * who has no action bar and no buttons -- what the thing costs.
+ */
+function cardPrice(g, c, font, x, y, w, price, note, { size = 28 } = {}) {
+  g.font = `800 ${size}px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
+  g.fillText(price, x + 16, y);
+  const pw = g.measureText(price).width;
+  g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+  g.fillText(fit(g, note, w - pw - 44), x + 26 + pw, y - 2);
+}
+
 function drawAuction(g, W, H, a, c, font, now, y) {
   const shownAfter = a.status === 'sold' ? 15_000 : 6_000;
   if (a.status !== 'live' && now - (a.endedAt || 0) > shownAfter) return 0;
-  const w = Math.min(460, Math.round(W * 0.4)), h = 128, x = Math.round(W * 0.025);
+  const w = shopCardW(W), h = 128, x = shopCardX(W);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   const live = a.status === 'live', left = a.endsAt - now, hot = live && left < 10_000;
   const tag = live ? 'LIVE AUCTION' : a.status === 'sold' ? 'SOLD' : a.status === 'nobid' ? 'NO BIDS' : 'CANCELLED';
   pill(g, x + 16, y + 14, tag, a.status === 'sold' ? '#16a34a' : live ? c.accent : '#475569', font);
-  if (live) { g.font = `800 20px ${font}`; g.textAlign = 'right'; g.fillStyle = hot ? '#f43f5e' : c.ink; g.textBaseline = 'middle'; g.fillText(clock(left), x + w - 16, y + 25); g.textAlign = 'left'; }
+  if (live) cardClock(g, c, font, x, y, w, left, { size: 20, hot });
   g.font = `700 17px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top'; g.fillText(fit(g, a.title, w - 32), x + 16, y + 46);
   g.font = `800 34px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
   const bid = money(a.top ? a.top.amt : a.start); g.fillText(bid, x + 16, y + h - 18);
@@ -429,12 +459,12 @@ function drawAuction(g, W, H, a, c, font, now, y) {
  */
 function drawGroupBuy(g, W, H, gb, c, font, now, y) {
   if (gb.status !== 'open' && now - (gb.settled?.at || 0) > 15_000) return 0;
-  const w = Math.min(460, Math.round(W * 0.4)), h = 112, x = Math.round(W * 0.025);
+  const w = shopCardW(W), h = 112, x = shopCardX(W);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   const open = gb.status === 'open';
   pill(g, x + 16, y + 14, open ? 'GROUP BUY' : gb.settled?.go ? 'UNLOCKED' : 'NO SALE', open ? c.accent : gb.settled?.go ? '#16a34a' : '#475569', font);
-  if (open) { g.font = `800 18px ${font}`; g.textAlign = 'right'; g.fillStyle = c.ink; g.textBaseline = 'middle'; g.fillText(clock(gb.endsAt - now), x + w - 16, y + 24); g.textAlign = 'left'; }
+  if (open) cardClock(g, c, font, x, y, w, gb.endsAt - now);
   g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
   g.fillText(fit(g, gb.title, w - 32), x + 16, y + 42);
   g.font = `800 28px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
@@ -460,11 +490,11 @@ function drawPriceGame(g, W, H, pg, c, font, now, y) {
   const open = pg.status === 'open' && pg.endsAt > now;
   if (!open && now - (pg.endsAt || 0) > 20_000) return 0;
   const rank = !open ? (pg.board || []).filter((b) => !b.over).slice(0, 3) : [];
-  const w = Math.min(440, Math.round(W * 0.38)), h = 100 + rank.length * 22, x = Math.round(W * 0.025);
+  const w = shopCardW(W), h = 100 + rank.length * 22, x = shopCardX(W);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   pill(g, x + 16, y + 14, open ? 'PRICE IS LIVE' : pg.winner ? 'WINNER' : 'NOBODY', open ? '#7c3aed' : pg.winner ? '#16a34a' : '#475569', font);
-  if (open) { g.font = `800 20px ${font}`; g.textAlign = 'right'; g.fillStyle = pg.endsAt - now < 6000 ? '#f43f5e' : c.ink; g.textBaseline = 'middle'; g.fillText(clock(pg.endsAt - now), x + w - 16, y + 25); g.textAlign = 'left'; }
+  if (open) cardClock(g, c, font, x, y, w, pg.endsAt - now, { size: 20, hot: pg.endsAt - now < 6000 });
   g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
   g.fillText(fit(g, open ? `What does ${pg.title} cost?` : `${pg.title} — ${money(pg.actualCents)}`, w - 32), x + 16, y + 44);
   g.font = `600 13px ${font}`; g.fillStyle = c.muted;
@@ -484,12 +514,12 @@ function drawPriceGame(g, W, H, pg, c, font, now, y) {
 /** A drop on the program canvas: what is left, or whose turn it is. */
 function drawDrop(g, W, H, d, c, font, now, y) {
   if (d.ended) return 0;
-  const w = Math.min(420, Math.round(W * 0.36)), h = d.priceCents ? 104 : 92, x = Math.round(W * 0.025);
+  const w = shopCardW(W), h = d.priceCents ? 104 : 92, x = shopCardX(W);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   const soldOut = d.stock <= 0 && !d.offer;
   pill(g, x + 16, y + 14, d.status === 'scheduled' ? 'DROP SOON' : soldOut ? 'SOLD OUT' : 'DROP', d.status === 'scheduled' ? '#7c3aed' : soldOut ? '#475569' : c.accent, font);
-  if (d.status === 'scheduled' && d.startsAt) { g.font = `800 18px ${font}`; g.textAlign = 'right'; g.fillStyle = c.ink; g.textBaseline = 'middle'; g.fillText(clock(d.startsAt - now), x + w - 16, y + 24); g.textAlign = 'left'; }
+  if (d.status === 'scheduled' && d.startsAt) cardClock(g, c, font, x, y, w, d.startsAt - now);
   g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
   g.fillText(fit(g, d.title, w - 32), x + 16, y + 42);
   const line = d.status === 'scheduled' ? 'starting soon'
@@ -499,12 +529,7 @@ function drawDrop(g, W, H, d, c, font, now, y) {
   // A scarcity offer with no price is not an offer. The auction and the group buy both lead with the number; the
   // drop was the only shop card on the program feed that never said what it cost.
   if (d.priceCents) {
-    g.font = `800 28px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
-    const price = money(d.priceCents);
-    g.fillText(price, x + 16, y + h - 16);
-    const pw = g.measureText(price).width;
-    g.font = `600 13px ${font}`; g.fillStyle = c.muted;
-    g.fillText(fit(g, line, w - pw - 44), x + 26 + pw, y + h - 18);
+    cardPrice(g, c, font, x, y + h - 16, w, money(d.priceCents), line);
   } else {
     g.font = `600 13px ${font}`; g.fillStyle = c.muted; g.textBaseline = 'top';
     g.fillText(fit(g, line, w - 32), x + 16, y + 66);
@@ -515,7 +540,7 @@ function drawDrop(g, W, H, d, c, font, now, y) {
 function drawGiveaway(g, W, H, gv, c, font, now, y) {
   if (gv.status !== 'open' && now - (gv.endedAt || 0) > 15_000) return 0;
   if (gv.status === 'cancelled') return 0;
-  const w = Math.min(420, Math.round(W * 0.36)), h = 92, x = Math.round(W * 0.025);
+  const w = shopCardW(W), h = 92, x = shopCardX(W);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   pill(g, x + 16, y + 14, gv.status === 'drawn' ? 'WINNER' : 'GIVEAWAY', gv.status === 'drawn' ? '#16a34a' : '#db2777', font);

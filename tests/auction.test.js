@@ -96,8 +96,14 @@ const signUp = async (page, name) => {
     await a.fill('#auTitle', 'Signed vinyl'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5'); await a.selectOption('#auSec', '120'); await a.click('#auGo');
     check('host: auction is live in the panel', await wait(a, () => !document.querySelector('#auLive').hidden));
     check('viewer: the auction appears under the video', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs')?.textContent || '')));
+    // One tap is the next increment and pays exactly that. A maximum is a separate, deliberate control -- these
+    // used to be two look-alike "Bid $X" buttons where the second quietly meant "my ceiling is $X".
+    const btns = await v.$$eval('#wActs [data-kind="auction"] button', (b) => b.map((x) => x.textContent));
+    check('viewer: one tap bids the next increment, and Set max is its own control',
+      btns.length === 2 && btns[0] === 'Bid $10' && /Set max/.test(btns[1]), JSON.stringify(btns));
     await v.click('#wActs [data-kind="auction"] .btn.primary'); // Bid $10
     check('viewer: bidding makes them the leader', await wait(v, () => /You’re winning/.test(document.querySelector('#wActs').textContent)));
+    check('viewer: a one-tap bid pays exactly what the button said', await wait(v, () => /Signed vinyl · \$10/.test(document.querySelector('#wActs').textContent)), await v.textContent('#wActs'));
     check('viewer: the Live tab shows the auction as a card, with who leads', await wait(v, () => { const c = document.querySelector('#wCards [data-card="act"]'); return !!c && /Auction/.test(c.textContent) && /Jordan leads/.test(c.textContent) && /Bid now/.test(c.textContent); }));
     check('host: the panel shows who leads', await wait(a, () => /Jordan leads/.test(document.querySelector('#auLeader').textContent)));
     // The on-video card and the watch-page buttons must not both show the same auction. The rule is pure,
