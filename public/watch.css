@@ -2444,6 +2444,7 @@ button.wv-like:disabled { opacity: 0.4; cursor: default; }
 #wActs.wv-acts[hidden] { display: none; }
 .wv-act { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px 8px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); }
 .wv-act.fresh { animation: wv-in .22s var(--ease-out, ease-out); }
+.wv-act-t.bump { animation: wv-xp-bump .5s var(--ease-out, ease-out); display: inline-block; }
 .wv-act-tag { flex: none; padding: 3px 7px; border-radius: 5px; font: 800 10.5px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: #fff; background: var(--accent, #2f6bf0); }
 .wv-act[data-kind="giveaway"] .wv-act-tag { background: #db2777; }
 .wv-act[data-kind="raid"] .wv-act-tag { background: var(--live, #e11d48); }

@@ -59,6 +59,7 @@ const W = {
   myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
   myGuess: {},  // price-game guesses, likewise
   myMax: {},    // proxy maximums, so "you're winning" can say what the ceiling was
+  lastTop: {},  // the price last drawn, so a change can be marked rather than silently swapped
   prize: null,  // a Price Is Live win: the code, and what it takes off
   prizeAsked: {},
   shown: new Set(),
@@ -2089,6 +2090,11 @@ function renderLiveActs(info) {
     const winning = myMax && myMax > (a.top?.amt || 0) ? `You’re winning · max ${usd(myMax)}` : 'You’re winning';
     r.querySelector('.wv-act-s').textContent = a.top ? (live ? (mine ? winning : `${a.top.name} leads`) : mine ? 'You won!' : `Won by ${a.top.name}`) : live ? `No bids yet · raises of ${usd(a.inc)}` : 'No bids';
     r.classList.toggle('mine', mine);
+    // The price moved: say so visually. The row is rebuilt silently on every change, so without this the number
+    // simply differs from the one that was there a moment ago and nothing marks the moment it went up.
+    const at = a.top ? a.top.amt : a.start;
+    if (live && (W.lastTop ||= {})[a.id] !== undefined && W.lastTop[a.id] !== at) r.querySelector('.wv-act-t').classList.add('bump');
+    (W.lastTop ||= {})[a.id] = at;
     if (live && !mine) {
       // One tap is the next increment and nothing more. A maximum is a different decision -- it is an instruction
       // to keep bidding without being asked again -- so it is behind its own control rather than a second button

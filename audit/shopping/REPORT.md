@@ -30,7 +30,7 @@ this is flagged, not asserted — but it is the first thing to confirm before an
 |---|---|---|
 | **A1** | Watch-page fixes | **done** (4/4) |
 | **A2** | Auction formats | **done** (7/7) |
-| **A3** | Live auction feel | **partial** — animated price outstanding |
+| **A3** | Live auction feel | **done** |
 | **B1** | Durable ledger | **done** |
 | **B2** | Shipping | **not started** |
 | **B3** | Refunds and disputes | **not started** |
@@ -75,7 +75,8 @@ moment.
 - **done:** one-tap "+inc" that bids exactly what it says; "Set max…" as its own in-place control;
   "You're winning · max $X"; the leader and bid count on the stage card; the outbid notice, which names the
   number that beat you; the "+Ns" extension notice on the watch page and a fading one on the stage card.
-- **not done:** the animated live price.
+- **done:** the live price bumps when it moves, reusing the existing `wv-xp-bump` keyframe rather than adding
+  one — on a card that rebuilds silently the number otherwise just differs from the one that was there.
 
 **A bug the two-viewer test found.** The card decided you were the leader by matching the leading *amount*
 against your last bid. That breaks the moment the server raises on your behalf — which is the entire point of a
