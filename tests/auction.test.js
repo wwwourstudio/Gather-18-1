@@ -151,6 +151,51 @@ const signUp = async (page, name) => {
     check('host: the orders CSV carries the win', /"Order","Placed","Status"/.test(ordCsv) && /Signed vinyl/.test(ordCsv), ordCsv.split('\r\n')[1] || ordCsv.slice(0, 120));
     await a.screenshot({ path: SP + '/orders-host.png' });
 
+    // ---------------------------------------------------------------- two viewers, one with a maximum
+    // The point of proxy bidding is that the viewer with the higher ceiling keeps the lead WITHOUT being asked
+    // again, and pays only enough to hold it. Both halves are checked here: the under-bidder does not take the
+    // lead, and the leader's price is the under-bid plus one increment, not their whole maximum.
+    //
+    // Selectors are by TEXT, not by .btn.primary: opening "Set max" leaves two primary buttons on the row (the
+    // one-tap bid and Confirm max), and the first version of this test clicked the wrong one and then asserted
+    // that a maximum had not been recorded -- which was true, because it had never set one.
+    const AU = '#wActs [data-kind="auction"]';
+    const setMax = async (page, amount) => {
+      await page.click(`${AU} button:has-text("Set max")`);
+      await page.fill(`${AU} input.input`, String(amount));
+      await page.click(`${AU} button:has-text("Confirm max")`);
+    };
+    await a.click('#auClear').catch(() => {});
+    await a.fill('#auTitle', 'Tour poster'); await a.fill('#auStart', '$10'); await a.fill('#auInc', '$5');
+    await a.selectOption('#auSec', '120'); await a.click('#auGo');
+    await wait(v, () => /Tour poster/.test(document.querySelector('#wActs')?.textContent || ''));
+    await v.click(`${AU} button:has-text("Bid ")`); // Jordan opens at $10
+    const v2 = await mk();
+    await v2.goto(`${BASE}/w/${code}`);
+    await signUp(v2, 'Riley');
+    await wait(v2, () => /Tour poster/.test(document.querySelector('#wActs')?.textContent || ''));
+    await setMax(v2, 60);
+    check('viewer 2: a max takes the lead', await wait(v2, () => /You’re winning/.test(document.querySelector('#wActs').textContent)), await v2.textContent('#wActs'));
+    check('…for the increment, not the whole maximum',
+      await wait(v2, () => /Tour poster · \$15/.test(document.querySelector('#wActs').textContent)), await v2.textContent('#wActs'));
+    check('…and the card says what the ceiling is',
+      await wait(v2, () => /max \$60/.test(document.querySelector('#wActs').textContent)), await v2.textContent('#wActs'));
+
+    await v.click(`${AU} button:has-text("Bid ")`); // one tap, under the max
+    check('viewer 1: bidding under someone’s max does NOT take the lead',
+      await wait(v, () => /Riley leads/.test(document.querySelector('#wActs').textContent)), await v.textContent('#wActs'));
+    check('…and the proxy answered automatically, without Riley touching anything',
+      await wait(v2, () => /You’re winning/.test(document.querySelector('#wActs').textContent)), await v2.textContent('#wActs'));
+
+    // Past the ceiling, the lead really does change hands.
+    await setMax(v, 75);
+    check('viewer 1: going past the max takes the lead', await wait(v, () => /You’re winning/.test(document.querySelector('#wActs').textContent)), await v.textContent('#wActs'));
+    check('viewer 2: is told they were outbid, and what beat them',
+      await wait(v2, () => /outbid/i.test(document.querySelector('#toasts')?.textContent || '')), await v2.textContent('#toasts'));
+    await v2.close();
+
+    await a.click('#auCancel').catch(() => {}); await a.click('#auClear').catch(() => {});
+
     // 2 Giveaway.
     await a.fill('#gwPrize', 'Free hoodie'); await a.click('#gwGo');
     check('viewer: can enter the giveaway', await wait(v, () => !!document.querySelector('#wActs [data-kind="giveaway"] .btn.primary')));

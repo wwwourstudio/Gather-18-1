@@ -442,6 +442,14 @@ function drawAuction(g, W, H, a, c, font, now, y) {
   const tag = live ? 'LIVE AUCTION' : a.status === 'sold' ? 'SOLD' : a.status === 'nobid' ? 'NO BIDS' : 'CANCELLED';
   pill(g, x + 16, y + 14, tag, a.status === 'sold' ? '#16a34a' : live ? c.accent : '#475569', font);
   if (live) cardClock(g, c, font, x, y, w, left, { size: 20, hot });
+  const ext = L.extend && now - L.extend.at < 2500 ? L.extend : null;
+  if (ext && live) {
+    g.font = `800 13px ${font}`; g.textAlign = 'right'; g.textBaseline = 'top';
+    g.globalAlpha = Math.max(0, 1 - (now - ext.at) / 2500);
+    g.fillStyle = '#16a34a';
+    g.fillText(`+${ext.secs}s`, x + w - 16, y + 38);
+    g.globalAlpha = 1; g.textAlign = 'left';
+  }
   g.font = `700 17px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top'; g.fillText(fit(g, a.title, w - 32), x + 16, y + 46);
   g.font = `800 34px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
   const bid = money(a.top ? a.top.amt : a.start); g.fillText(bid, x + 16, y + h - 18);
@@ -601,7 +609,15 @@ export function onMsg(m) {
   if (m.type === 'groupbuy') { L.groupbuy = m.groupbuy || null; renderPanels(); return; }
   if (m.type === 'drop') { L.drop = m.drop || null; renderPanels(); return; }
   if (m.type === 'pricegame') { L.pricegame = m.pricegame || null; renderPanels(); L.api?.requestStageRender?.(); return; }
-  if (m.type === 'auction') L.auction = m.auction || null;
+  if (m.type === 'auction') {
+    // A soft close moves endsAt. The card flashes "+Ns" for a moment so a viewer watching the countdown sees
+    // WHY it jumped back, rather than watching a timer that appears to stall.
+    const added = (m.auction?.endsAt || 0) - (L.auction?.endsAt || 0);
+    if (L.auction && m.auction && L.auction.id === m.auction.id && added >= 1000) {
+      L.extend = { at: Date.now(), secs: Math.round(added / 1000) };
+    }
+    L.auction = m.auction || null;
+  }
   if (m.type === 'giveaway') L.giveaway = m.giveaway || null;
   renderPanels();
   L.api?.requestStageRender?.();

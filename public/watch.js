@@ -252,6 +252,30 @@ async function poll() {
   setTimeout(poll, document.hidden ? 8000 : active ? 750 : 2000);
 }
 
+/**
+ * Tell a viewer the two things about an auction they cannot see for themselves.
+ *
+ * LOSING THE LEAD. Under proxy bidding nobody is outbid until their maximum is actually passed -- the server has
+ * been quietly holding their place until then. So this fires when they really are behind, which is the moment it
+ * is worth interrupting them, and it names the number that beat them.
+ *
+ * AN EXTENSION. A soft close moves the end time while the viewer is looking at a countdown, which otherwise just
+ * appears to stall. Saying "+10s" is the difference between a fair close and a page that looks broken.
+ *
+ * Both compare the PREVIOUS feed with the new one, so they fire once on the change rather than on every poll.
+ */
+function noticeAuctionChange(prev, next) {
+  if (!prev || !next || prev.id !== next.id || next.status !== 'live') return;
+  const me = sess?.name;
+  if (me && prev.top?.name === me && next.top?.name && next.top.name !== me) {
+    const max = W.myMax?.[next.id];
+    toast(max ? `Outbid at ${usd(next.top.amt)} \u2014 your max was ${usd(max)}.` : `Outbid \u2014 it is at ${usd(next.top.amt)} now.`, true);
+  }
+  const added = (next.endsAt || 0) - (prev.endsAt || 0);
+  // Only a real extension, not clock drift between two polls.
+  if (added >= 1000) toast(`+${Math.round(added / 1000)}s \u2014 a late bid extended it.`);
+}
+
 function render(info) {
   if (info.found) {
     if (W.ended) setTimeout(startDirect, 0);
@@ -261,6 +285,7 @@ function render(info) {
     if (!W.ended) { W.ended = true; stopDirect(); W.direct.state = 'idle'; }
     info = { ...info, ended: true, title: W.last.title, host: W.last.host };
   }
+  noticeAuctionChange(W.info?.auction, info.auction);
   W.info = info;
   $('#wv').classList.toggle('ended', !!info.ended);
   $('#wv').classList.toggle('nofeed', !info.found && !info.ended);
