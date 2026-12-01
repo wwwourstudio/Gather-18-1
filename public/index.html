@@ -828,7 +828,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </div>
             </div></details>
 
-            <details class="psec" data-sec="inbox" data-aud-group="viewers" open><summary><b>Waiting for you</b></summary><div class="psec-body">
+            <details class="psec" data-sec="inbox" data-aud-group="viewers" open><summary><b>Waiting for you</b><span class="hint">voice questions &amp; super chats</span></summary><div class="psec-body">
               <div class="inbox-lists">
                 <p class="hint inbox-empty">Nothing waiting. Voice questions and super chats chime and show up here.</p>
                 <div class="row between"><b>Voice questions</b><span class="hint" id="vmCount"></span></div>
@@ -872,7 +872,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <p class="hint">“Your watch page” sends viewers to your live chat super chat tray. The other cards open your payment account directly.</p>
             </div></details>
 
-            <details class="psec" data-sec="viewers" data-aud-group="viewers" open><summary><b>Viewer features</b></summary><div class="psec-body">
+            <details class="psec" data-sec="viewers" data-aud-group="viewers" open><summary><b>Viewer features</b><span class="hint">what the watch page can do</span></summary><div class="psec-body">
               <div class="toggle-group">
                 <label class="toggle-row"><span><b>Direct video</b><small>Under a second of delay, straight from your browser.</small></span><input type="checkbox" class="toggle" id="wpDirect" role="switch"></label>
                 <label class="sub-row" id="wpCapRow"><span>Viewers at once <em>about 2.5 Mbps of upload each</em></span><select class="input sm" id="wpCap"><option value="3">3</option><option value="6">6</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
@@ -882,7 +882,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <label class="toggle-row"><span><b>Voice questions</b><small>Viewers record a question; you play it or delete it.</small></span><input type="checkbox" class="toggle" id="wpVoice" role="switch"></label>
             </div></details>
 
-            <details class="psec" data-sec="options" data-aud-group="stage" open><summary><b>Stage options</b></summary><div class="psec-body">
+            <details class="psec" data-sec="options" data-aud-group="stage" open><summary><b>Stage options</b><span class="hint">captions &amp; stage behaviour</span></summary><div class="psec-body">
               <label class="toggle-row">
                 <span><b>Live captions</b><small id="capNote">Each person’s browser transcribes their own mic.</small></span>
                 <input type="checkbox" class="toggle" id="capSwitch" role="switch">
@@ -960,7 +960,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </details>
 
-          <details class="psec" data-sec="templates" open><summary><b>Scene templates</b></summary><div class="psec-body"><div class="fld"><span class="dup">Scene templates</span>
+          <details class="psec" data-sec="templates" open><summary><b>Scene templates</b><span class="hint">ready-made stage layouts</span></summary><div class="psec-body"><div class="fld"><span class="dup">Scene templates</span>
             <div class="tpl-tabs" id="tplTabs" role="tablist" aria-label="Template categories">
               <button type="button" role="tab" class="tpl-tab on" data-tpl-cat="all" aria-selected="true">All</button>
               <button type="button" role="tab" class="tpl-tab" data-tpl-cat="present" aria-selected="false">Present</button>
@@ -969,7 +969,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button type="button" role="tab" class="tpl-tab" data-tpl-cat="shop" aria-selected="false">Shop</button>
             </div>
             <div class="tpls" id="tplList"></div></div>
-          </div></details><details class="psec" data-sec="add" open><summary><b>Add layer to stage</b></summary><div class="psec-body"><div class="fld"><span class="dup">Add layer to stage</span>
+          </div></details><details class="psec" data-sec="add" open><summary><b>Add layer to stage</b><span class="hint">cameras, slides &amp; overlays</span></summary><div class="psec-body"><div class="fld"><span class="dup">Add layer to stage</span>
             <div class="adds">
               <button type="button" class="btn sm" data-add="slot"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-video"/></svg>Camera</button>
               <button type="button" class="btn sm" data-add="media"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-presentation"/></svg>Slides / Screen</button>
@@ -1150,7 +1150,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </div>
             </div>
           </details>
-          <details class="psec" data-sec="colour" open><summary><b>Stage palette &amp; colour</b></summary><div class="psec-body">
+          <details class="psec" data-sec="colour" open><summary><b>Stage palette &amp; colour</b><span class="hint">accent colour &amp; background</span></summary><div class="psec-body">
           <div class="fld"><span>Brand accent colour <em>syncs studio, buttons &amp; Watch Party</em></span>
             <div class="swatches" id="swatches">
               <button style="--c:#3b82f6" data-color="#3b82f6" aria-label="Electric Blue"></button>
@@ -1211,7 +1211,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <input type="file" id="logoFile" accept="image/*" hidden>
 
-          </div></details><details class="psec" data-sec="text" open><summary><b>Typography &amp; name tags</b></summary><div class="psec-body">
+          </div></details><details class="psec" data-sec="text" open><summary><b>Typography &amp; name tags</b><span class="hint">stage font &amp; lower thirds</span></summary><div class="psec-body">
           <label class="fld"><span>Stage font</span>
             <select id="fontSel">
               <option value="jakarta">Jakarta — clean and modern</option><option value="onest">Onest — friendly</option>
@@ -1224,7 +1224,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="namesChk" checked><span>Show display names</span></label>
 
-          </div></details><details class="psec" data-sec="banners" open><summary><b>Banners &amp; titles</b></summary><div class="psec-body">
+          </div></details><details class="psec" data-sec="banners" open><summary><b>Banners &amp; titles</b><span class="hint">style of on-screen titles</span></summary><div class="psec-body">
           <div class="fld"><span>Banner style</span>
             <div class="seg block" id="bannerStyleSeg"><button type="button" data-bs="classic">Classic</button><button type="button" data-bs="glass">Glass</button><button type="button" data-bs="bold">Bold</button><button type="button" data-bs="minimal">Minimal</button></div>
           </div>
@@ -1236,7 +1236,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <label class="fld"><span>Show title <em>shown in the header and on your watch page</em></span><input id="titleInput" maxlength="60" placeholder="The conversation studio"></label>
 
-          </div></details><details class="psec" data-sec="panels" open><summary><b>Panels &amp; cards</b></summary><div class="psec-body">
+          </div></details><details class="psec" data-sec="panels" open><summary><b>Panels &amp; cards</b><span class="hint">glass or solid surfaces</span></summary><div class="psec-body">
           <div class="fld"><span>AI window, chat overlay &amp; camera-off tiles</span>
             <div class="seg block" id="panelSeg"><button type="button" data-panel="glass">Glass</button><button type="button" data-panel="solid">Solid colour</button></div>
           </div>
@@ -1267,7 +1267,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="stage" open><summary><b>Banner &amp; ticker</b></summary><div class="psec-body">
+          <details class="psec" data-sec="stage" open><summary><b>Banner &amp; ticker</b><span class="hint">text across the stage</span></summary><div class="psec-body">
             <label class="fld"><span>Banner text</span><textarea id="bannerText" rows="3" maxlength="120">Welcome to the conversation</textarea></label>
             <label class="fld"><span>Second line <em>optional</em></span><input id="bannerSub" maxlength="120" placeholder="Episode 12 · Live from the studio"></label>
             <div class="row">
@@ -1286,7 +1286,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="ads" open><summary><b>Sponsors &amp; ads</b></summary><div class="psec-body">
+          <details class="psec" data-sec="ads" open><summary><b>Sponsors &amp; ads</b><span class="hint">rotating sponsor images</span></summary><div class="psec-body">
             <label class="toggle-row"><span><b>Rotate sponsor banners</b><small>Up to 8 images, shown one at a time</small></span><input type="checkbox" class="toggle" id="adsSwitch" role="switch"></label>
             <div class="ad-list" id="adList"></div>
             <div class="row"><button type="button" class="btn sm" id="adPick">+ Add sponsor images</button></div>
@@ -1309,7 +1309,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel" data-panel="shop" hidden>
         <header class="panel-head"><h2>Shop</h2><span class="panel-meta hint" id="shopCount"></span></header>
         <div class="panel-body form" id="shopSec">
-          <details class="psec" data-sec="shop-items" open><summary><b>Live catalogue</b></summary><div class="psec-body">
+          <details class="psec" data-sec="shop-items" open><summary><b>Live catalogue</b><span class="hint">products you can pin on stage</span></summary><div class="psec-body">
             <p class="hint">Pin a product and it pops up on stage and on your watch page. Buyers check out on your store.</p>
             <ul class="shop-list" id="shopList"></ul>
             <p class="hint empty-note" id="shopEmptyHint">No products added yet. Load from Shopify below or add any link by hand.</p>
@@ -1323,7 +1323,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </details>
           </div></details>
 
-          <details class="psec" data-sec="shop-shopify" open><summary><b>Connect Shopify</b></summary><div class="psec-body">
+          <details class="psec" data-sec="shop-shopify" open><summary><b>Connect Shopify</b><span class="hint">import your storefront</span></summary><div class="psec-body">
             <label class="fld"><span>Shopify store</span><input id="shopDomain" maxlength="80" placeholder="yourstore.myshopify.com" spellcheck="false"></label>
             <label class="fld"><span>Storefront token <em>from Shopify admin → Apps → Develop apps</em></span><input id="shopToken" maxlength="80" type="password" autocomplete="off" spellcheck="false"></label>
             <div class="row"><button type="button" class="btn sm" id="shopLoad">Load my Shopify products</button><span class="hint" id="shopMsg"></span></div>
@@ -1484,7 +1484,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="gaming-queue" open><summary><b>Viewer queue</b></summary><div class="psec-body">
+          <details class="psec" data-sec="gaming-queue" open><summary><b>Viewer queue</b><span class="hint">play-with-me sign-ups</span></summary><div class="psec-body">
             <label class="toggle-row"><span><b>Take players</b><small>Viewers join a queue with their gamertag from the watch page.</small></span><input type="checkbox" class="toggle" id="wpQueue" role="switch"></label>
             <div class="row"><button type="button" class="btn sm primary" id="queueNext">Call next player</button><button type="button" class="btn sm ghost" id="queueClear">Clear queue</button></div>
             <ol class="queue-list" id="queueList"></ol>
@@ -1534,7 +1534,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <div class="seg block sm look-seg" role="tablist" aria-label="Stage"><button type="button" role="tab" data-look="layouts">Layout</button><button type="button" role="tab" data-look="scene-ai">Scene AI</button><button type="button" role="tab" data-look="brand">Brand</button><button type="button" role="tab" data-look="overlays">Overlays</button><button type="button" role="tab" data-look="music" class="on" aria-selected="true">Music</button></div>
         </header>
         <div class="panel-body form" id="musicPanelBody">
-          <details class="psec" data-sec="music" id="musicSec" open><summary><b>Background music</b></summary><div class="psec-body">
+          <details class="psec" data-sec="music" id="musicSec" open><summary><b>Background music</b><span class="hint">a bed under the show</span></summary><div class="psec-body">
             <div class="row">
               <button type="button" class="btn sm" id="musicPick">+ Choose audio track</button>
               <button type="button" class="btn ghost sm" id="musicClear" hidden>Remove</button>
@@ -1715,7 +1715,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         </header>
         <div class="panel-body hl-body">
           <!-- Combined Reel Preview Monitor -->
-          <div class="hl-preview-block" data-jump="Preview">
+          <div class="hl-preview-block" data-jump="Preview" role="group" aria-label="Reel preview">
             <div class="hl-monitor" id="hlMonitor" title="Click to play or pause preview">
               <canvas id="hlPreviewCanvas" width="640" height="360" aria-label="Combined Smart Highlights preview"></canvas>
               <div class="hl-monitor-empty" id="hlPreviewEmpty">
