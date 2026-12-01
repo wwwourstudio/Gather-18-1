@@ -645,6 +645,18 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
 }
 
 /** Server messages ('auction' / 'giveaway'), from the poll or as the result of the host's own action. */
+/** Is anything actually on the program canvas right now? The stage asks so it knows whether to offer a drag handle. */
+export function anyLive() {
+  const now = Date.now();
+  return !!(
+    (L.auction && (L.auction.status === 'live' || now - (L.auction.endedAt || 0) < 15_000))
+    || (L.groupbuy && L.groupbuy.status === 'open')
+    || (L.drop && !L.drop.ended)
+    || (L.pricegame && (L.pricegame.status === 'open' || now - (L.pricegame.endsAt || 0) < 20_000))
+    || (L.giveaway && L.giveaway.status !== 'cancelled')
+  );
+}
+
 export function onMsg(m) {
   if (m.type === 'sales') return onSales(m);
   if (m.type === 'orders') return onOrders(m);

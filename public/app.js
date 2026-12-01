@@ -1930,11 +1930,11 @@ function draw(now = performance.now()) {
   // Each overlay draws on its own: one that fails (bad data) must never blank the others, and logs once.
   const font = stageFont(), brand = S.state.brand || {}, wall = Date.now(), mode = S.state?.streamType || 'live';
   const sh = S.state.shop, sp = S.state.sponsors;
-  overlay('drop', () => { if (mode === 'shopping' && sh?.pinned && sh.items?.length) drawShopDropBadge(g, W, H, sh, brand, font, wall); });
-  overlay('purchase', () => { if (mode === 'shopping' && S.state.purchaseAlert?.ts) drawPurchaseAlert(g, W, H, S.state.purchaseAlert, brand, font, wall); });
-  overlay('voice', () => { if (S.state.voiceOnAir?.ts) drawVoiceOnAir(g, W, H, S.state.voiceOnAir, brand, font, t); });
-  overlay('sponsor', () => { const on = sp?.activeId && (sp.slots || []).find((x) => x.id === sp.activeId); if (on) drawSponsorCard(g, W, H, on, brand, font); });
-  overlay('live-events', () => liveEvents.draw(g, W, H, brand, font, wall, mode));
+  overlay('drop', () => { if (!(mode === 'shopping' && sh?.pinned && sh.items?.length)) return false; drawShopDropBadge(g, W, H, sh, brand, font, wall); return true; });
+  overlay('purchase', () => { if (!(mode === 'shopping' && S.state.purchaseAlert?.ts)) return false; drawPurchaseAlert(g, W, H, S.state.purchaseAlert, brand, font, wall); return true; });
+  overlay('voice', () => { if (!S.state.voiceOnAir?.ts) return false; drawVoiceOnAir(g, W, H, S.state.voiceOnAir, brand, font, t); return true; });
+  overlay('sponsor', () => { const on = sp?.activeId && (sp.slots || []).find((x) => x.id === sp.activeId); if (!on) return false; drawSponsorCard(g, W, H, on, brand, font); return true; });
+  overlay('live-events', () => { liveEvents.draw(g, W, H, brand, font, wall, mode); return mode === 'shopping' && liveEvents.anyLive?.(); });
   overlay('highlights-reel', () => window.__gatherDrawHighlightOverlay?.(g, W, H, brand, font, wall));
   overlay('confetti', () => { if (window.__gatherConfettiUntil > wall) drawGoalConfetti(g, W, H, t, brand.color); });
   let countdownDrawn = false;
@@ -1953,6 +1953,7 @@ function draw(now = performance.now()) {
     countdownDrawn = true;
     drawCountdownScreen(g, W, H, S.state.countdown, brand, font, S.feed.slice(-5), wall);
   });
+  if (!PASS) { try { syncOverlayGrips(); } catch (e) { console.warn('overlay grips:', e); } }
   if (showSafeGuides && !PASS) {
     editorOnly((ctx) => {
       const ax = W * SAFE.action, ay = H * SAFE.action;
@@ -2001,11 +2002,129 @@ function draw(now = performance.now()) {
   }, 125);
 }
 const overlayErrs = new Set();
+
+// ---------------------------------------------------------------- movable notifications
+// Every notification the stage draws goes through overlay(), which already wraps each one in save/restore. One
+// translate here makes all of them movable without touching a single draw function.
+//
+// Positions are per browser and per overlay, stored as a FRACTION of the stage so a nudge at 1280x720 lands in
+// the same place on a 4K canvas and in the recording.
+const OV_KEY = 'ovPos';
+const ovPos = store.get(OV_KEY, {});
+const ovDrew = new Set();            // which overlays actually painted this frame
+/**
+ * Where each movable notification sits by default, so its drag handle lands on the thing it moves. Mirrors the
+ * geometry in stage-theme.js and live-events.js; if one of those moves, its handle moves with it here.
+ */
+const OV_ANCHOR = {
+  drop: (W, H) => ({ x: W * 0.025, y: H * 0.045, w: Math.min(W - 40, W * 0.34), h: 40 }),
+  purchase: (W, H) => { const w = Math.min(480, W * 0.42); return { x: W - w - W * 0.025, y: H * 0.05, w, h: 78 }; },
+  voice: (W, H) => { const w = Math.min(440, W * 0.38); return { x: (W - w) / 2, y: H - 82 - H * 0.14, w, h: 82 }; },
+  sponsor: (W, H) => { const w = Math.min(360, W * 0.3); return { x: W - w - W * 0.025, y: H - 96 - H * 0.055, w, h: 96 }; },
+  'live-events': (W, H) => ({ x: W * 0.025, y: H * 0.3, w: Math.min(460, W * 0.4), h: H * 0.54 }),
+};
+const ovClamp = (v) => Math.max(-0.45, Math.min(0.45, v));
+function ovRect(name, W, H) {
+  const a = OV_ANCHOR[name]?.(W, H); if (!a) return null;
+  const o = ovPos[name] || { dx: 0, dy: 0 };
+  return { x: a.x + o.dx * W, y: a.y + o.dy * H, w: a.w, h: a.h };
+}
+function ovMove(name, dx, dy) {
+  ovPos[name] = { dx: ovClamp(dx), dy: ovClamp(dy) };
+  store.set(OV_KEY, ovPos);
+  requestStageRender();
+}
+function ovReset(name) {
+  if (name) delete ovPos[name]; else for (const k of Object.keys(ovPos)) delete ovPos[k];
+  store.set(OV_KEY, ovPos);
+  requestStageRender();
+}
+
 function overlay(name, fn) {
-  try { g.save(); fn(); }
-  catch (e) { if (!overlayErrs.has(name)) { overlayErrs.add(name); console.warn(`stage overlay "${name}" failed:`, e); } }
+  const o = ovPos[name];
+  try {
+    g.save();
+    if (o && (o.dx || o.dy)) g.translate(Math.round(o.dx * W), Math.round(o.dy * H));
+    // A truthy return means this overlay actually painted, which is how the handle layer knows to offer it.
+    if (fn()) ovDrew.add(name); else ovDrew.delete(name);
+  } catch (e) { if (!overlayErrs.has(name)) { overlayErrs.add(name); console.warn(`stage overlay "${name}" failed:`, e); } }
   finally { g.restore(); }
 }
+
+/**
+ * The grab handles for movable notifications.
+ *
+ * One handle per notification currently on the canvas, positioned as a percentage of the stage so it tracks the
+ * canvas at any size. Rebuilt only when the set of visible overlays or their positions change, so this costs
+ * nothing on a normal frame.
+ *
+ * Dragging is pointer-based with capture, so a fast drag that leaves the stage still tracks. Arrow keys nudge and
+ * Backspace resets, because a host mid-show should not have to be accurate with a mouse.
+ */
+const OV_LABEL = { drop: 'Drop badge', purchase: 'Purchase alert', voice: 'Voice on air', sponsor: 'Sponsor', 'live-events': 'Live events' };
+function syncOverlayGrips() {
+  const layer = $('#ovLayer');
+  if (!layer) return;
+  if (!isHost() || !S.studio) { if (layer.childElementCount) layer.replaceChildren(); return; }
+  const names = [...ovDrew].filter((n) => OV_ANCHOR[n]);
+  const key = names.join('|') + `@${W}x${H}`;
+  if (layer.dataset.k === key) {
+    for (const el of layer.children) {
+      const r = ovRect(el.dataset.ov, W, H);
+      if (r) Object.assign(el.style, { left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%` });
+    }
+    return;
+  }
+  layer.dataset.k = key;
+  layer.replaceChildren(...names.map((name) => {
+    const r = ovRect(name, W, H);
+    const el = document.createElement('div');
+    el.className = 'ov-grip';
+    el.tabIndex = 0;
+    el.dataset.ov = name;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `Move ${OV_LABEL[name] || name}. Arrow keys nudge, Backspace resets.`);
+    Object.assign(el.style, { left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%`, width: `${(r.w / W) * 100}%`, height: `${(r.h / H) * 100}%` });
+    const tag = document.createElement('span');
+    tag.textContent = OV_LABEL[name] || name;
+    el.append(tag);
+    return el;
+  }));
+}
+
+(() => {
+  const layer = $('#ovLayer');
+  if (!layer) return;
+  let drag = null;
+  layer.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest('.ov-grip');
+    if (!el || ev.button !== 0) return;
+    const name = el.dataset.ov;
+    const box = $('#stage').getBoundingClientRect();
+    const o = ovPos[name] || { dx: 0, dy: 0 };
+    drag = { el, name, box, x0: ev.clientX, y0: ev.clientY, dx0: o.dx, dy0: o.dy };
+    el.classList.add('dragging');
+    el.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  layer.addEventListener('pointermove', (ev) => {
+    if (!drag) return;
+    ovMove(drag.name, drag.dx0 + (ev.clientX - drag.x0) / drag.box.width, drag.dy0 + (ev.clientY - drag.y0) / drag.box.height);
+  });
+  const end = () => { if (!drag) return; drag.el.classList.remove('dragging'); drag = null; };
+  layer.addEventListener('pointerup', end);
+  layer.addEventListener('pointercancel', end);
+  layer.addEventListener('keydown', (ev) => {
+    const el = ev.target.closest('.ov-grip');
+    if (!el) return;
+    const name = el.dataset.ov, o = ovPos[name] || { dx: 0, dy: 0 };
+    const step = ev.shiftKey ? 0.02 : 0.005;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[ev.key]) { const [mx, my] = moves[ev.key]; ovMove(name, o.dx + mx, o.dy + my); ev.preventDefault(); }
+    else if (ev.key === 'Backspace' || ev.key === 'Delete') { ovReset(name); toast(`${OV_LABEL[name] || name} back to its usual spot.`); ev.preventDefault(); }
+  });
+})();
+
 let camRects = []; // where the built-in layout put cameras this frame
 /** Lift a banner off any small camera tile (Spotlight's thumbnails) so it never covers a guest's face. */
 function clearOfCams(r) {
