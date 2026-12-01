@@ -1792,29 +1792,16 @@ async function joinGroup(gb, btn) {
     const r = await api('wgroupjoin', { ...creds(), group: gb.id });
     if (r.already) { toast('You\u2019re already in this one.'); return; }
     if (!(r.mode === 'stripe' && r.clientSecret && r.pk)) { toast('Card payments aren\u2019t set up on this show.', true); return; }
-    const host = $('#wShopCheckout'); if (!host) return;
-    if ($('#wMode')) $('#wMode').hidden = false;
-    host.hidden = false;
-    host.innerHTML = '<div class="wv-co-bar"><b></b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
     // Say what is actually happening to their card. The bank will show this larger figure as pending until the
     // group closes, and a buyer who was told "$30" and sees "$40" held will reasonably think they were overcharged.
-    host.querySelector('b').textContent = `${gb.title} \u00b7 hold ${usd(r.hold)}, pay the price the group unlocks`;
-    $('#wCoCancel').onclick = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
-    const stripe = (await loadStripe())(r.pk, r.account ? { stripeAccount: r.account } : undefined);
-    try { shopCheckoutMount?.destroy(); } catch {}
-    shopCheckoutMount = await stripe.initEmbeddedCheckout({
-      fetchClientSecret: async () => r.clientSecret,
-      onComplete: async () => {
-        try { shopCheckoutMount?.destroy(); } catch {}
-        shopCheckoutMount = null; host.hidden = true; replaceKids(host);
+    await openCheckout({
+      ...r, label: `${gb.title} · hold ${usd(r.hold)}, pay the price the group unlocks`,
+      onPaid: async () => {
         const done = await api('wgroupdone', { ...creds() }).catch(() => ({}));
         if (done.state === 'in') { W.myGroups[gb.id] = true; store.set('groups:' + code, W.myGroups); }
-        toast(done.state === 'in' ? 'You\u2019re in \u2014 you pay whatever price the group unlocks.' : 'Holding your place\u2026');
-        poll();
+        toast(done.state === 'in' ? 'You’re in — you pay whatever price the group unlocks.' : 'Holding your place…');
       },
     });
-    shopCheckoutMount.mount($('#wCoMount'));
-    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
 }
@@ -1840,8 +1827,22 @@ async function buyDrop(d, btn) {
   try {
     await ensureSession(); if (needName()) return;
     btn.disabled = true;
-    await api('wdropbuy', { ...creds(), qty: 1 });
-    toast('Yours!');
+    const r = await api('wdropbuy', { ...creds(), qty: 1 });
+    // The unit is HELD from the moment this returns, so the checkout has to open now. If the buyer walks away it
+    // goes back to the waitlist when the session expires -- said plainly on the bar, because a held unit a buyer
+    // thinks is theirs forever is how a drop turns into a complaint.
+    if (r.mode === 'stripe') {
+      await openCheckout({
+        ...r, label: `${d.title} · ${usd(r.drop?.priceCents || d.priceCents || 0)} · held while you pay`,
+        onPaid: async () => {
+          const done = await confirmShopOrder(r.orderId);
+          if (done.expired) toast('Checkout expired — your unit went back to the waitlist.', true);
+          else toast(done.ok ? `Yours! ${d.title} is on its way.` : 'Payment received — your order is finalizing.');
+        },
+      });
+      return;
+    }
+    toast(r.mode === 'host' ? `Held for you — the host will settle your ${r.amount}.` : 'Yours!');
     poll();
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
@@ -1915,29 +1916,14 @@ async function payAuction(a, btn) {
     const r = await api('wauctionpay', { ...creds(), auction: a.id });
     if (r.mode === 'paid') return toast('Already paid. Thank you!');
     if (r.mode === 'stripe') {
-      const host = $('#wShopCheckout'); if (!host) return;
-      if ($('#wMode')) $('#wMode').hidden = false;
-      host.hidden = false;
-      host.innerHTML = '<div class="wv-co-bar"><b></b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
-      host.querySelector('b').textContent = `${a.title} · ${usd(a.top.amt)}`;
-      $('#wCoCancel').onclick = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
-      const stripe = (await loadStripe())(r.pk, r.account ? { stripeAccount: r.account } : undefined);
-      try { shopCheckoutMount?.destroy(); } catch {}
-      shopCheckoutMount = await stripe.initEmbeddedCheckout({
-        fetchClientSecret: async () => r.clientSecret,
-        onComplete: async () => {
-          const barTitle = host.querySelector('.wv-co-bar b');
-          if (barTitle) barTitle.textContent = 'Confirming payment with Stripe…';
+      await openCheckout({
+        ...r, label: `${a.title} · ${usd(a.top.amt)}`,
+        onPaid: async () => {
           const done = await confirmShopOrder(r.orderId);
-          try { shopCheckoutMount?.destroy(); } catch {}
-          shopCheckoutMount = null; host.hidden = true; replaceKids(host);
           if (done.expired) toast('Checkout expired before payment completed.', true);
           else toast(done.ok ? `Paid! ${a.title} is yours.` : 'Payment received — confirming your auction order shortly.');
-          poll();
         },
       });
-      shopCheckoutMount.mount($('#wCoMount'));
-      host.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     toast(`You won! The host will be in touch to settle your ${r.amount}.`);
@@ -2082,18 +2068,21 @@ function renderLiveActs(info) {
   if (dr && !dr.ended && dr.status !== 'done') {
     const mineTurn = dr.offer && sess?.name && dr.offer.name === sess.name;
     const r = actRow('drop', `<span class="wv-act-tag">Drop</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span><span class="wv-act-clock num" ${dr.offer ? `data-ends="${dr.offer.until}"` : dr.startsAt ? `data-ends="${dr.startsAt}"` : ''}></span>`);
-    r.querySelector('.wv-act-t').textContent = dr.title;
+    r.querySelector('.wv-act-t').textContent = dr.priceCents ? `${dr.title} · ${usd(dr.priceCents)}` : dr.title;
     r.querySelector('.wv-act-s').textContent = dr.status === 'scheduled' ? 'Starts soon'
       : mineTurn ? 'Your turn — it’s held for you'
         : dr.offer ? `Offered to ${dr.offer.name}`
           : dr.stock > 0 ? `${dr.stock} left` : 'Sold out';
     r.classList.toggle('mine', !!mineTurn);
-    if (dr.status === 'open' && (dr.stock > 0 || mineTurn)) r.append(actButton(mineTurn ? 'Claim yours' : 'Buy', true, (b) => buyDrop(dr, b)));
+    if (dr.status === 'open' && (dr.stock > 0 || mineTurn)) {
+      const label = mineTurn ? (dr.priceCents ? `Claim · ${usd(dr.priceCents)}` : 'Claim yours') : dr.priceCents ? `Buy · ${usd(dr.priceCents)}` : 'Buy';
+      r.append(actButton(label, true, (b) => buyDrop(dr, b)));
+    }
     rows.push(r);
   } else if (dr && !dr.ended) {
     // Sold out is exactly when the waitlist matters, so the card stays and offers a place in the queue.
     const r = actRow('drop', `<span class="wv-act-tag">Drop</span><span class="wv-act-main"><b class="wv-act-t"></b><small class="wv-act-s"></small></span>`);
-    r.querySelector('.wv-act-t').textContent = dr.title;
+    r.querySelector('.wv-act-t').textContent = dr.priceCents ? `${dr.title} · ${usd(dr.priceCents)}` : dr.title;
     r.querySelector('.wv-act-s').textContent = 'Sold out — join the list for returns';
     r.append(actButton('Join the list', false, (b) => joinWaitlist(dr, b)));
     rows.push(r);
@@ -2124,7 +2113,7 @@ function renderLiveActs(info) {
     a && [a.id, a.status, a.top, a.endsAt],
     gv && [gv.id, gv.status, gv.entries, gv.winner, W.entered[gv.id]],
     gb && [gb.id, gb.status, gb.count, gb.price, gb.next?.need, W.myGroups?.[gb.id]],
-    dr && [dr.id, dr.status, dr.ended, dr.stock, dr.offer?.name, dr.offer?.until],
+    dr && [dr.id, dr.status, dr.ended, dr.stock, dr.priceCents, dr.offer?.name, dr.offer?.until],
     pg && [pg.id, pg.status, pg.players, pg.actualCents, pg.winner?.name, W.myGuess?.[pg.id], W.prize?.code],
     so, sess?.name,
   ]);
@@ -2428,37 +2417,58 @@ function renderEmptyExtras(info) {
 // ============================================================================
 
 let shopCheckoutMount = null;
+
+/**
+ * Open Stripe's embedded checkout in the page.
+ *
+ * Five call sites used to carry their own copy of this: build the bar, wire Cancel, destroy any previous mount,
+ * init, mount, and tear down again in onComplete. Five copies of a teardown is five chances to leak an iframe,
+ * and they had already drifted -- some scrolled into view, some did not; some reported an expired checkout, some
+ * swallowed it.
+ *
+ * `label` is what the buyer reads while they pay, so it names the thing and the amount. `onPaid` runs after Stripe
+ * reports completion, with the bar showing that we are confirming -- the money is not ours to confirm, so the
+ * server is asked.
+ */
+async function openCheckout({ clientSecret, pk, account, label, onPaid }) {
+  const host = $('#wShopCheckout');
+  if (!host || !clientSecret || !pk) return false;
+  const close = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
+  host.hidden = false;
+  host.innerHTML = '<div class="wv-co-bar"><b>Opening secure checkout…</b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
+  $('#wCoCancel').onclick = close;
+  if ($('#wMode')) $('#wMode').hidden = false;
+  const stripe = (await loadStripe())(pk, account ? { stripeAccount: account } : undefined);
+  try { shopCheckoutMount?.destroy(); } catch {}
+  shopCheckoutMount = await stripe.initEmbeddedCheckout({
+    fetchClientSecret: async () => clientSecret,
+    onComplete: async () => {
+      const bar = host.querySelector('.wv-co-bar b');
+      if (bar) bar.textContent = 'Confirming payment with Stripe…';
+      try { await onPaid?.(); } finally { close(); poll(); }
+    },
+  });
+  const mount = $('#wCoMount'); if (mount) shopCheckoutMount.mount(mount);
+  const bar = host.querySelector('.wv-co-bar b'); if (bar && label) bar.textContent = label;
+  host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return true;
+}
 async function buyProductInline(drop, sale) {
   const host = $('#wShopCheckout');
   if (!drop || !host) return;
   try {
     await ensureSession();
     if (!sess?.named) { openSignIn(); return; }
-    host.hidden = false;
-    host.innerHTML = '<div class="wv-co-bar"><b>Opening secure checkout…</b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
-    $('#wCoCancel').onclick = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
     const r = await api('wshopbuy', { ...creds(), itemId: drop.id });
     if (r.mode === 'stripe' && r.clientSecret && r.pk) {
-      const StripeFn = await loadStripe();
-      const stripe = StripeFn(r.pk, r.account ? { stripeAccount: r.account } : undefined);
-      try { shopCheckoutMount?.destroy(); } catch {}
-      shopCheckoutMount = await stripe.initEmbeddedCheckout({
-        fetchClientSecret: async () => r.clientSecret,
-        onComplete: async () => {
-          const barTitle = host.querySelector('.wv-co-bar b');
-          if (barTitle) barTitle.textContent = 'Confirming payment with Stripe…';
+      await openCheckout({
+        ...r, label: `${drop.title} · ${salePriceOf(drop, sale) || money(drop.price)}`,
+        onPaid: async () => {
           const done = await confirmShopOrder(r.orderId);
-          try { shopCheckoutMount?.destroy(); } catch {}
-          shopCheckoutMount = null;
-          host.hidden = true; replaceKids(host);
           if (done.expired) toast('Checkout expired before payment completed.', true);
           else toast(done.ok ? `Order confirmed! Thanks for grabbing ${drop.title}.` : 'Payment received — your order is finalizing.');
-          poll();
         },
       });
-      const mount = $('#wCoMount');
-      if (mount) shopCheckoutMount.mount(mount);
-      host.querySelector('.wv-co-bar b').textContent = `${drop.title} · ${salePriceOf(drop, sale) || money(drop.price)}`;
     } else {
       host.hidden = true; replaceKids(host);
       toast(`Reserved ${drop.title}!${r.remaining != null ? ` (${r.remaining} left)` : ''}`);
@@ -2480,30 +2490,17 @@ async function checkoutBag(lines, total, onPaid) {
   try {
     await ensureSession();
     if (!sess?.named) { openSignIn(); return; }
-    host.hidden = false;
-    host.innerHTML = '<div class="wv-co-bar"><b>Opening secure checkout…</b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
-    $('#wCoCancel').onclick = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
-    host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const r = await api('wcartbuy', { ...creds(), lines: lines.map((l) => ({ id: l.id, qty: l.qty })) });
-    const StripeFn = await loadStripe();
-    const stripe = StripeFn(r.pk, r.account ? { stripeAccount: r.account } : undefined);
-    try { shopCheckoutMount?.destroy(); } catch {}
-    shopCheckoutMount = await stripe.initEmbeddedCheckout({
-      fetchClientSecret: async () => r.clientSecret,
-      onComplete: async () => {
-        const barTitle = host.querySelector('.wv-co-bar b');
-        if (barTitle) barTitle.textContent = 'Confirming payment with Stripe…';
+    await openCheckout({
+      ...r, label: `Your bag · ${'$' + (r.cents / 100).toFixed(2)}`,
+      onPaid: async () => {
         const done = await confirmShopOrder(r.orderId);
-        try { shopCheckoutMount?.destroy(); } catch {}
-        shopCheckoutMount = null; host.hidden = true; replaceKids(host);
         if (done.expired) { toast('Checkout expired before payment completed.', true); return; }
-        const n = lines.reduce((a, l) => a + l.qty, 0);
+        const n = lines.reduce((acc, l) => acc + l.qty, 0);
         toast(done.ok ? `Order confirmed! Thanks for grabbing ${n} item${n === 1 ? '' : 's'}.` : 'Payment received — your order is finalizing.');
-        onPaid?.(); poll();
+        onPaid?.();
       },
     });
-    const mount = $('#wCoMount'); if (mount) shopCheckoutMount.mount(mount);
-    host.querySelector('.wv-co-bar b').textContent = `Your bag · ${'$' + (r.cents / 100).toFixed(2)}`;
   } catch (e) {
     host.hidden = true; replaceKids(host);
     toast(e.message || 'Couldn’t start checkout right now.', true);

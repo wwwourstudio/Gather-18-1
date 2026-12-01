@@ -201,10 +201,11 @@ function buildDrop(api) {
       <label class="fld"><span>Item</span><select id="drItem"><option value="">Something else…</option></select></label>
       <label class="fld" id="drTitleFld"><span>What’s dropping</span><input id="drTitle" maxlength="80" placeholder="Limited hoodie"></label>
       <div class="row3">
+        <label class="fld"><span>Price</span><input id="drPrice" inputmode="decimal" placeholder="$40"></label>
         <label class="fld"><span>How many</span><input id="drStock" inputmode="numeric" value="10"></label>
         <label class="fld"><span>Each person</span><input id="drPer" inputmode="numeric" value="1"></label>
-        <label class="fld"><span>Starts in</span><select id="drIn"><option value="0" selected>now</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
       </div>
+      <label class="fld"><span>Starts in</span><select id="drIn"><option value="0" selected>now</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
       <p class="hint">Sold out keeps the waitlist open: anything that comes back is offered to the next person for five minutes.</p>
       <button type="button" class="btn primary block" id="drGo">Set the drop up</button>
     </div>
@@ -222,8 +223,15 @@ function buildDrop(api) {
       title: $('#drTitle', sec).value.trim() || item?.title || 'The drop',
       stock: Number($('#drStock', sec).value) || 1,
       perBuyer: Number($('#drPer', sec).value) || 0,
+      priceCents: cents($('#drPrice', sec).value),
       startsAt: mins ? Date.now() + mins * 60000 : 0,
     });
+  };
+  // Choosing a shop item fills the price in, so the common case needs no typing -- and the host can still override
+  // it, because a drop price is often not the shelf price.
+  $('#drItem', sec).onchange = () => {
+    const it = (api.shopCfg?.().items || []).find((x) => x.id === $('#drItem', sec).value);
+    if (it?.price) $('#drPrice', sec).value = String(it.price);
   };
   $('#drRelease', sec).onclick = () => api.send({ type: 'drop', act: 'release', qty: 1 });
   $('#drClose', sec).onclick = () => { if (confirm('Close the drop? The waitlist closes with it.')) api.send({ type: 'drop', act: 'close' }); };
@@ -327,7 +335,7 @@ function renderPanels() {
   if (drBox) {
     $('#drSetup').hidden = !!dr; drBox.hidden = !dr;
     if (dr) {
-      $('#drLiveTitle').textContent = dr.title;
+      $('#drLiveTitle').textContent = dr.priceCents ? `${dr.title} \u00b7 ${money(dr.priceCents)}` : dr.title;
       $('#drLeft').textContent = dr.status === 'scheduled' ? clock(dr.startsAt - now) : `${dr.stock} left`;
       $('#drState').textContent = dr.ended ? 'Closed.'
         : dr.offer ? `Offered to ${dr.offer.name} · ${clock(dr.offer.until - now)} to claim`
@@ -476,20 +484,31 @@ function drawPriceGame(g, W, H, pg, c, font, now, y) {
 /** A drop on the program canvas: what is left, or whose turn it is. */
 function drawDrop(g, W, H, d, c, font, now, y) {
   if (d.ended) return 0;
-  const w = Math.min(420, Math.round(W * 0.36)), h = 92, x = Math.round(W * 0.025);
+  const w = Math.min(420, Math.round(W * 0.36)), h = d.priceCents ? 104 : 92, x = Math.round(W * 0.025);
   y -= h; card(g, x, y, w, h, c);
   g.textAlign = 'left';
   const soldOut = d.stock <= 0 && !d.offer;
   pill(g, x + 16, y + 14, d.status === 'scheduled' ? 'DROP SOON' : soldOut ? 'SOLD OUT' : 'DROP', d.status === 'scheduled' ? '#7c3aed' : soldOut ? '#475569' : c.accent, font);
   if (d.status === 'scheduled' && d.startsAt) { g.font = `800 18px ${font}`; g.textAlign = 'right'; g.fillStyle = c.ink; g.textBaseline = 'middle'; g.fillText(clock(d.startsAt - now), x + w - 16, y + 24); g.textAlign = 'left'; }
   g.font = `700 16px ${font}`; g.fillStyle = c.ink; g.textBaseline = 'top';
-  g.fillText(fit(g, d.title, w - 32), x + 16, y + 44);
-  g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+  g.fillText(fit(g, d.title, w - 32), x + 16, y + 42);
   const line = d.status === 'scheduled' ? 'starting soon'
     : d.offer ? `offered to ${d.offer.name} · ${clock(d.offer.until - now)} to claim`
       : soldOut ? 'sold out · join the list on the watch page'
         : `${d.stock} left${d.sold ? ` · ${d.sold} gone` : ''}`;
-  g.fillText(fit(g, line, w - 32), x + 16, y + 66);
+  // A scarcity offer with no price is not an offer. The auction and the group buy both lead with the number; the
+  // drop was the only shop card on the program feed that never said what it cost.
+  if (d.priceCents) {
+    g.font = `800 28px ${font}`; g.fillStyle = c.accent; g.textBaseline = 'alphabetic';
+    const price = money(d.priceCents);
+    g.fillText(price, x + 16, y + h - 16);
+    const pw = g.measureText(price).width;
+    g.font = `600 13px ${font}`; g.fillStyle = c.muted;
+    g.fillText(fit(g, line, w - pw - 44), x + 26 + pw, y + h - 18);
+  } else {
+    g.font = `600 13px ${font}`; g.fillStyle = c.muted; g.textBaseline = 'top';
+    g.fillText(fit(g, line, w - 32), x + 16, y + 66);
+  }
   return h + 12;
 }
 
@@ -565,8 +584,9 @@ export function onMsg(m) {
 
 export function initLiveEvents(api) {
   L.api = api;
-  const shop = $('#shopSec'), tips = $('details[data-sec="shop-shopify"]', shop);
-  if (shop) { const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api), buildPriceGame(api)); }
+  const shop = $('#shopSec');
+  if (shop) {
+    const tips = $('details[data-sec="shop-shopify"]', shop); const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api), buildPriceGame(api)); }
   const play = $('.panel[data-panel="gaming"] .panel-body');
   if (play) play.prepend(buildShoutout(api));
   // The host catches up after a reload; while something runs, the panel clock ticks and entries are re-counted.
