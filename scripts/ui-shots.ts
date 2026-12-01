@@ -28,7 +28,10 @@ async function main(): Promise<void> {
     await p.goto(BASE + '/'); await p.waitForTimeout(800);
     await snap(p, w, '01-home');
     await p.click('#userBtn'); await snap(p, w, '02-account'); await p.keyboard.press('Escape');
-    await p.click('#enterStage'); await p.fill('#enterName', 'Alex Morgan'); await p.waitForTimeout(700);
+    await p.click('#enterStage');
+    if (!(await p.isVisible('#enterDlg[open]'))) await p.click('#wGo').catch(() => undefined);
+    await p.waitForSelector('#enterDlg[open]', { timeout: 15000 });
+    await p.fill('#enterName', 'Alex Morgan'); await p.waitForTimeout(700);
     await snap(p, w, '03-green-room');
     await p.click('#enterGo'); await p.waitForFunction(() => !!(window as unknown as { __gather?: { studio?: string } }).__gather?.studio && !(document.querySelector('#enterDlg') as HTMLDialogElement | null)?.open, null, { timeout: 12000 });
     await snap(p, w, '04-invite');
@@ -44,7 +47,17 @@ async function main(): Promise<void> {
     }
     for (const [i, [name, sel]] of [['golive', '#liveTop'], ['settings', '#settingsTop'], ['help', '#helpTop']].entries()) {
       await p.evaluate(() => window.scrollTo(0, 0));
-      await p.click(sel); await snap(p, w, `${String(11 + i).padStart(2, '0')}-dialog-${name}`); await p.keyboard.press('Escape');
+      try {
+        await p.click(sel, { timeout: 5000 });
+        await snap(p, w, `${String(11 + i).padStart(2, '0')}-dialog-${name}`);
+        await p.keyboard.press('Escape');
+      } catch {
+        const why = await p.evaluate((q) => {
+          const el = document.querySelector(q) as HTMLElement | null;
+          return !el ? 'no such element' : el.hidden ? 'element is hidden' : 'not clickable';
+        }, sel);
+        console.log(`SKIPPED ${w}-dialog-${name}: ${sel} ${why}`);
+      }
     }
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.click('[data-deck="people"]').catch(() => undefined);

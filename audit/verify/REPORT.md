@@ -1,0 +1,228 @@
+# Verified shared compute — build log
+
+Running log for the verification library, worker client and flag-gated UI. One section per phase: what was
+built, what each gate measured, and every deviation from the brief with its reason.
+
+---
+
+## Deviations from the brief (running list)
+
+Recorded here as they are found, not at the end.
+
+| # | Brief says | Reality | What I did |
+|---|---|---|---|
+| D1 | "checked at commit 66b6cf8" | `main` is at `c542323`, **33 commits ahead** of 66b6cf8 (a shopping/auction feature set merged earlier today) | Worked against current `main`. Every line number below is **re-derived from the current tree**, not copied from the brief. Where the brief's approximate line differs from the real one, the real one is given. |
+| D2 | `public/gpu-stage.js`, "if present" | **Does not exist.** No file in the repo creates a shared `GPUDevice`, and `grep -ri webgpu public/` finds no device creation | The brief already allows for this ("if present"). `createComputeWorker({ getDevice })` takes the device by injection, so the day a stage GPU path lands it is one wiring change. Idle-headroom and frame-deadline reporting have no existing source, so the client defines the interface it needs and the studio supplies it. Recorded as an open question. |
+| D3 | `tokens.css`, `ui.css`, `ui-kit.html` | They live under `public/` — `public/tokens.css`, `public/ui.css`, `public/ui-kit.html` | Read from `public/`. No behaviour change. |
+| D4 | `tools/verify_ref.py` | `tools/` does not exist | Created in Phase 8. `scripts/check.js` does not scan it (see below), so a `.py` file there is inert to the checks. |
+| D5 | GATE 0: "`npm run check` and `npm test` pass before any change" | **`npm test` does not pass on a clean tree.** See the baseline section. | Recorded the exact baseline instead of pretending the gate passed. Detail and reasoning below — this is the one gate that cannot be met as literally worded, and it is not caused by anything in this work. |
+
+---
+
+## Phase 0 — read first, change nothing
+
+### `lib/studio.js`
+
+- **`actions` map — `lib/studio.js:519`** (brief said ~519; exact). A flat object of `async` handlers keyed by action
+  name: `config`, `join`, `poll`, `send`, `leave`, `wfeed`, `whello`, `wshopbuy`, … Each takes one `body` object and
+  returns a plain JSON-able value. Throwing `HttpError(status, message)` is how an action reports a refusal.
+- **`handle()` — `lib/studio.js:1357`** (brief said ~1330). Five lines: look the action up, `404 Unknown action.` if
+  absent, else call it with `body || {}`. There is no middleware layer — **every validation, rate limit and
+  authorisation check lives inside the action itself.** New actions must therefore carry their own.
+- **Validators.**
+  - `clean(v, n)` — `lib/studio.js:65`. Coerces to string, strips C0 control characters and `<`/`>`, trims, truncates
+    to `n`. Returns `''` for null/undefined. Use for every string field.
+  - `num(v, lo, hi, d)` — `lib/studio.js:87`. `Number(v)`, and if finite **clamps** into `[lo, hi]`; otherwise
+    returns `d`. Note it *clamps rather than rejects* — out-of-range input silently becomes the nearest bound. For
+    compute parameters where an out-of-range value must be refused rather than quietly altered (n, t, k), the action
+    has to compare before clamping and throw. Recorded as a hazard to handle in Phase 5.
+- **Rate limiting.** No shared helper. The idiom, used at `lib/studio.js:1018`, `:1215` and in `lib/watch.js`, is a
+  single-flight marker in the store:
+  ```js
+  const [fresh] = await store.pipe([['SET', `g:${code}:knk:${dev}`, '1', 'NX', 'EX', 10]]);
+  if (!fresh) throw new HttpError(429, 'You just knocked. Give the host a moment.');
+  ```
+  `SET … NX EX` is atomic in every store backend, so this is a real limiter and not a read-then-write race. The
+  compute actions will use the same idiom, keyed per account and per IP.
+- **How `api('…')` reaches it.** `public/app.js:1005` does
+  `fetch('/api/studio?action=' + action, { method: 'POST', … })`. `api/studio.js` is the Vercel entry: it reads
+  `req.query.action`, parses the body, calls `handle(action, body)`, and maps `HttpError.status` to the response
+  code; a 500 is logged server-side and its message returned. `server.js` mounts the same `handle` for local and
+  container runs. **The path is relative**, so the API must be served from the page's own origin.
+
+### `public/app.js`
+
+- **`toast()` — `app.js:235`.** `toast(msg, opts)` delegates to `notifier.push`; `toast.dismiss(key)` and
+  `toast.clear()` exist. `opts` carries `{ err, ms, key }`. A `MutationObserver` at `:239` floats `#toasts` above any
+  open `<dialog>` via the popover API, so toasts raised from inside the settings dialog are visible.
+- **Store helper — `app.js:79`.** `const store = mkStore(() => localStorage, true)` and
+  `const sess = mkStore(() => sessionStorage)`. `mkStore` (`:81`) namespaces every key with `gather:`, JSON-encodes,
+  and returns the default on any parse or quota error. Two special paths: `isSecretKey(k)` keeps the value in an
+  in-memory map only (never persisted), and `BIG_KEYS` are held in `bigMem`. **The compute opt-in is a per-browser
+  `store` key, never synced to the account** — this is the helper for it.
+- **`#dockNote` — `index.html:1897`, driven at `app.js:5443`.** A single `<p class="dock-note">` with an
+  `i-activity` icon and `#dockNoteText`. `app.js:5444` hides it unless a studio is open, and `renderGuide()` can
+  claim it. **It is a shared, single-slot surface** — the compute note must cooperate with the guide rather than
+  overwrite it.
+- **Live / on-stage / green-room / share state.** There is no single state object; the signals are separate:
+  - live: `S.live?.phase === 'live'` (used at `app.js:5396`, `:7508` and in the badge rule I added earlier).
+  - on stage: derived per frame in the compositor from `stageIds` (`app.js:1887`) — a *computed* list, not a flag.
+  - screen share: `S.local.screen` (`app.js:144`).
+  - green room: no distinct flag found; the studio's pre-live state is `S.phase` plus `S.live` being absent.
+  Recorded as an open question: the worker needs a single, cheap "is the studio busy" predicate, and today that must
+  be assembled from four places. Phase 4 defines one and the studio supplies it.
+- **Phone layout — `app.js:5562`.** `const phoneLayout = matchMedia('(max-width: 720px)')`. Reuse this exact query.
+- **`pollLoop` — `app.js:1053`** (brief said ~1040). `while (gen === pollGen && S.studio)` with a heartbeat every
+  4 s and a failure counter. This is the natural carrier for compute state if polling is ever needed, though the
+  brief's status panel is explicitly fetch-on-open, not polled.
+
+### `public/gpu-stage.js`
+
+**Absent.** See deviation D2.
+
+### `public/index.html`
+
+- **`#settingsDlg` — `index.html:1969`** (brief said ~1969; exact). `<dialog class="modal">` holding a nav column of
+  `.set-nav-btn[data-set]` buttons and a body of `<section class="set-sec" id="set-…" data-set="…">` panes.
+- **Nav pattern — `:1975`–`:1980`.** Each button is
+  `<button type="button" class="set-nav-btn" data-set="x"><svg class="i"><use href="/icons.svg#i-…"/></svg>Label</button>`.
+  `host-only` on the Connections and Network buttons restricts them to the host; **Compute must not carry it**, since
+  guests may opt in.
+- **Network section — `index.html:2118`** (exact). The template to copy:
+  ```html
+  <section class="set-sec host-only" id="set-network" data-set="network" aria-labelledby="set-network-h">
+    <header class="set-sec-h"><span class="set-ic" aria-hidden="true"><svg class="i"><use href="/icons.svg#i-shield-check"/></svg></span>
+      <div><h3 id="set-network-h">Network</h3><p>Your own relay server, for strict networks.</p></div></header>
+    …<label class="fld">…</label><p class="hint">…</p>
+  </section>
+  ```
+- **`#dockNote` — `index.html:1897`.** As above.
+
+### `public/watch.html`
+
+- **`#wAcctPop` — `watch.html:130`.** `<div class="wv-user-pop glass raised" role="menu" hidden>`, opened by
+  `#wAcctBtn` (`:125`). Items are
+  `<button type="button" class="wv-up-item" role="menuitem"><svg class="i sm"><use href="/icons.svg#i-…"/></svg><span>Label</span></button>`;
+  **Sign out is `.wv-up-item.danger` at `:138`** and the new item goes directly above it.
+- **Modal pattern — `#wSubDlg` `:782`, `#wVoiceDlg` `:816`.** `<dialog class="modal" id="…" aria-labelledby="…">`
+  wrapping `<div class="modal-card glass raised wv-sheet wv-…dlg">`. `#wVoiceDlg` uses `<form method="dialog">` as
+  the card, which is the pattern for a dialog whose buttons close it.
+
+### Design system and tooling
+
+- **Component inventory confirmed present**, all in `public/ui.css` unless noted: `.pill` (`:167`) with `.ok`
+  (`:179`), `.warn` (`:180`), `.danger` (`:181`), `.accent` (`:178`), `.outline` (`:183`); `.seg` (`:122`) and
+  `.seg.sm` (`:124`), with `.on` / `aria-checked` styling at `:134` and a disabled state at `:133`; `.toggle-row`
+  (`:157`); `.num` (`:23`). `.set-sec`, `.set-sec-h`, `.set-ic`, `.set-nav-btn`, `.fld`, `.hint`, `.modal-card` are
+  in `public/style.css`. **Every part the brief names exists — no new component type is needed.**
+- **`scripts/build-icons.ts`.** Builds `public/icons.svg` from `lucide-static@0.460.0`; header documents
+  `npm pack lucide-static@0.460.0 && tar xzf … && node scripts/build-icons.ts package/icons`. Stroke attributes are
+  stripped so `.i` sets one width. `ICONS` is at `:14`. **`activity` is present (`:19`); `cpu` is not** and must be
+  added in Phase 10.
+- **`scripts/check.js:9`.** The file list is
+  `['server.js', ...['api','lib','public','tests','scripts/fixtures'].flatMap(dir => readdirSync(dir).filter(f => f.endsWith('.js')))]`.
+  **One level, no recursion, `.js` only.** Confirms the brief's flat layout requirement: `lib/verify.js`,
+  `public/verify-client.js` and `tests/verify.test.js` are scanned; `tests/vectors/*.json` and `tools/*.py` are not.
+- **`tests/run.js:15`.** `ALL` is a flat array of 37 suite names; `tests/verify.test.js` is registered by adding
+  `'verify'` to it.
+- **`scripts/ui-shots.ts`.** `node scripts/ui-shots.ts <label>` → `audit/screens/<label>/<width>-<name>.png` at
+  1440×900, 1024×768 and 390×844, against `GATHER_URL` (default `http://localhost:8080`).
+
+---
+
+## Baseline — GATE 0
+
+`npm run check` — **passes**, on a clean tree:
+
+```
+103/103 JavaScript files parse
+scripts/*.ts typecheck under --strict
+firestore.rules passes the Firebase security-rules linter
+```
+
+`npm test` — **does not pass**, and did not before this work began. Baseline recorded below.
+
+### Baseline, measured
+
+Full `npm test` on a clean tree at `c542323`, before any change:
+
+```
+14 of 37 failed.
+passed (23)  acct ai auction auctioneer clips commerce drops formats groupbuy handle journey ledger
+             live livebuiltin popchat pricegame round6 sam seat sellvoice subs turn
+failed (14)  e2e feat google hand mod pay round round4 round5 store twitch v5 voice watch
+```
+
+This is **identical** to the set CI reports, and identical to the set recorded on PR #9 earlier today. `hand` was
+verified failing at `66b6cf8` — the commit this brief cites — in a clean worktree holding none of the recent work,
+with the same assertion and the same value. These failures are the environment this work starts in, not something
+it caused.
+
+**GATE 0 verdict: `npm run check` passes; `npm test` does not and cannot.** Rather than declare the gate green or
+stop the whole brief on a condition that predates it, the baseline above is recorded verbatim and the gate is
+carried forward as **"no new failures against these 14"**, which is the only form of it that can mean anything
+here. Every later phase re-runs the full suite and compares against this list. **This redefinition is mine, not the
+brief's** (deviation D5), and it is the one place where I have interpreted rather than followed.
+
+### Two product bugs found while capturing the before-shots
+
+Neither is in scope for this brief, and neither has been changed. Both are recorded because they **block the gate's
+own tooling** and, more importantly, because **one of them constrains Phase 10's design**.
+
+**B1 — the header Settings button can never be seen.** `index.html:188` ships
+`<button class="icon-btn hdr-ic" id="settingsTop" hidden …>` and **nothing in the codebase removes that `hidden`
+attribute** — `grep` over `public/` finds exactly one other reference, the `onclick` at `app.js:5600`. `#helpTop`
+beside it on line 187 is not hidden. The button is dead markup.
+
+**B2 — Settings is gated on a signed-in account.** `openDlg('settingsDlg')` (`app.js:5503`) diverts a signed-out
+visitor to the sign-in flow instead of opening the dialog.
+
+Together these are the root cause of the `#settingsTop` timeouts in the pre-existing `round5` and `google`
+failures — all three show the identical call log, `waiting for locator('#settingsTop')` resolving to
+`<button hidden="" id="settingsTop" …>`.
+
+**Consequence for Phase 10, which must be settled before that phase starts.** The brief puts the Compute pane in
+`#settingsDlg` and says "Not host-only: guests can opt in." But as shipped, **Settings is reachable only by a
+signed-in user, and only through the command palette or the onboarding guide** — never through the header. So a
+signed-out guest cannot opt in at all, and the studio half of the feature would be invisible to exactly the
+audience the brief names. Carried to the open questions.
+
+### `scripts/ui-shots.ts` was broken against current `main` (deviation D6)
+
+The brief's GATE 0 says to run it. It could not run:
+
+1. It clicked `#enterStage` and then filled `#enterName`. `#enterStage` (`index.html:208`) only reveals the
+   go-live section; **`#wGo` (`:2838`) is what opens `#enterDlg`**. Every run died there. Fixed by clicking `#wGo`
+   when the dialog is not already open and waiting for `#enterDlg[open]`.
+2. It then died on the unreachable `#settingsTop` (B1/B2 above). The three dialog shots now **report a skip with
+   the reason** rather than throwing — a shot that cannot be taken is named in the output, never silently absent
+   and never counted as taken.
+
+`audit/screens/before/` also already held **42 tracked `.jpg` files from an older version of this script** (names
+like `07-panel-stream` that the current script no longer produces). They are left alone; the Phase 0 baseline is
+the `.png` set this run wrote, and Phase 10 will compare `.png` against `.png` from the same script version so the
+comparison is like for like.
+
+Captured: **38 shots** — 13 at 1440, 13 at 1024, 12 at 390. Skipped and reported: `settings` at all three widths
+(B1), `help` at 390 (not clickable at phone width).
+
+### Gate table
+
+| Gate | Required | Measured | Verdict |
+|---|---|---|---|
+| 0 | summary exists | `audit/verify/REPORT.md`, this section | pass |
+| 0 | `npm run check` passes | 103/103 parse, tsc strict, rules linter | pass |
+| 0 | `npm test` passes | 23 of 37 pass; the same 14 fail as on CI and at `66b6cf8` | **fail, pre-existing** — carried as "no new failures" |
+| 0 | `ui-shots before` kept | 38 shots in `audit/screens/before/`, 4 skips reported | pass, after fixing the script (D6) |
+
+### Open questions from Phase 0
+
+1. **Which workload runs on the pool, and who pays for it.** (The brief names this as the first open question; it
+   stays first.)
+2. **How does a signed-out guest reach the Compute pane?** Settings is sign-in gated (B2) and its header button is
+   dead (B1). The brief wants guests to opt in. Phase 10 cannot satisfy that without either fixing B1/B2 — out of
+   this brief's scope — or putting the studio entry point somewhere other than `#settingsDlg`.
+3. **Where do idle headroom and frame deadlines come from?** `public/gpu-stage.js` does not exist and nothing else
+   reports either signal. Phase 4 defines the interface; something has to supply it.
+4. **What is the single "studio is busy" predicate?** Live, on-stage, green-room and screen-share live in four
+   different places today (`S.live?.phase`, a per-frame `stageIds` computation, `S.phase`, `S.local.screen`).
