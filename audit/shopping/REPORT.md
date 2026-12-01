@@ -146,8 +146,12 @@ host from entering the round whose answer they typed.
 10 suites pass locally and in CI: `seat ledger sellvoice auctioneer commerce formats groupbuy drops
 pricegame auction`.
 
-**12 browser suites fail for reasons that predate this branch** — `v5 watch pay store voice e2e feat mod
-twitch round4 round5 google`. CI never ran them before, because the committed lockfile was out of sync and
+**14 browser suites fail for reasons that predate this branch** — `v5 watch pay store voice e2e feat mod
+twitch round4 round5 google hand round`. The first twelve were recorded earlier; `hand` and `round` were not,
+and are added here rather than left to look like new breakage. `hand` was **verified at the merge-base**
+(`66b6cf8`, in a clean worktree with none of this branch's work): it fails there with the identical assertion and
+the identical value — the hand menu offers `Join on camera|Join by voice|Ask in chat` and the suite expects
+`Leave a voice message` among them. `round` is the flaky half of the `e2e`/`round` pair described below. CI never ran them before, because the committed lockfile was out of sync and
 `npm ci` failed with EUSAGE; fixing the lockfile is what made them visible. Recorded on PR #9 as
 [#issuecomment-7274745363](https://github.com/wwwourstudio/Gather-18-1/pull/9#issuecomment-7274745363).
 "Pre-existing" means *not caused by this diff's code*, not *green before*. `e2e` and `round` are a flaky
