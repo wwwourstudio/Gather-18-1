@@ -326,7 +326,9 @@ function render(info) {
   tip.dataset.tip = w.supers ? 'Super chat' : 'Tips aren’t on for this show';
   if (!w.supers && !$('#wTipDock').hidden) closeTipDock();
   else if (w.supers && !$('#wTipDock').hidden) superChat?.syncLive?.();
-  $('#wMic').hidden = true;
+  // Voice questions ride on the chat: the mic shows whenever the chat does, and the host reviews every clip before
+  // anything reaches the stage.
+  $('#wMic').hidden = !info.found || w.chat === false;
   $('#wChatState').textContent = !info.found ? '' : w.chat === false ? 'Chat off' : w.slow ? `Slow · ${w.slow}s` : '';
   $('#wCompose').hidden = !info.found || w.chat === false;
 
@@ -1582,14 +1584,73 @@ createClipStudio({
 // ---------------------------------------------------------------- voice questions
 const VQ = { rec: null, chunks: [], stream: null, t0: 0, timer: null, sr: null, text: '', blob: null, meter: null };
 const MAX_S = 45;
-function voiceOpen() { toast('Microphone access is only enabled inside the studio.'); }
+// Recording helpers. The watch page records with the browser's own MediaRecorder: there is no studio session here,
+// so nothing but the viewer's own microphone is involved.
+const AUDIO_MIME = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+function recOpts() { const m = AUDIO_MIME.find((t) => window.MediaRecorder?.isTypeSupported?.(t)); return m ? { mimeType: m } : {}; }
+function meterOn(stream, sel) {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); an.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.frequencyBinCount);
+    const id = setInterval(() => {
+      an.getByteFrequencyData(buf);
+      let sum = 0; for (const b of buf) sum += b;
+      $(sel).style.width = Math.min(100, Math.round((sum / buf.length) * 1.6)) + '%';
+    }, 100);
+    return { id, ac };
+  } catch { return null; }
+}
+function transcribeOn(onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  try {
+    const sr = new SR();
+    sr.continuous = true; sr.interimResults = true; sr.lang = navigator.language || 'en-US';
+    sr.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; onText(t.trim().slice(0, 400)); };
+    sr.onerror = () => {};
+    sr.start();
+    return sr;
+  } catch { return null; }
+}
+function voiceOpen() {
+  voiceReset(); showErr('#wVoiceErr', '');
+  if (sess?.name && !$('#wVoiceName').value) $('#wVoiceName').value = sess.name;
+  $('#wVoiceDlg').showModal();
+}
 function voiceReset() {
   VQ.blob = null; VQ.text = ''; $('#wRecPlay').hidden = true; $('#wRecPlay').removeAttribute('src');
   $('#wRecText').hidden = true; $('#wRecSend').disabled = true; $('#wRecAgain').hidden = true;
-  $('#wRecTime').textContent = `0:00 / 0:${MAX_S}`; $('#wRecHint').textContent = 'Microphone is disabled on the watch page.'; $('#wRecBtn').classList.remove('on');
+  $('#wRecTime').textContent = `0:00 / 0:${MAX_S}`; $('#wRecHint').textContent = 'Tap the red button and speak.'; $('#wRecBtn').classList.remove('on');
 }
 async function voiceStart() {
-  showErr('#wVoiceErr', 'Microphone access is only enabled inside the studio.');
+  showErr('#wVoiceErr', '');
+  if (!navigator.mediaDevices?.getUserMedia) return showErr('#wVoiceErr', 'This browser cannot record audio.');
+  try {
+    VQ.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    return showErr('#wVoiceErr', 'Microphone blocked. Allow it in your browser, then tap record again.');
+  }
+  // The stream playing on this page would come back in through the microphone, so it is muted while recording and
+  // put back to whatever the viewer had it at (see voiceStopped).
+  const v = W.direct?.video; VQ.wasMuted = v ? v.muted : null; if (v) v.muted = true;
+  VQ.chunks = []; VQ.text = ''; VQ.t0 = Date.now();
+  VQ.rec = new MediaRecorder(VQ.stream, recOpts());
+  VQ.rec.ondataavailable = (e) => { if (e.data?.size) VQ.chunks.push(e.data); };
+  VQ.rec.onstop = voiceStopped;
+  VQ.rec.start(250);
+  $('#wRecBtn').classList.add('on'); $('#wRecBtn').setAttribute('aria-label', 'Stop recording');
+  $('#wRecHint').textContent = 'Recording — tap the button again to stop.';
+  $('#wRecSend').disabled = true; $('#wRecAgain').hidden = true;
+  $('#wRecPlay').hidden = true; $('#wRecPlay').removeAttribute('src');
+  VQ.timer = setInterval(() => {
+    const s = Math.round((Date.now() - VQ.t0) / 1000);
+    $('#wRecTime').textContent = `0:${String(Math.min(s, MAX_S)).padStart(2, '0')} / 0:${MAX_S}`;
+    if (s >= MAX_S) voiceStop();
+  }, 200);
+  VQ.meter = meterOn(VQ.stream, '#wRecLevel');
+  VQ.sr = transcribeOn((t) => { VQ.text = t; const el = $('#wRecText'); el.textContent = t; el.hidden = !t; });
 }
 function voiceStop() { if (VQ.rec?.state === 'recording') VQ.rec.stop(); }
 function voiceStopped() {
