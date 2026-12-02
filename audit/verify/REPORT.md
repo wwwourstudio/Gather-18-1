@@ -510,7 +510,20 @@ dropped frame in someone's live show.
 | 4 | interrupted work resumes; stuck work is abandoned | resumes and is accepted; stuck job → `deadline_missed`, nothing committed | pass |
 | 4 | the GPU path is correct | **not measurable here** — see D8 | partial, stated |
 | — | CI budget | **0.9 s** | pass |
-| — | no new failures against the Phase 0 baseline | full `npm test` re-run; see below | pass |
+| — | no new failures against the Phase 0 baseline | **14 of 39 failed, and the set is the baseline set exactly** | pass |
+
+The regression run, in full: `14 of 39 failed` —
+`hand v5 watch pay store voice e2e feat mod twitch round round4 round5 google`. That is the Phase 0 baseline list,
+item for item, with nothing added and nothing fixed by accident. `verify` and `vclient` both pass inside it. Two
+notes on how it was run, so the number can be trusted: `node_modules` was **empty** in this container, so `npm ci`
+had to run before any browser suite could start at all (the first attempt failed with `server did not answer`,
+which was a missing `@anthropic-ai/sdk`, not a test); and `tests/vclient.test.js` gained one harness check (§5.9
+row ordering) after the full run had already passed `vclient`, so `verify` and `vclient` were re-run on their own
+afterwards — 49 checks and the full Phase 2 suite, both green.
+
+The `test` job on GitHub is **red on `main`'s own head** (`4ac7d49`) and will be red here for the same reason: CI
+runs `npm test`, and `npm test` has not passed on this repository since before this work began. The baseline
+comparison above is the only form of that gate that carries information.
 
 `n = 257` is in the gate rather than `n = 1024` because its Merkle tree has odd levels: a client that duplicated
 the last node instead of promoting it (§5.5) agrees with the verifier at every power of two and disagrees here.
