@@ -105,7 +105,7 @@ worker                                            verifier
   |  ------------------------------------------>     |   RECORD the root. Only now derive the challenge.
   |  <------------------------------------------     |   { nonce, key_id, rounds[], spots[] }
   |                                                   |
-  |  (upload C, chunked, streaming)                   |
+  |  crows   { proto, job_id, from, rows }            |
   |  ------------------------------------------>     |   fold each row into Merkle + the C·r sums
   |                                                   |
   |  copen   { proto, job_id }                        |
@@ -142,6 +142,21 @@ Row `i` of an n×n matrix therefore occupies bytes `[i·n·w, (i+1)·n·w)` wher
 
 `f16in-f32acc` transmits f32 encodings deliberately: it keeps one wire format for both float modes and makes the
 "is this f16-exact?" check a property the verifier tests (§9.2), rather than something the encoding hides.
+
+**The result matrix C is encoded by its *accumulator* type, not its input type.** The table above gives the input
+widths; C's elements are whatever the mode accumulates in:
+
+| mode | C element | bytes/element |
+|---|---|---|
+| `f32` | IEEE-754 binary32, little-endian | 4 |
+| `f16in-f32acc` | IEEE-754 binary32, little-endian | 4 |
+| `int8in-int32acc` | two's-complement signed 32-bit, little-endian | 4 |
+
+So row `i` of C occupies bytes `[i·n·4, (i+1)·n·4)` in every mode, and `−0.0` is normalised to `+0.0` before the
+bytes are hashed (§9.1). An earlier draft of this section tabulated only the input widths, which left C's encoding
+undefined — and the Merkle root is taken over C's row bytes, so two implementations that chose differently would
+disagree on every root while both believing they followed the spec. Phase 4 found this while writing the worker
+client; see `audit/verify/REPORT.md`.
 
 ### 5.3 Merkle leaf
 
@@ -204,7 +219,21 @@ even if their `top` values coincide. A tree over zero rows is undefined; a verif
 `prime` is present and non-null only in `int8in-int32acc`. The r values are **not** transmitted: both sides derive
 them from the challenge (§8), so the challenge stays small and no party can substitute an r.
 
-### 5.9 `copen` result
+### 5.9 `crows` — row upload
+
+```json
+{ "proto": 1, "job_id": "<string>", "from": <int>, "rows": "<base64 of contiguous row bytes>" }
+```
+
+`from` is the index of the first row in this message. The payload is `rows_in_message · n · 4` bytes of C,
+contiguous and in row order, encoded as §5.2. A verifier MUST reject a message whose `from` is not the next row it
+expects, with `stream_aborted`: row order is what the Merkle leaf indices are bound to, and accepting rows out of
+order would let a worker deliver the rows it is confident about first.
+
+Chunking is the worker's choice; a verifier MUST accept any chunking whose rows arrive in order and whose total is
+exactly `n` rows. A worker MUST NOT send a row it has not already committed to.
+
+### 5.10 `copen` result
 
 ```json
 { "proto": 1, "result": "accept" | "reject", "reason": "<string>" }

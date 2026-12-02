@@ -452,3 +452,153 @@ predicted (2/P)·(1/p̄) + … ≈ 5.1e-4, so the model and the measurement agre
 | # | Brief says | Measured | What I did |
 |---|---|---|---|
 | D7 | `u_in = 2⁻¹¹` for `f16in-f32acc` | that value detects **0%** of every error size tested; max honest z 0.000 | Set `u_in = 0` for both float modes in spec and code. The inputs are f16-exact by precondition, so there is no input rounding to budget for. Without this the mode is decorative. |
+
+---
+
+## Phase 4 — the worker client
+
+`public/verify-client.js` (no imports, every browser capability injected) and `tests/vclient.test.js`, registered
+second in `ALL` in `tests/run.js`, after `verify`.
+
+Exports: `PROTO`, `PREC`, `OPT_KEY`, `LIMITS`, `ClientError`, `b64encode`, `b64decode`, `inWidth`, `decodeInput`,
+`encodeRow`, `merkleLeaf`, `merkleRoot`, `cpuRow`, `WGSL_F32`, `pickPath`, `gpuMatmul`, `gpuSelfTest`,
+`createComputeWorker`.
+
+### The two properties the file is built around
+
+**1. The commit cannot disagree with the upload, by construction rather than by care.** `computeRows` returns each
+row's on-wire bytes *and* its leaf hash from one encoding pass, and `runJob` uploads those same `Uint8Array`
+objects. There is no second encoding that could differ from the one that was hashed, and nothing recomputes C
+after the root is sent. A worker that wants to cheat here has to go out of its way; the test that tampers with the
+uploaded bytes does exactly that, and the real verifier answers `root_mismatch`.
+
+**2. The studio always wins.** One predicate, `busy()`, is checked before a job starts and again between every
+slice of one — between CPU rows and between GPU bands alike, through the same `breathe()` call, so there is no path
+that runs for longer than `SLICE_MS` (6 ms) without asking. Work that is interrupted resumes where it stopped; work
+that is interrupted for longer than `ABANDON_MS` is **abandoned before it commits**, so the server reassigns a job
+rather than waiting on a tab that has gone to work on a show.
+
+### The interface Phase 0 said did not exist
+
+Phase 0's open questions 3 and 4 were that nothing in `app.js` reports idle headroom or frame cost, and that
+"is the studio busy" has to be assembled from four unrelated places (`S.live?.phase`, a per-frame `stageIds`
+computation, `S.phase`, `S.local.screen`). This phase does not fix that — it is not this file's to fix — but it
+pins down exactly what the studio must supply, in one place, as two functions:
+
+```
+busy()      → true whenever the tab owes someone a frame: live, on stage, in the green room, sharing a screen,
+              recording or uploading. Computed by the studio, cheap enough to call per slice.
+headroom()  → { idleMs, frameMs }. idleMs is how long the main thread is expected to stay free — 0 when unknown,
+              which stops work rather than guessing. frameMs is the recent worst frame cost in ms, 0 when nothing
+              is drawing.
+```
+
+`idleMs = 0` meaning "stop" rather than "probably fine" is deliberate: the failure mode of guessing wrong is a
+dropped frame in someone's live show.
+
+### Gate
+
+| Gate | Required | Measured | Verdict |
+|---|---|---|---|
+| 4 | an honest client's result is accepted by `lib/verify.js` | 6 of 6 — three modes × n ∈ {64, 257} | pass |
+| 4 | the client's Merkle root equals the verifier's over the same bytes | equal, including an odd level (7 rows) | pass |
+| 4 | a tampered upload is caught | `root_mismatch` | pass |
+| 4 | a self-consistent commit to a wrong C is caught | `round_failed` | pass |
+| 4 | malformed jobs are refused, not coerced | 6 typed refusals asserted on `reason` | pass |
+| 4 | nothing runs without a per-browser opt-in | off by default; `may()` false until `enable(true)` | pass |
+| 4 | nothing runs while the studio is busy | busy, zero idle headroom and a blown frame budget each block | pass |
+| 4 | interrupted work resumes; stuck work is abandoned | resumes and is accepted; stuck job → `deadline_missed`, nothing committed | pass |
+| 4 | the GPU path is correct | **not measurable here** — see D8 | partial, stated |
+| — | CI budget | **0.9 s** | pass |
+| — | no new failures against the Phase 0 baseline | **14 of 39 failed, and the set is the baseline set exactly** | pass |
+
+The regression run, in full: `14 of 39 failed` —
+`hand v5 watch pay store voice e2e feat mod twitch round round4 round5 google`. That is the Phase 0 baseline list,
+item for item, with nothing added and nothing fixed by accident. `verify` and `vclient` both pass inside it. Two
+notes on how it was run, so the number can be trusted: `node_modules` was **empty** in this container, so `npm ci`
+had to run before any browser suite could start at all (the first attempt failed with `server did not answer`,
+which was a missing `@anthropic-ai/sdk`, not a test); and `tests/vclient.test.js` gained one harness check (§5.9
+row ordering) after the full run had already passed `vclient`, so `verify` and `vclient` were re-run on their own
+afterwards — 49 checks and the full Phase 2 suite, both green.
+
+The `test` job on GitHub is **red on `main`'s own head** (`4ac7d49`) and will be red here for the same reason: CI
+runs `npm test`, and `npm test` has not passed on this repository since before this work began. The baseline
+comparison above is the only form of that gate that carries information.
+
+`n = 257` is in the gate rather than `n = 1024` because its Merkle tree has odd levels: a client that duplicated
+the last node instead of promoting it (§5.5) agrees with the verifier at every power of two and disagrees here.
+
+### Two defects found
+
+**The spec did not say how C is encoded.** §5.2 tabulated the *input* element widths per mode and stopped there.
+But the Merkle root is taken over **C's** row bytes, and C's elements are the accumulator type, not the input
+type — f32 in both float modes, int32 in the exact mode. Two implementations reading the old §5.2 could have
+picked different widths for the exact mode (int8? int32?) and disagreed on every root while both believing they
+conformed. `docs/VERIFY.md` §5.2 now has a second table for C, and says row `i` of C occupies
+`[i·n·4, (i+1)·n·4)` in every mode.
+
+**The row upload had no wire format at all.** §4's flow diagram said "(upload C, chunked, streaming)" and no
+section defined a message. Added as §5.9 `crows`, with `from` required to be the next expected row and
+`stream_aborted` on anything else — out-of-order rows would let a worker deliver the rows it is confident about
+first. `copen` moved to §5.10.
+
+Both are holes rather than changes: nothing that conformed to the old text stops conforming. Neither touches a
+defined byte layout, a domain-separation string, the challenge derivation or the tree shape, so `proto` stays at 1
+(§16).
+
+### Deviations added
+
+| # | Brief says | Reality | What I did |
+|---|---|---|---|
+| D8 | the worker computes on the GPU; `f16in-f32acc` packs inputs with `pack2x16float`, `int8in-int32acc` uses `dot4I8Packed` | **No WebGPU in this environment.** Headless Chromium here has no `navigator.gpu` at all (checked with and without `--enable-unsafe-webgpu --use-angle=swiftshader`), and Node has none either. No WGSL written in this phase can be executed, let alone measured. | Shipped **one** shader — plain f32 accumulate, bands of 128 rows — and route both float modes through it; `f16in` inputs are f16-exact by precondition, so an f32 accumulator gives exactly the arithmetic §3.2 describes, and the packing it mentions is a bandwidth optimisation. `int8in-int32acc` stays on the CPU, because its shader needs `dot4I8Packed` and an unverifiable integer shader is the worst case in the whole design: a wrong GPU result does not merely go unpaid, it accumulates the fault pattern that gets a device paused. The packed float and integer shaders are the follow-up, to be written when there is an adapter to run them on. |
+| D9 | — | nothing in the brief or the spec said how C's rows are encoded, and the Merkle root is taken over them | Added the C table to §5.2 and the `crows` format as §5.9. Recorded above. |
+
+### What is and is not proved about the GPU path
+
+This is the one place in this work where the code is ahead of the evidence, so it is worth being exact.
+
+**Proved.** Everything on the host side of the shader, which is where the costly bugs live: A and B reach the
+device row-major and whole, the uniform carries the right `n` and band offset, the bands cover every row exactly
+once (checked at n = 257, which takes three bands of 128/128/1 — a band offset wrong by one row is invisible at any
+n below the band size), and the readback is reassembled in row order. The test's fake device **emulates the shader
+from the bytes it was actually given**, so a host-side packing mistake produces a wrong product and the real
+verifier rejects it. The result of the GPU path, through that fake, is accepted by `lib/verify.js`.
+
+**Not proved.** The WGSL text itself. `WGSL_F32` has never been compiled by a WebGPU implementation.
+
+**What stands in for the missing measurement.** `gpuSelfTest` runs a 48×48 product on both paths the first time a
+device is offered and compares them within a relative tolerance — not bit equality, because a GPU may contract a
+multiply-add into an FMA or sum in a different order, both of which are legitimate f32 accumulation and both of
+which the verifier's bound covers. A device that disagrees, throws, or cannot allocate is dropped for the session
+and the CPU finishes the job; the drop is recorded in `state().gpuRejected` rather than being silent. So the
+untested shader cannot cost a real worker a rejection: either it reproduces a CPU product on first contact, or it
+is never used. Both branches are tested — one with a fake device that computes, one with a fake device that
+throws.
+
+### Decisions inside the implementation
+
+- **`cpuRow` rounds after every multiply-add** (`Math.fround`), because that is what an f32 accumulator does and
+  it is the error the verifier's bound is sized for. Computing the row in f64 would pass the check for the wrong
+  reason — the same trap Phase 3 found in the bounds harness.
+- **The exact mode asserts** that every finished entry is a safe integer inside int32 rather than assuming §3.3's
+  `n ≤ 2¹⁷` bound holds, so a future `n` cannot make that silently false.
+- **Base64 is written out** rather than taken from `btoa` or `Buffer`, so one implementation serves the browser
+  and the Node tests, and the test checks it against Node's own encoder.
+- **Out-of-range `n` is refused, not clamped** (`n_out_of_range`), matching the spec's §9.1 note about the
+  surrounding codebase's clamping `num()` helper.
+- **The opt-in is a per-browser `store` key** (`OPT_KEY = 'compute'`), never account state: consent to lend a
+  machine is given by the machine. `enable(false)` stops a running loop immediately.
+- **The upload is not gated on `busy()`, unlike the arithmetic.** Once the commit is out, the work is already
+  done and already paid for in battery, and an aborted stream costs the worker the whole job — §10.1 allows no
+  partial acceptance and reassigns rather than resumes. A handful of `fetch` calls is also not what drops a frame.
+  It still yields between chunks so the base64 encode never blocks one.
+- **A job is never committed after being abandoned.** The abandon check sits before the commit as well as inside
+  the row loop, and the test asserts the abandoned job sent neither `ccommit` nor `crows`.
+
+### Still open after this phase
+
+1. **Which workload runs on the pool, and who pays for it.** Unchanged, and still first.
+2. **How a signed-out guest reaches the Compute pane** (Phase 0's B1/B2). Unchanged; Phase 10's problem.
+3. **Who supplies `busy()` and `headroom()`.** Now a named two-function interface rather than an open shape, but
+   nothing in `app.js` implements it yet.
+4. **The GPU shaders** — one unverified, two unwritten. Needs an adapter.
