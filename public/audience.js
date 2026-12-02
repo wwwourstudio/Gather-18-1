@@ -121,10 +121,9 @@ export function createAudience(app) {
     if (!item?.id || item.status === 'paying') return;
     const was = S.supers.get(item.id)?.status;
     S.supers.set(item.id, item);
-    if (fresh && item.status === 'pending' && was !== 'pending') {
-      chime?.();
-      toast(`💵 ${money(item.amount)} ${payLabel(item.method)} super chat from ${item.name} — check your ${payLabel(item.method)} and click Confirm & air.`, { ms: 9000 });
-    } else if (fresh && item.auto && item.status === 'confirmed' && was !== 'confirmed') { // paid by card on the watch page: on screen right away
+    // There is no 'pending' status any more: a super chat is paid by card on the page and arrives confirmed. The
+    // branch that used to live here chimed and asked the host to go and check their Venmo.
+    if (fresh && item.auto && item.status === 'confirmed' && was !== 'confirmed') { // paid by card on the watch page: on screen right away
       toast(`💳 ${money(item.amount)} super chat from ${item.name}, paid directly to your Stripe account.`, { ms: 8000 });
       showConfirmedSuper(item);
     }
@@ -332,17 +331,10 @@ export function createAudience(app) {
   }
   function renderSupers() {
     const box = $('#scList'); if (!box) return;
-    const items = [...S.supers.values()].filter((x) => x.status !== 'dismissed').sort((a, b) => {
-      if (a.status === 'pending' && b.status !== 'pending') return -1;
-      if (b.status === 'pending' && a.status !== 'pending') return 1;
-      return b.ts - a.ts;
-    });
+    const items = [...S.supers.values()].filter((x) => x.status !== 'dismissed').sort((a, b) => b.ts - a.ts);
     $('#scEmpty').hidden = !!items.length;
-    const pendingCount = items.filter((x) => x.status === 'pending').length;
     const total = [...S.supers.values()].filter((x) => x.status === 'confirmed' || x.status === 'answered').reduce((s, x) => s + x.amount, 0);
-    $('#scTotal').textContent = pendingCount
-      ? `${pendingCount} to confirm${total ? ` · ${money(total)} confirmed` : ''}`
-      : total ? `${money(total)} confirmed` : '';
+    $('#scTotal').textContent = total ? `${money(total)} paid` : '';
     replaceKids(box, ...items.map((x) => {
       const li = document.createElement('li'); li.className = 'sc-item ' + x.status;
       const top = document.createElement('div'); top.className = 'sc-top';
@@ -350,23 +342,15 @@ export function createAudience(app) {
       const who = document.createElement('b'); who.textContent = x.name;
       const via = document.createElement('small');
       const mLabel = payLabel(x.method);
-      via.textContent = x.status === 'pending'
-        ? `via ${mLabel} · confirm receipt`
-        : x.status === 'answered'
-          ? `via ${mLabel} · answered`
-          : x.auto ? `paid by ${mLabel}` : `confirmed via ${mLabel}`;
+      via.textContent = x.status === 'answered' ? `via ${mLabel} · answered` : `paid by ${mLabel}`;
       top.append(amt, who, via);
       const txt = document.createElement('p'); txt.textContent = x.text || '(no message)';
       const row = document.createElement('div'); row.className = 'row';
       const btn = (t, cls, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = t; b.onclick = () => superAct(x, act); return b; };
-      if (x.status === 'pending') {
-        row.append(btn('Confirm & air', 'primary', 'confirm'), btn('Dismiss', 'ghost', 'dismiss'));
-      } else {
-        if (x.status === 'confirmed') row.append(btn('Answered', '', 'answered'));
-        const vb = (t, cls, onAir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = t; b.onclick = () => playScVoice(x, onAir); return b; };
-        if (x.voice) row.append(vb(`▶ Voice ${x.voice}s`, 'ghost', false), vb('Play on air', '', true));
-        const r = document.createElement('button'); r.type = 'button'; r.className = 'btn sm ghost'; r.textContent = 'Replay alert'; r.onclick = () => superAlert(x); row.append(r);
-      }
+      if (x.status === 'confirmed') row.append(btn('Answered', '', 'answered'));
+      const vb = (t, cls, onAir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = t; b.onclick = () => playScVoice(x, onAir); return b; };
+      if (x.voice) row.append(vb(`▶ Voice ${x.voice}s`, 'ghost', false), vb('Play on air', '', true));
+      const r = document.createElement('button'); r.type = 'button'; r.className = 'btn sm ghost'; r.textContent = 'Replay alert'; r.onclick = () => superAlert(x); row.append(r);
       li.append(top, txt, row);
       return li;
     }));
@@ -640,14 +624,13 @@ export function createAudience(app) {
           payFieldErr[p.id] = '';
           delete payDraft[p.id];
           payEditOpen.delete(p.id);
-          // Connecting your first payout account also auto-enables "Take Super Chats & tips" so it works in one flow
-          const hasAnyBefore = activeDirectMethods(watchCfg()).length > 0 || CARD.ready;
-          const nextPatch = { pay: { [p.id]: cleanVal }, payOn: { [p.id]: true } };
-          if (!hasAnyBefore && !watchCfg().supers) nextPatch.supers = true;
-          setWatch(nextPatch);
+          // Saving a handle no longer switches "Take Super Chats & tips" on. It used to, which read as "money is
+          // now on" -- but paying on the page is card only, so a handle here cannot make a super chat payable. It
+          // gives the host a tip card and a QR code for the stage, and that is what the toast says.
+          setWatch({ pay: { [p.id]: cleanVal }, payOn: { [p.id]: true } });
           syncTipStore(p.id, p.id === 'stripe' ? cleanVal : p.display(cleanVal));
           renderDirectPayouts(true);
-          toast(`${p.name} connected! Payments go straight to ${p.display(cleanVal)}.`);
+          toast(`${p.name} saved: ${p.display(cleanVal)}. Put it on stage as a tip card or QR code from Layouts.`);
         };
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
         const connectBtn = document.createElement('button');
@@ -737,22 +720,31 @@ export function createAudience(app) {
     if (CARD.keyError) return CARD.keyError;
     if (CARD.hasSecret && !CARD.hasPublishable) return 'STRIPE_SECRET_KEY is set, but STRIPE_PUBLISHABLE_KEY is missing.';
     if (!CARD.hasSecret && CARD.hasPublishable) return 'STRIPE_PUBLISHABLE_KEY is set, but STRIPE_SECRET_KEY is missing.';
-    return 'Optional: not enabled on this server. You can still take Stripe, PayPal, Venmo, Cash App & more directly above.';
+    return 'Not enabled on this server yet: the site owner sets STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY. Until then nobody can pay on the page.';
   }
+  /**
+   * The Get paid copy.
+   *
+   * Paying on the page is card-only, so only a connected-and-ready Stripe account can make super chats, tips in
+   * chat or bounties live. A Venmo or Cash App handle is not a second route to the same thing -- it drives an
+   * on-stage tip card or QR code, and it is counted under Tips & QR, where it belongs. This used to add the
+   * handles up with Stripe into one "payout accounts" number, which told a host their super chats were live when
+   * no viewer could pay for one.
+   */
   function syncPayStatusCopy() {
     const cfg = watchCfg();
     const direct = activeDirectMethods(cfg);
-    const totalMethods = direct.length + (CARD.ready ? 1 : 0);
-    const hasAny = totalMethods > 0;
+    const onPage = !!CARD.ready;
     const bountiesOn = cfg.bounties !== false;
     renderPaySteps();
     const chBox = $('#wpPayChannels');
     if (chBox) {
       const stageTips = (S.state.elements || []).filter((e) => e.type === 'tip' && !e.hidden).length;
+      const onStage = direct.length + stageTips;
       const rows = [
-        ['Super Chats', cfg.supers && hasAny ? 'Live · Direct' : hasAny ? 'Off' : 'Connect account', !!(cfg.supers && hasAny)],
-        ['Tips & QR', hasAny || stageTips > 0 ? `${Math.max(totalMethods, stageTips)} ready` : 'Connect account', hasAny || stageTips > 0],
-        ['Bounties', cfg.supers && hasAny && bountiesOn ? 'Live · Direct' : !bountiesOn ? 'Paused' : hasAny ? 'Off' : 'Connect account', !!(cfg.supers && hasAny && bountiesOn)],
+        ['Super Chats', cfg.supers && onPage ? 'Live · Card' : onPage ? 'Off' : 'Connect Stripe', !!(cfg.supers && onPage)],
+        ['Tips & QR', onStage > 0 ? `${onStage} on stage` : 'Add a link', onStage > 0],
+        ['Bounties', cfg.supers && onPage && bountiesOn ? 'Live · Card' : !bountiesOn ? 'Paused' : onPage ? 'Off' : 'Connect Stripe', !!(cfg.supers && onPage && bountiesOn)],
       ];
       replaceKids(chBox, ...rows.map(([label, val, live]) => {
         const d = document.createElement('div');
@@ -766,23 +758,18 @@ export function createAudience(app) {
     const stateEl = $('#wpSupersState');
     const statusEl = $('#wpPayStatus');
     if (stateEl) {
-      stateEl.textContent = cfg.supers && hasAny
-        ? `Live · ${totalMethods} ${totalMethods === 1 ? 'account' : 'accounts'}`
-        : hasAny
-          ? 'Ready (off)'
-          : 'Connect account';
+      stateEl.textContent = cfg.supers && onPage ? 'Live · Card' : onPage ? 'Ready (off)' : 'Connect Stripe';
     }
     if (statusEl) {
-      if (cfg.supers && hasAny) {
-        const names = [...(CARD.ready ? ['Stripe Express'] : []), ...direct.map((p) => p.name)];
+      if (cfg.supers && onPage) {
         const streams = bountiesOn ? 'Super Chats, tips & bounties' : 'Super Chats & tips';
-        statusEl.textContent = `Live: ${streams} route directly to your ${names.join(', ')} account${names.length === 1 ? '' : 's'}.`;
-      } else if (hasAny) {
-        statusEl.textContent = 'Your payout account is connected. Turn on “Take Super Chats & tips” to show the green $ button in chat.';
+        statusEl.textContent = `Live: ${streams} are paid by card on the watch page and go straight to your Stripe account.`;
+      } else if (onPage) {
+        statusEl.textContent = 'Your Stripe account is connected. Turn on “Take Super Chats & tips” to show the green $ button in chat.';
       } else if (cfg.supers) {
-        statusEl.textContent = 'Super Chats are switched on — approve and connect at least one payout account above so viewers see the green $ button.';
+        statusEl.textContent = 'Super Chats are switched on — connect your Stripe account above so viewers see the green $ button. Paying on the page is card only.';
       } else {
-        statusEl.textContent = 'Approve and connect Stripe, PayPal, Venmo, Cash App or another account above so viewer payments go straight to you.';
+        statusEl.textContent = 'Connect your Stripe account above to take Super Chats and tips by card. Venmo, Cash App and the rest still work as a tip card or QR code on stage.';
       }
     }
     const expSub = $('#wpExpressSub');
@@ -791,7 +778,7 @@ export function createAudience(app) {
         ? 'Connected · Card, Apple Pay & Google Pay auto-confirm in chat'
         : CARD.available
           ? 'Available · Connect Stripe Express for automatic in-chat confirmation'
-          : 'Optional server upgrade · Direct Stripe Payment Links work above right now';
+          : 'Waiting on the site owner\u2019s Stripe keys \u00b7 nobody can pay on the page until they are set';
     }
   }
   async function cardStatus(force = false) {
@@ -835,25 +822,23 @@ export function createAudience(app) {
   function renderPaySteps() {
     const ol = $('#wpPaySteps'); if (!ol) return;
     const cfg = watchCfg();
-    const direct = activeDirectMethods(cfg);
-    const hasPayout = direct.length > 0 || CARD.ready;
-    const liveReady = hasPayout && !!cfg.supers;
-    const names = [...(CARD.ready ? ['Stripe Express'] : []), ...direct.map((p) => p.name)];
+    const onPage = !!CARD.ready;
+    const liveReady = onPage && !!cfg.supers;
     const steps = [
       [
-        hasPayout,
-        'Approve & connect your payout account',
-        hasPayout
-          ? `Connected: ${names.join(', ')} — 100% goes straight to you`
-          : 'Click Approve on Stripe, PayPal, Venmo, Cash App or another provider below and connect your account',
+        onPage,
+        'Connect your Stripe account',
+        onPage
+          ? 'Connected — card, Apple Pay and Google Pay, 100% straight to you'
+          : 'Connect Stripe below. Paying on the page is card only, so this is the step that switches money on',
       ],
       [
         liveReady,
         'Super chats live in chat',
         liveReady
-          ? 'Live — viewers see the green $ button and pay directly into your account'
+          ? 'Live — viewers see the green $ button and pay by card into your account'
           : cfg.supers
-            ? 'Toggle is on — connect at least one payout account above to go live'
+            ? 'Toggle is on — connect Stripe above to go live'
             : 'Turn on “Take super chats” below',
       ],
     ];
