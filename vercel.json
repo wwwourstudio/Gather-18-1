@@ -34,6 +34,18 @@
       "headers": [
         { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), display-capture=(self)" }
       ]
+    },
+    {
+      "source": "/w/(.*)",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(self)" }
+      ]
+    },
+    {
+      "source": "/watch.html",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(self)" }
+      ]
     }
   ]
 }

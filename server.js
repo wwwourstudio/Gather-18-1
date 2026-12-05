@@ -135,9 +135,14 @@ function serveStaticFile(req, res, u, relPath) {
       : 'public, max-age=86400';
 
   const isStudioPath = u.pathname.startsWith('/s/') || u.pathname.startsWith('/c/');
+  // The watch page records voice questions and voice messages on super chats, so it needs the microphone -- but
+  // never the camera: a viewer is never on video from here. Everywhere else both stay off.
+  const isWatchPath = u.pathname.startsWith('/w/') || u.pathname === '/watch.html';
   const permissionsPolicy = isStudioPath
     ? 'camera=(self), microphone=(self), display-capture=(self)'
-    : 'camera=(), microphone=()';
+    : isWatchPath
+      ? 'camera=(), microphone=(self)'
+      : 'camera=(), microphone=()';
 
   const baseHeaders = {
     'Content-Type': entry.contentType,

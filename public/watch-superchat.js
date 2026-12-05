@@ -163,7 +163,7 @@ export function createSuperChat(app) {
     })());
     renderMethodsUI(methods);
     $('#wTipSub').textContent = `100% paid straight to ${W.info?.host?.name || 'the streamer'}`;
-    $('#wTipRec').hidden = true;
+    $('#wTipRec').hidden = false;
     const bountiesAllowed = w.bounties !== false;
     if ($('#wBountyWrap')) $('#wBountyWrap').hidden = !bountiesAllowed;
     if (!bountiesAllowed && $('#wBounty')) {
@@ -256,16 +256,47 @@ export function createSuperChat(app) {
 
   // ---- voice message attached to a super chat (up to 20 s)
   const TV = { rec: null, chunks: [], stream: null, t0: 0, timer: null, blob: null, data: '', dur: 0 };
+  const MAX_TV = 20;
+  const TV_MIME = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
   async function tipRecStart() {
-    showErr('#wTipErr', 'Microphone access is only enabled inside the studio.');
+    showErr('#wTipErr', '');
+    if (!navigator.mediaDevices?.getUserMedia) return showErr('#wTipErr', 'This browser cannot record audio.');
+    try {
+      TV.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch {
+      return showErr('#wTipErr', 'Microphone blocked. Allow it in your browser, then tap record again.');
+    }
+    TV.chunks = []; TV.t0 = Date.now();
+    const mime = TV_MIME.find((t) => window.MediaRecorder?.isTypeSupported?.(t));
+    TV.rec = new MediaRecorder(TV.stream, mime ? { mimeType: mime } : {});
+    TV.rec.ondataavailable = (e) => { if (e.data?.size) TV.chunks.push(e.data); };
+    TV.rec.onstop = tipRecStopped;
+    TV.rec.start(250);
+    $('#wTipRec').classList.add('on');
+    $('#wTipRecLabel').textContent = 'Recording — tap to stop';
+    TV.timer = setInterval(() => {
+      const s = Math.round((Date.now() - TV.t0) / 1000);
+      $('#wTipRecTime').textContent = `0:${String(Math.min(s, MAX_TV)).padStart(2, '0')} / 0:${MAX_TV}`;
+      if (s >= MAX_TV) TV.rec?.stop();
+    }, 200);
   }
   async function tipRecStopped() {
     clearInterval(TV.timer); TV.stream?.getTracks().forEach((t) => t.stop()); TV.stream = null;
     $('#wTipRec').classList.remove('on');
+    TV.dur = Math.round((Date.now() - TV.t0) / 1000);
+    TV.blob = new Blob(TV.chunks, { type: (TV.rec.mimeType || 'audio/webm').split(';')[0] });
+    if (TV.dur < 1) { showErr('#wTipErr', 'That was too short to send.'); return tipRecClear(); }
+    // The super chat carries the clip in its own body, so it has to be a data URL by the time Pay is tapped.
+    TV.data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(TV.blob); });
+    $('#wTipRecPlay').src = URL.createObjectURL(TV.blob); $('#wTipRecPlay').hidden = false;
+    $('#wTipRecX').hidden = false;
+    $('#wTipRecLabel').textContent = 'Voice message ready';
+    $('#wTipRecTime').textContent = `${TV.dur}s`;
+    tipSync();
   }
   function tipRecClear() {
     TV.blob = null; TV.data = ''; TV.dur = 0;
-    $('#wTipRecPlay').hidden = true; $('#wTipRecPlay').removeAttribute('src'); $('#wTipRecX').hidden = true; $('#wTipRec').hidden = true;
+    $('#wTipRecPlay').hidden = true; $('#wTipRecPlay').removeAttribute('src'); $('#wTipRecX').hidden = true; $('#wTipRec').classList.remove('on');
     $('#wTipRecLabel').textContent = 'Add a voice message'; $('#wTipRecTime').textContent = 'up to 20 s';
     tipSync();
   }
