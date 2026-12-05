@@ -2045,8 +2045,32 @@ function initGamingPanel(api) {
 
   let running = false, elapsed = 0, startedAt = 0, raf = 0;
   const splits = [];
+  /**
+   * The same HUD the stage draws, for the watch page's game strip. The ticking clock is sent as the
+   * elapsed total plus whether it is running, so a viewer's page can count on its own between feeds
+   * instead of the studio pushing state ten times a second.
+   */
+  let lastPublished = '';
+  const publishHud = (force = false) => {
+    if (!api.isHost?.() || (api.getState?.()?.streamType || 'live') !== 'gamer') return;
+    const ms = running ? elapsed + (performance.now() - startedAt) : elapsed;
+    const called = (api.getWatchRoom?.()?.queue || []).find((x) => x.status === 'called');
+    const out = {
+      on: !!hud.on, game: hud.game || '', mode: hud.mode || '',
+      wins: hud.wins | 0, losses: hud.losses | 0, kills: hud.kills | 0, deaths: hud.deaths | 0,
+      running, elapsedMs: Math.round(ms),
+      playing: called?.name || api.getMyName?.() || '',
+    };
+    const key = JSON.stringify({ ...out, elapsedMs: 0 });
+    if (!force && key === lastPublished) return; // the clock alone re-publishes on its own slow timer
+    lastPublished = key;
+    api.setStage?.({ gamerHud: out });
+  };
+  // While the clock runs, refresh it every few seconds so a viewer's extrapolation never drifts far.
+  setInterval(() => { if (running) publishHud(true); }, 5000);
   const syncHud = () => {
     store.set('gamerHud', { on: hud.on, game: hud.game, mode: hud.mode, wins: hud.wins, losses: hud.losses, kills: hud.kills, deaths: hud.deaths });
+    publishHud();
     if ($('#gmHudOn')) $('#gmHudOn').checked = !!hud.on;
     if ($('#gmGameTitle') && document.activeElement !== $('#gmGameTitle')) $('#gmGameTitle').value = hud.game || '';
     if ($('#gmGameMode') && document.activeElement !== $('#gmGameMode')) $('#gmGameMode').value = hud.mode || '';
@@ -2088,11 +2112,13 @@ function initGamingPanel(api) {
       cancelAnimationFrame(raf);
       $('#gmTimerToggle').textContent = 'Resume';
       tickTimer();
+      publishHud(true);
     } else {
       startedAt = performance.now();
       running = true;
       $('#gmTimerToggle').textContent = 'Pause';
       tickTimer();
+      publishHud(true);
     }
   });
   $('#gmTimerSplit')?.addEventListener('click', () => {
@@ -2108,17 +2134,126 @@ function initGamingPanel(api) {
   });
   $('#gmTimerReset')?.addEventListener('click', () => {
     running = false; elapsed = 0; cancelAnimationFrame(raf);
+    publishHud(true);
     splits.length = 0;
     if ($('#gmTimerToggle')) $('#gmTimerToggle').textContent = 'Start';
     if ($('#gmSplits')) { $('#gmSplits').hidden = true; $('#gmSplits').innerHTML = ''; }
     tickTimer();
   });
 
+  // ---------------------------------------------------------------- Add your game
+  // Three ways a game reaches the stage: the game's own window, a capture card (a console on HDMI), or a
+  // cloud-gaming tab. All three land as the stage's presentation, which is what Game + facecam expects.
+  const SRC_LABEL = { window: 'Game window', card: 'Capture card', tab: 'Cloud gaming tab' };
+  function syncGameSource() {
+    const src = api.gameSource?.() || '';
+    const state = $('#gmSourceState'), stop = $('#gmSourceStop');
+    if (state) state.textContent = src ? `${SRC_LABEL[src] || 'Game'} · 60 fps` : 'no game source yet';
+    if (stop) stop.hidden = !src;
+    for (const b of $$('#gmSourceActions [data-gmsrc]')) {
+      if (b.dataset.gmsrc === 'stop') continue;
+      b.classList.toggle('on', b.dataset.gmsrc === src);
+      b.setAttribute('aria-pressed', String(b.dataset.gmsrc === src));
+    }
+    const hint = $('#gmSourceHint');
+    if (hint) hint.textContent = src === 'card'
+      ? 'A console that shows a black picture is HDCP: on a PS5 turn it off in Settings → System → HDMI.'
+      : src === 'tab'
+        ? 'Tick “share tab audio” in the picker so the game’s sound goes out with it.'
+        : 'PS5: turn off HDCP in Settings → System → HDMI.';
+  }
+  window.__gatherGameSrcChange = () => { syncGameSource(); syncPerf(); };
+
+  async function openCardPicker() {
+    const box = $('#gmCardPick'), sel = $('#gmCardSelect');
+    if (!box || !sel) return;
+    let list = await (api.listVideoInputs?.() || Promise.resolve([]));
+    // Before the first permission prompt the browser hands back unnamed devices; ask once, then re-read.
+    if (!list.length || list.every((d) => !d.label)) {
+      try { (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach((t) => t.stop()); } catch {}
+      list = await (api.listVideoInputs?.() || Promise.resolve([]));
+    }
+    sel.replaceChildren(...(list.length ? list : [{ id: '', label: 'Default camera' }]).map((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.id; o.textContent = d.label || `Video input ${i + 1}`;
+      return o;
+    }));
+    box.hidden = false;
+    sel.focus();
+  }
+  $('#gmCardCancel')?.addEventListener('click', () => { $('#gmCardPick').hidden = true; });
+  $('#gmCardGo')?.addEventListener('click', async () => {
+    $('#gmCardPick').hidden = true;
+    await api.presentCaptureCard?.($('#gmCardSelect')?.value || '');
+    syncGameSource();
+  });
+  $('#gmSourceActions')?.addEventListener('click', async (e) => {
+    const kind = e.target.closest('[data-gmsrc]')?.dataset.gmsrc;
+    if (!kind) return;
+    if (kind === 'stop') { api.stopGameSource?.(); syncGameSource(); return; }
+    if (kind === 'card') return openCardPicker();
+    if (kind === 'window') await api.presentGame?.();
+    if (kind === 'tab') await api.presentCloudTab?.();
+    syncGameSource();
+  });
+
+  // ---------------------------------------------------------------- Performance
+  const LIMIT_TEXT = {
+    none: 'Keeping up',
+    cpu: 'Holding back: this machine is busy',
+    bandwidth: 'Holding back: the upload is tight',
+    other: 'Holding back',
+  };
+  function syncPerf() {
+    const p = api.getPerf?.() || {};
+    const src = api.gameSource?.() || '';
+    const fpsEl = $('#gmPerfFps'), dropEl = $('#gmPerfDrop'), limEl = $('#gmPerfLimit'), stateEl = $('#gmPerfState');
+    const target = src ? 60 : 30;
+    const out = p.encoding ? p.encFps : p.fps;
+    if (fpsEl) fpsEl.textContent = out ? `${out} / ${target} fps` : '—';
+    fpsEl?.closest('.gm-perf-cell')?.classList.toggle('warn', !!out && out < target * 0.8);
+    if (dropEl) dropEl.textContent = p.encoding ? String(p.dropped || 0) : '—';
+    dropEl?.closest('.gm-perf-cell')?.classList.toggle('warn', (p.dropped || 0) > 60);
+    if (limEl) limEl.textContent = p.encoding ? (LIMIT_TEXT[p.limit] || LIMIT_TEXT.other) : 'Nothing going out yet';
+    limEl?.closest('.gm-perf-cell')?.classList.toggle('warn', p.encoding && p.limit && p.limit !== 'none');
+    if (stateEl) stateEl.textContent = p.encoding ? `${out || 0} fps out` : src ? 'game on, nothing going out' : 'idle';
+  }
+  const gameFirstEl = $('#gmGameFirst');
+  if (gameFirstEl) {
+    gameFirstEl.checked = api.getGameFirst?.() !== false;
+    gameFirstEl.addEventListener('change', (e) => {
+      api.setGameFirst?.(e.target.checked);
+      api.toast?.(e.target.checked ? 'Game first: the studio’s extras step back while a game is on.' : 'Game first off: camera effects and the room glow run at full rate.');
+    });
+  }
+
+  // ---------------------------------------------------------------- Game & mic audio
+  const duckEl = $('#gmDuckGame');
+  if (duckEl) {
+    duckEl.checked = api.getDuckGame?.() !== false;
+    duckEl.addEventListener('change', (e) => api.setDuckGame?.(e.target.checked));
+  }
+  function syncLevels() {
+    const l = api.getAudioLevels?.() || {};
+    const g = $('#gmGameLevel'), m = $('#gmMicLevel'), hint = $('#gmAudioHint');
+    if (g) g.style.width = Math.min(100, (l.game || 0) * 400) + '%';
+    if (m) m.style.width = Math.min(100, (l.mic || 0) * 400) + '%';
+    if (hint) hint.hidden = !!l.hasGame;
+  }
+
+  // One timer for the three strips: they all read state the studio already keeps.
+  setInterval(() => {
+    if (panel.hidden) return;
+    syncGameSource();
+    syncPerf();
+    syncLevels();
+  }, 500);
+
   // Quick gamer stream actions
   $('#gmQuickActions')?.addEventListener('click', (e) => {
     const act = e.target.closest('[data-gm]')?.dataset.gm;
     if (!act) return;
-    if (act === 'share-game') api.triggerShareGame?.();
+    if (act === 'share-game') { api.presentGame?.(); syncGameSource(); }
     if (act === 'replay') api.triggerReplay?.();
     if (act === 'clip') api.triggerClip?.();
     if (act === 'predict') {
@@ -2181,6 +2316,8 @@ function initGamingPanel(api) {
   });
 
   syncHud();
+  syncGameSource();
+  syncPerf();
 }
 
 // ---------------------------------------------------------------- 11. GREEN ROOM GUEST READY CHECKLIST
@@ -3165,7 +3302,11 @@ function initSceneAi(api) {
     const chosen = targetShareStart.value || cfg.shareStartTarget;
     if (chosen) return chosen;
     const list = api.getSceneList?.() || [];
-    if (streamType === 'gaming' && list.some((s) => s.id === 'game')) return 'game';
+    // A gaming show cuts to Game + facecam, not to the generic presentation scene.
+    if (streamType === 'gamer') {
+      const game = list.find((s) => s.id === 'p-game' || s.id === 'game');
+      if (game) return game.id;
+    }
     return list.find((s) => /present|slides|screen/.test(s.id))?.id || list[0]?.id || '';
   };
 
@@ -3436,7 +3577,7 @@ function initMultiCamPreview(api) {
       case 'live': api.toggleGoLive?.(); break;
       case 'captions': api.toggleCaptions?.(); break;
       case 'clip': api.triggerClip?.(); break;
-      case 'scene': if (payload?.id) api.applySceneById?.(String(payload.id)); break;
+      case 'scene': if (payload?.id) api.applySceneById?.(String(payload.id), true); break;
       case 'stage': if (payload?.id) api.toggleStage?.(String(payload.id)); break;
       case 'mute': if (payload?.id) api.mutePeer?.(String(payload.id)); break;
       case 'banner':
@@ -3889,6 +4030,92 @@ function initMultiCamPreview(api) {
     }
   }
 
+  // ---------------------------------------------------------------- Gaming view
+  // On a gaming show the host's eyes are on the game, not the studio. This section carries the four
+  // things that can't wait — the line, the open prediction, the room's hype and Clip that — and every
+  // button calls the same function the Gaming panel's own button does (app.js queueCallNext,
+  // queuePass, pollLock, pollResolve, triggerClip). Nothing here re-implements an action.
+  const gmSec = $('#ctrlGaming');
+  function gamingOn() { return (api.getState?.()?.streamType || 'live') === 'gamer'; }
+  function renderGaming() {
+    if (!gmSec) return;
+    gmSec.hidden = !gamingOn();
+    if (gmSec.hidden) return;
+    const room = api.getWatchRoom?.() || {};
+
+    const hype = Number(room.hype) || 0;
+    $('#ctrlGmHype').textContent = `Hype ${hype}%`;
+    $('#ctrlGmHypeBar').style.width = hype + '%';
+
+    const waiting = (room.queue || []).filter((x) => x.status !== 'called');
+    const next = waiting[0];
+    $('#ctrlGmQueueName').textContent = next ? `${next.name}${next.tag ? ` · ${next.tag}` : ''}` : 'Nobody waiting';
+    $('#ctrlGmQueueMeta').textContent = waiting.length ? `${waiting.length} in line` : 'line empty';
+    $('#ctrlGmQueueBlock').classList.toggle('is-off', !next);
+    $('#ctrlGmCall').disabled = !next;
+    $('#ctrlGmPass').disabled = !next;
+
+    const p = room.poll;
+    $('#ctrlGmPollBlock').classList.toggle('is-off', !p);
+    $('#ctrlGmPollKind').textContent = p?.kind === 'predict' ? 'Prediction' : 'Poll';
+    $('#ctrlGmPollQ').textContent = p?.q || 'No prediction open';
+    const total = (p?.counts || []).reduce((a, b) => a + b, 0);
+    $('#ctrlGmPollMeta').textContent = !p ? '' : p.open ? `open · ${total} vote${total === 1 ? '' : 's'}` : p.answer >= 0 ? 'settled' : 'closed · pick a winner';
+    $('#ctrlGmLock').disabled = !p?.open;
+    $('#ctrlGmLock').textContent = p && !p.open && p.answer < 0 ? 'Pick a winner' : 'Lock';
+    $('#ctrlGmLock').append(Object.assign(document.createElement('kbd'), { textContent: 'L' }));
+    const optsBox = $('#ctrlGmPollOpts');
+    const optKey = JSON.stringify([p?.q || '', p?.opts || [], p?.counts || [], p?.answer ?? -1, !!p?.open]);
+    if (optsBox.dataset.k !== optKey) {
+      optsBox.dataset.k = optKey;
+      optsBox.replaceChildren(...(p?.opts || []).map((o, i) => {
+        const n = (p.counts || [])[i] || 0, pct = total ? Math.round((n / total) * 100) : 0;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cgm-opt' + (p.answer === i ? ' is-winner' : '');
+        b.disabled = p.kind !== 'predict' || p.answer >= 0;
+        b.title = p.kind === 'predict' ? `Resolve with “${o}” (${i + 1})` : o;
+        const bar = document.createElement('i'); bar.style.width = pct + '%';
+        b.append(bar, Object.assign(document.createElement('span'), { textContent: `${i + 1}. ${o}` }), Object.assign(document.createElement('b'), { textContent: `${pct}%` }));
+        b.onclick = () => { api.pollResolve?.(i); renderGaming(); };
+        return b;
+      }));
+    }
+
+    const chat = room.chat || [];
+    const chatKey = JSON.stringify(chat.map((m) => m.id || m.ts));
+    const chatBox = $('#ctrlGmChat');
+    if (chatBox.dataset.k !== chatKey) {
+      chatBox.dataset.k = chatKey;
+      chatBox.replaceChildren(...(chat.length ? chat.slice(-4).map((m) => {
+        const li = document.createElement('li');
+        li.append(Object.assign(document.createElement('b'), { textContent: m.name || 'Viewer' }), document.createTextNode(m.text || ''));
+        return li;
+      }) : [Object.assign(document.createElement('li'), { className: 'empty', textContent: 'The watch room is quiet.' })]));
+    }
+  }
+  $('#ctrlGmCall')?.addEventListener('click', () => { api.queueCallNext?.(); renderGaming(); });
+  $('#ctrlGmPass')?.addEventListener('click', () => { api.queuePass?.(); renderGaming(); });
+  $('#ctrlGmLock')?.addEventListener('click', () => { api.pollLock?.(); renderGaming(); });
+  $('#ctrlGmClip')?.addEventListener('click', () => { api.triggerClip?.(); });
+  /** The same four actions from the keyboard, while the controller (docked, floating or PiP) has focus. */
+  function gamingKey(ev) {
+    if (!gamingOn() || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const t = ev.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+    const k = String(ev.key || '').toLowerCase();
+    const room = api.getWatchRoom?.() || {};
+    if (k === 'n') { api.queueCallNext?.(); }
+    else if (k === 'p') { api.queuePass?.(); }
+    else if (k === 'l') { api.pollLock?.(); }
+    else if (k === 'c') { api.triggerClip?.(); }
+    else if (/^[1-4]$/.test(k) && room.poll?.kind === 'predict' && room.poll.answer < 0) { api.pollResolve?.(Number(k) - 1); }
+    else return;
+    ev.preventDefault();
+    renderGaming();
+  }
+  deck.addEventListener('keydown', gamingKey);
+
   function renderController() {
     updateCompanionHref();
     ensureBroadcastChannel();
@@ -3897,6 +4124,7 @@ function initMultiCamPreview(api) {
     renderSuperBar();
     renderTicker(0);
     renderAiDirector();
+    renderGaming();
     renderMultiCam();
     renderScenes();
     renderPendingSupers();
@@ -3915,6 +4143,7 @@ function initMultiCamPreview(api) {
     }
     renderSuperBar();
     renderAiDirector();
+    renderGaming();
     broadcastSnapshot(false);
   }
 
@@ -4136,6 +4365,8 @@ function initMultiCamPreview(api) {
       padStyle.textContent = 'html,body{margin:0;padding:0;min-height:100vh;background:var(--bg,#0b1020);color:var(--ink,#f1f5f9);overflow-y:auto;}body{padding:12px;box-sizing:border-box;}';
       w.document.head.append(padStyle);
       w.document.body.append(deck);
+      // The keyboard shortcuts work wherever the window's focus is, not only on a button in the deck.
+      w.document.addEventListener('keydown', gamingKey);
       replayDeckVideos();
       if (poppedNote) poppedNote.hidden = false;
       if (poppedMsg) poppedMsg.textContent = 'Controller is popped out in an OS always-on-top window.';

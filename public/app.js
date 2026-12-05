@@ -1,6 +1,7 @@
 import { createAudioChain, createVideoFx, needsProcessing } from './fx.js';
 import { initPanels, refreshSections } from './panels.js';
 import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
+import { hypeReading } from './hype.js';
 import { TIERS, tierOf, drawOrder, isSystem, ensureSystem, blockerFor, snapMove, snapResize, resolve, SAFE, GRID, PRESETS, materialize } from './layout.js';
 import { createNotifier } from './notify.js';
 import { drawThemedFeatured, drawPurchaseAlert, drawShopDropBadge, drawVoiceOnAir, drawGoalConfetti, drawCountdownScreen, drawSponsorCard } from './stage-theme.js';
@@ -141,7 +142,7 @@ const S = {
   id: null, tok: null, studio: null, host: null, short: '', shortInvite: '', phase: 'offline', // offline | connecting | online | reconnecting
   name: store.get('name', ''),
   prefs: { startMic: store.get('startMic', true), startCam: store.get('startCam', true), camId: store.get('camId', ''), micId: store.get('micId', ''), quality: store.get('quality', '720'), noise: store.get('noise', true) },
-  local: { audio: null, cam: null, screen: null, micOn: isStudioRoute() ? store.get('startMic', true) : false, camOn: isStudioRoute() ? store.get('startCam', true) : false, hand: false, autoMuted: false, camError: '', joinedAt: 0 },
+  local: { audio: null, cam: null, screen: null, micOn: isStudioRoute() ? store.get('startMic', true) : false, camOn: isStudioRoute() ? store.get('startCam', true) : false, hand: false, autoMuted: false, camError: '', joinedAt: 0, gameSrc: '' },
   peers: new Map(),
   state: localState(),
   iceServers: [],
@@ -183,7 +184,7 @@ const isHost = () => !S.studio || S.host === S.id;
 const myId = () => S.id || 'me';
 const WATCH_DEFAULTS = {
   chat: true, supers: false, bounties: true, join: false, queue: false, voice: true, badge: true, direct: true, cap: 6, slow: 0, min: 2,
-  about: '', pin: '', lobby: '', rig: '', goal: { label: '', target: 0 }, reactsOnStream: true, links: [],
+  about: '', pin: '', lobby: '', rig: '', goal: { label: '', target: 0 }, reactsOnStream: true, links: [], turnAvg: 0,
   pay: { stripe: '', paypal: '', venmo: '', cashapp: '', kofi: '', patreon: '', bmc: '' },
   payOn: { stripe: false, paypal: false, venmo: false, cashapp: false, kofi: false, patreon: false, bmc: false },
 };
@@ -298,15 +299,45 @@ function meter(track) {
     dispose() { try { src.disconnect(); } catch {} },
   };
 }
+/**
+ * A level reading only: the same analyser meter() uses, but it never joins the mix, so a track that is
+ * already routed (the game's own sound) can be metered without being heard twice.
+ */
+function levelMeter(track) {
+  const ctx = audioCtx();
+  const src = ctx.createMediaStreamSource(new MediaStream([track]));
+  const an = ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = .3;
+  src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let smooth = 0;
+  return {
+    level() { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length); smooth = Math.max(rms, smooth * .85); return smooth; },
+    dispose() { try { src.disconnect(); } catch {} },
+  };
+}
+let gameMeter = null;
 
 // ---------------------------------------------------------------- local media
 const media = navigator.mediaDevices;
 S.audioFx = { echo: true, ns: true, agc: true, ai: false, gain: 1, duck: true, duckLevel: 0.2, duckRelease: 'normal', autoMute: true, autoMuteSec: 30, ...store.get('audioFx', {}) };
 S.videoFx = { effect: 'none', bright: 0, contrast: 1, sat: 1, key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
+/** Game first: while a game is on screen, the studio's own extras cost less so frames go to the game. */
+S.gameFirst = store.get('gameFirst', true);
+/** Duck the game's own sound while the host talks. On by default: that is how a shared game already behaved. */
+S.duckGame = store.get('duckGame', true);
+const gameFirstOn = () => !!(S.gameFirst && gameSourceActive());
+window.__gatherGameFirst = gameFirstOn;
 function camConstraints() {
   const h = Number(S.prefs.quality) || 720;
-  return { width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h }, frameRate: { ideal: Number(S.videoFx.fps) || 30 }, ...(S.prefs.camId ? { deviceId: { exact: S.prefs.camId } } : {}) };
+  const fps = gameFirstOn() ? 15 : Number(S.videoFx.fps) || 30;
+  return { width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h }, frameRate: { ideal: fps }, ...(S.prefs.camId ? { deviceId: { exact: S.prefs.camId } } : {}) };
 }
+/** Re-apply the camera's frame rate after Game first, or a game source, changes. */
+async function syncGameFirst() {
+  store.set('gameFirst', !!S.gameFirst);
+  if (S.local.camRaw) await S.local.camRaw.applyConstraints(camConstraints()).catch(() => {});
+}
+window.__gatherSyncGameFirst = syncGameFirst;
 function micConstraints() {
   const a = S.audioFx;
   return { echoCancellation: a.echo, noiseSuppression: a.ns, autoGainControl: a.agc, channelCount: 1, ...(S.prefs.micId ? { deviceId: { exact: S.prefs.micId } } : {}) };
@@ -700,17 +731,49 @@ function updateAutoMute(force = false) {
   renderAutoMuteIndicators(now);
 }
 
+/**
+ * Is a game feeding the program right now? A shared game window says so itself; a capture card or a cloud-gaming
+ * tab added from the Gaming panel sets S.local.gameSrc. Everything that trades sharpness for smoothness — the
+ * stage render loop, the program capture rate, the direct viewer encodings — reads this one answer.
+ */
+function gameSourceActive() {
+  if (S.local.pres?.game) return true;
+  return (S.state?.streamType || 'live') === 'gamer' && !!S.local.gameSrc;
+}
+window.__gatherGameSource = gameSourceActive;
+/** Which kind of game feed is on: '' | 'window' | 'card' | 'tab'. The Gaming panel and the guide read it. */
+function setGameSrc(kind) {
+  if (S.local.gameSrc === kind) return;
+  S.local.gameSrc = kind;
+  syncGameFirst();
+  try { window.__gatherGameSrcChange?.(kind); } catch {}
+  renderDock();
+}
+
 function startPresentation(pres) {
   if (S.local.pres) S.local.pres.stop();
   S.local.pres = pres;
   syncMedia();
-  autoPresentScene(myId());
+  // On a gaming show the game's own path picks the scene (afterGameSource): Game + facecam when the host
+  // hasn't chosen one, and otherwise whatever they did choose. The generic presentation cut would override
+  // both, so it is skipped here and only the presenter is recorded.
+  if (pres.gameSrc && (S.state?.streamType || 'live') === 'gamer') { if (isHost()) setStage({ presenter: myId() }); }
+  else autoPresentScene(myId());
   window.__gatherOnStudioChange?.();
+}
+/** Send the running game's sound through the ducked bus, or straight to the mix, as the host prefers. */
+function routeGameAudio() {
+  const pres = S.local.pres;
+  if (!pres?.gameSrc || !pres.audioNode) return;
+  pres.audioMix?.dispose();
+  pres.audioMix = mixInMedia(pres.audioNode, { duck: !!S.duckGame });
 }
 function stopPresentation() {
   const pres = S.local.pres;
   if (!pres) return;
   S.local.pres = null;
+  if (pres.gameSrc) setGameSrc('');
+  gameMeter?.dispose(); gameMeter = null;
   pres.stop();
   syncMedia();
   autoEndPresentScene();
@@ -726,11 +789,79 @@ async function presentScreen(game = false) {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]);
     $('#mediaSink').append(v); v.play().catch(() => {});
     const at = s.getAudioTracks()[0];
-    const audio = at ? mixInMedia(audioCtx().createMediaStreamSource(new MediaStream([at]))) : null;
+    const node = at ? audioCtx().createMediaStreamSource(new MediaStream([at])) : null;
+    const audio = node ? mixInMedia(node, game ? { duck: !!S.duckGame } : {}) : null;
+    if (game && at) { gameMeter?.dispose(); gameMeter = levelMeter(at); }
     track.onended = stopPresentation;
-    startPresentation({ kind: 'screen', game, hasAudio: !!at, name: track.label || (game ? 'Game' : 'Screen'), track, source: v, stop() { s.getTracks().forEach((t) => t.stop()); v.remove(); audio?.dispose(); } });
+    startPresentation({ kind: 'screen', game, gameSrc: game ? 'window' : '', hasAudio: !!at, audioNode: node, audioMix: audio, name: track.label || (game ? 'Game' : 'Screen'), track, source: v, stop() { s.getTracks().forEach((t) => t.stop()); v.remove(); (this.audioMix || audio)?.dispose(); } });
+    if (game) { setGameSrc('window'); afterGameSource(); }
     toast(game ? `Game mode: 60 fps${at ? ' with game sound' : ''}. Pick “Game + facecam” for your camera in the corner.` : at ? 'Sharing your screen with its sound.' : 'Sharing your screen.');
   } catch (e) { if (e?.name !== 'NotAllowedError') toast('Screen share: ' + mediaErr(e), { err: true }); }
+}
+/**
+ * A capture card (a console on an HDMI grabber) is a camera as far as the browser is concerned, so it comes in
+ * through getUserMedia and goes on stage as the presentation, where the Game + facecam preset expects it.
+ */
+async function presentCaptureCard(deviceId, audioId) {
+  if (!media?.getUserMedia) return toast('This browser can\u2019t open a capture card.', { err: true });
+  try {
+    const s = await media.getUserMedia({
+      video: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, max: 60 } },
+      ...(audioId ? { audio: { deviceId: { exact: audioId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } } : {}),
+    });
+    const track = s.getVideoTracks()[0];
+    track.contentHint = 'motion';
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]);
+    $('#mediaSink').append(v); v.play().catch(() => {});
+    const at = s.getAudioTracks()[0];
+    const node = at ? audioCtx().createMediaStreamSource(new MediaStream([at])) : null;
+    const audio = node ? mixInMedia(node, { duck: !!S.duckGame }) : null;
+    if (at) { gameMeter?.dispose(); gameMeter = levelMeter(at); }
+    track.onended = stopPresentation;
+    startPresentation({ kind: 'screen', game: true, gameSrc: 'card', hasAudio: !!at, audioNode: node, audioMix: audio, name: track.label || 'Capture card', track, source: v, stop() { s.getTracks().forEach((t) => t.stop()); v.remove(); (this.audioMix || audio)?.dispose(); } });
+    setGameSrc('card');
+    afterGameSource();
+    toast(`Capture card on: ${track.label || 'device'} at 60 fps.`);
+  } catch (e) {
+    if (e?.name !== 'NotAllowedError') toast('Capture card: ' + mediaErr(e), { err: true });
+  }
+}
+/** Cloud gaming (GeForce NOW, xCloud, Luna): the host picks that tab or window, with its sound, at 60 fps. */
+async function presentCloudTab() {
+  if (!media?.getDisplayMedia) return toast('Screen sharing is not supported in this browser.', { err: true });
+  try {
+    const s = await media.getDisplayMedia({
+      video: { frameRate: { ideal: 60, max: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: true, systemAudio: 'include', preferCurrentTab: false, selfBrowserSurface: 'exclude',
+    });
+    const track = s.getVideoTracks()[0];
+    track.contentHint = 'motion';
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]);
+    $('#mediaSink').append(v); v.play().catch(() => {});
+    const at = s.getAudioTracks()[0];
+    const node = at ? audioCtx().createMediaStreamSource(new MediaStream([at])) : null;
+    const audio = node ? mixInMedia(node, { duck: !!S.duckGame }) : null;
+    if (at) { gameMeter?.dispose(); gameMeter = levelMeter(at); }
+    track.onended = stopPresentation;
+    startPresentation({ kind: 'screen', game: true, gameSrc: 'tab', hasAudio: !!at, audioNode: node, audioMix: audio, name: track.label || 'Cloud gaming', track, source: v, stop() { s.getTracks().forEach((t) => t.stop()); v.remove(); (this.audioMix || audio)?.dispose(); } });
+    setGameSrc('tab');
+    afterGameSource();
+    toast(at ? 'Cloud gaming tab on, with its sound, at 60 fps.' : 'Cloud gaming tab on at 60 fps. Tick \u201cshare tab audio\u201d next time for game sound.');
+  } catch (e) { if (e?.name !== 'NotAllowedError') toast('Cloud gaming: ' + mediaErr(e), { err: true }); }
+}
+/**
+ * A game just arrived: unless the host has already picked a scene in this session, cut to Game + facecam,
+ * which is what they would have reached for next anyway.
+ */
+function afterGameSource() {
+  if (!isHost() || (S.state?.streamType || 'live') !== 'gamer') return;
+  if (S.sceneChosen) return;
+  const sc = sceneList().find((x) => x.id === 'p-game');
+  if (!sc) return;
+  // Remember what was on stage, so stopping the game puts it back the way a screen share does.
+  S.prePres = { layout: S.state.layout, elements: elementsCopy(), scene: S.state.scene || '' };
+  applyScene(sc, { source: 'game-source' });
+  toast('Scene: Game + facecam.');
 }
 function presCanvas() { const c = document.createElement('canvas'); c.width = PRES_W; c.height = PRES_H; return c; }
 function fitDraw(cg, src, sw, sh, bg = '#05070d') {
@@ -1407,6 +1538,33 @@ document.addEventListener('pointerdown', () => {
   S.audioBlocked = false; $('#audioUnblock').hidden = true;
   for (const el of $$('video[data-blocked]')) { el.muted = false; delete el.dataset.blocked; el.play().catch(() => {}); }
 }, { capture: true });
+
+/**
+ * What the program is really doing: how many frames the stage painted this second, and what the encoder
+ * made of them (frames out, frames dropped on the way, and why it is holding back). The encoder numbers
+ * come from a direct viewer's connection — the same picture that goes to the relay.
+ */
+S.perf = { fps: 0, frames: 0, t0: performance.now(), encFps: 0, dropped: 0, limit: '', encoding: false };
+setInterval(async () => {
+  const now = performance.now(), dt = now - S.perf.t0;
+  if (dt >= 500) { S.perf.fps = Math.round((S.perf.frames * 1000) / dt); S.perf.frames = 0; S.perf.t0 = now; }
+  const pc = [...(S.viewers?.values() || [])].map((v) => v.pc).find((x) => x?.connectionState === 'connected');
+  if (!pc) { S.perf.encoding = false; S.perf.encFps = 0; S.perf.dropped = 0; S.perf.limit = ''; return; }
+  try {
+    const st = await pc.getStats();
+    let src = null, out = null;
+    st.forEach((r) => {
+      if (r.type === 'outbound-rtp' && r.kind === 'video') out = r;
+      if (r.type === 'media-source' && r.kind === 'video') src = r;
+    });
+    if (!out) return;
+    S.perf.encoding = true;
+    S.perf.encFps = Math.round(out.framesPerSecond || 0);
+    // Frames the source produced that never made it into the stream.
+    S.perf.dropped = Math.max(0, (src?.frames || 0) - (out.framesSent || out.framesEncoded || 0));
+    S.perf.limit = out.qualityLimitationReason || 'none';
+  } catch {}
+}, 1000);
 
 // Connection stats for the crew cards + dock.
 setInterval(async () => {
@@ -2253,7 +2411,7 @@ function drawTall(now) {
 // 30 fps steady-state to preserve CPU); background worker fallback keeps recordings alive in hidden tabs.
 let lastFrame = 0, nextFrame = 0, frameGap = 1000 / 30, stageRafId = 0, stageDirty = false;
 function isStageAnimating(now) {
-  if (editor.on || S.local.pres?.game || sceneFade.active || hasActiveTileAnim(now)) return true;
+  if (editor.on || gameSourceActive() || sceneFade.active || hasActiveTileAnim(now)) return true;
   if (S.state.banner && S.banner.t0 && now - S.banner.t0 < 950) return true;
   return false;
 }
@@ -2266,6 +2424,7 @@ function drawProgram(now = performance.now()) {
   const t0 = performance.now();
   lastFrame = now;
   stageDirty = false;
+  S.perf.frames++;
   S.local.pres?.draw?.();
   draw(now);
   flushEditorLayers();
@@ -5534,27 +5693,32 @@ function renderDock() {
 // a guest invited, a scene picked, recording or live), so it never asks you to confirm anything. Shown once.
 const GUIDE = [
   { id: 'av', label: 'Turn on camera and mic', done: () => !!(S.local.camOn && S.local.micOn && S.local.audio), go: () => openDlg('settingsDlg') },
+  // Gaming shows only: nothing else matters until the game is on screen.
+  { id: 'game', gamer: true, label: 'Add your game', done: () => gameSourceActive(), go: () => { setTab('show:gaming'); setTimeout(() => $('#gmSourceActions [data-gmsrc="window"]')?.focus(), 80); } },
   { id: 'invite', label: 'Invite a guest', done: () => S.guide.invited || S.peers.size > 0, go: () => openInvite() },
   { id: 'scene', label: 'Pick a scene', done: () => S.guide.scened, go: () => { $('#deck')?.scrollIntoView({ behavior: smooth(), block: 'center' }); $('#sceneStrip .scene:not(.on)')?.focus(); } },
   { id: 'show', label: 'Record or go live', done: () => !!(S.rec || S.live?.phase === 'live'), go: () => openDlg('liveDlg') },
 ];
 S.guide = { ...{ dismissed: false, finished: false, invited: false, scened: false }, ...store.get('guide', {}) };
 function saveGuide() { store.set('guide', { dismissed: S.guide.dismissed, finished: S.guide.finished, invited: S.guide.invited, scened: S.guide.scened }); }
+/** The steps this show actually has: the gaming step only shows up on a gaming show. */
+const guideSteps = () => GUIDE.filter((g) => !g.gamer || (S.state?.streamType || 'live') === 'gamer');
 function renderGuide() {
   const el = $('#guide');
   const active = isHost() && !!S.studio && !S.guide.dismissed && !S.guide.finished;
   if (!active) { el.hidden = true; return false; }
-  const states = GUIDE.map((g) => !!g.done());
-  const next = GUIDE.findIndex((g, i) => !states[i]);
+  const steps = guideSteps();
+  const states = steps.map((g) => !!g.done());
+  const next = steps.findIndex((g, i) => !states[i]);
   if (next < 0) { S.guide.finished = true; saveGuide(); el.hidden = true; toast('Your studio is ready. Have a great show.'); return false; }
   el.hidden = false;
-  $('#guideProg').textContent = `Getting started · ${states.filter(Boolean).length} of ${GUIDE.length} done`;
-  $('#guideStep').textContent = GUIDE[next].label;
-  $('#guideGo').dataset.step = GUIDE[next].id;
-  replaceKids($('#guideDots'), ...GUIDE.map((g, i) => { const d = document.createElement('i'); d.className = states[i] ? 'done' : i === next ? 'now' : ''; return d; }));
+  $('#guideProg').textContent = `Getting started · ${states.filter(Boolean).length} of ${steps.length} done`;
+  $('#guideStep').textContent = steps[next].label;
+  $('#guideGo').dataset.step = steps[next].id;
+  replaceKids($('#guideDots'), ...steps.map((g, i) => { const d = document.createElement('i'); d.className = states[i] ? 'done' : i === next ? 'now' : ''; return d; }));
   return true;
 }
-$('#guideGo').onclick = () => GUIDE.find((g) => g.id === $('#guideGo').dataset.step)?.go();
+$('#guideGo').onclick = () => guideSteps().find((g) => g.id === $('#guideGo').dataset.step)?.go();
 $('#guideSkip').onclick = () => { S.guide.dismissed = true; saveGuide(); renderDock(); toast('Guide hidden. Help has everything it covered.'); };
 function guideMark(k) { if (S.guide[k] || S.guide.finished) return; S.guide[k] = true; saveGuide(); renderDock(); }
 
@@ -5573,6 +5737,7 @@ function renderDockNote() {
 }
 function renderPanels() {
   const host = isHost();
+  openGamerPanelDefault();
   for (const id of ['bannerShow', 'bannerHide', 'tickerShow', 'tickerHide', 'colorPick', 'namesChk']) $('#' + id).disabled = !host;
   $$('#swatches button, #bgs button, #bannerPresets .use').forEach((b) => (b.disabled = !host));
   $('#bannerHint').textContent = host ? 'Banners appear on every participant’s stage and in recordings.' : 'Only the host can show banners. You’ll see them on your stage.';
@@ -5619,12 +5784,6 @@ function renderPresets() {
 // 6-tab rail: Chat, Stage (look: layouts/brand/overlays/music), Gaming (gaming), Audience (show: watch/viewers/supers/stage/polls), Shop, AI.
 const TAB_ALIAS = { banners: 'look:overlays', emotes: 'look:overlays', overlays: 'look:overlays', layouts: 'look:layouts', brand: 'look:brand', music: 'look:music', 'scene-ai': 'look:scene-ai', audio: 'look:music', look: 'look:', stage: 'look:', highlights: 'highlights', clips: 'highlights', playlist: 'highlights', reels: 'highlights', audience: 'show:', play: 'gaming', queue: 'gaming', gaming: 'gaming', poll: 'show:polls', polls: 'show:polls', stream: 'dlg:liveDlg', settings: 'dlg:settingsDlg', help: 'dlg:helpDlg' };
 function openDlg(id) {
-  if (id === 'settingsDlg' && !acct.user) {
-    if ($('#settingsDlg')?.open) $('#settingsDlg').close();
-    S.afterSignIn = () => openDlg('settingsDlg');
-    openAccount('in');
-    return;
-  }
   for (const other of ['liveDlg', 'settingsDlg', 'helpDlg']) if (other !== id && $('#' + other).open) $('#' + other).close();
   const d = $('#' + id);
   if (!d.open) d.showModal();
@@ -5702,7 +5861,18 @@ function placeDock() {
 }
 placeDock();
 phoneLayout.addEventListener('change', () => { placeDock(); setDeckClosed(store.get(deckKey(), phoneLayout.matches)); });
-$$('.rail-btn').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$$('.rail-btn').forEach((b) => b.addEventListener('click', () => { S.tabChosen = true; setTab(b.dataset.tab); }));
+/**
+ * A gaming show opens on the Gaming panel rather than an empty Chat: that's where the host's next
+ * move is. Only while the chat really is empty, and never over a panel the host has chosen.
+ */
+function openGamerPanelDefault() {
+  if (S.gamerPanelDone || S.tabChosen || !isHost() || !S.studio) return;
+  if ((S.state?.streamType || 'live') !== 'gamer') return;
+  if (S.tab !== 'chat' || $('#msgs')?.children.length) return;
+  S.gamerPanelDone = true;
+  setTab('show:gaming');
+}
 $$('.aud-seg [data-aud]').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.aud === 'gaming') return setTab('gaming');
   S.audSub = b.dataset.aud; setTab('show:' + b.dataset.aud);
@@ -5733,7 +5903,12 @@ $('#settingsTop').onclick = () => openDlg('settingsDlg');
 $('#liveTop').onclick = () => openDlg('liveDlg');
 
 function sceneList() {
-  return [...BUILTINS.map((b) => ({ ...b, kind: 'builtin' })), ...(isVertical() ? V_TEMPLATES : TEMPLATES).map((t) => ({ ...t, kind: 'template' })), ...activeSavedLayouts().map((l) => ({ id: 'saved:' + l.name, name: l.name, kind: 'saved', saved: l }))];
+  const list = [...BUILTINS.map((b) => ({ ...b, kind: 'builtin' })), ...(isVertical() ? V_TEMPLATES : TEMPLATES).map((t) => ({ ...t, kind: 'template' })), ...activeSavedLayouts().map((l) => ({ id: 'saved:' + l.name, name: l.name, kind: 'saved', saved: l }))];
+  // On a gaming show the gaming scenes come first, so Game + facecam is a click away rather than the
+  // last chip in the strip. Nothing is removed, and the 1-9 shortcuts follow the same order.
+  if ((S.state?.streamType || 'live') !== 'gamer') return list;
+  const gaming = list.filter((sc) => sc.cat === 'gaming');
+  return gaming.length ? [...gaming, ...list.filter((sc) => sc.cat !== 'gaming')] : list;
 }
 function activeSceneId() {
   if (S.state.layout !== 'custom') return 'b-' + S.state.layout;
@@ -5754,6 +5929,9 @@ function emitGatherSceneSwitch(sc, source = 'deck') {
   } catch {}
 }
 function applyScene(sc, opts) {
+  // A scene the host reached for in this session wins over anything the studio would choose for them.
+  // Restores at boot and the studio's own suggestions don't count; `byHost` marks the ones that do.
+  if (isHost() && opts?.byHost) S.sceneChosen = true;
   if (isHost()) guideMark('scened');
   preloadSceneAssets(sc);
   emitGatherSceneSwitch(sc, opts?.source || 'deck');
@@ -5826,7 +6004,7 @@ function renderScenes() {
     b.append(scenePreview(sc), nm);
     b.onpointerenter = () => preloadSceneAssets(sc);
     b.onfocus = () => preloadSceneAssets(sc);
-    b.onclick = () => applyScene(sc);
+    b.onclick = () => applyScene(sc, { byHost: true });
     return b;
   });
   const save = document.createElement('button'); save.type = 'button'; save.className = 'tile scene add'; save.disabled = !host;
@@ -5956,7 +6134,7 @@ $('#sceneSuggestApply').onclick = () => {
   if (!sc) return;
   sceneSuggestState.suppressedKey = box.dataset.key || '';
   hideSceneSuggestion();
-  applyScene(sc);
+  applyScene(sc, { byHost: true });
 };
 $('#sceneSuggestAuto').onclick = () => {
   if (!isHost()) return;
@@ -7216,7 +7394,7 @@ addEventListener('keydown', (e) => {
     v: () => setCam(!S.local.camOn),
     s: () => S.studio && (S.local.pres ? stopPresentation() : presentScreen()),
     r: () => S.studio && toggleRecord(),
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, () => isHost() && sceneList()[n - 1] && applyScene(sceneList()[n - 1])])),
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, () => isHost() && sceneList()[n - 1] && applyScene(sceneList()[n - 1], { byHost: true })])),
     arrowright: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page + 1),
     arrowleft: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page - 1),
     pagedown: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page + 1),
@@ -7365,7 +7543,7 @@ function ensureAudience() {
           creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, get camRects() { return camRects; },
           chatShell, uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
           playScVoice, elementsCopy, freeSpot, acct, acctApi, setUser, openAccount, parseHashtags,
-          rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime
+          rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime, gameSourceActive
         });
         try { audience.renderWatchSec(); audience.renderBountyPanel(); } catch {}
         if (S.studio && S.host === S.id) {
@@ -7509,6 +7687,7 @@ S.callin = typeof location?.pathname === 'string' && location.pathname.startsWit
   }
 }
 window.__gather = S; // handy for debugging in the console
+window.__gatherAudience = audience; // super chats, bounties, queue & shop, for the console and tests
 window.__acct = acct;
 window.__cap = cap;
 $('#liveOffRec').onclick = () => { $('#liveDlg').close(); if (!S.rec) toggleRecord(); };
@@ -7605,15 +7784,17 @@ const sharedToolsApi = {
   triggerClip: () => $('#stageClipBtn')?.click(),
   triggerShareGame: () => $('[data-present="game"]')?.click(),
   applyGameScene: () => {
-    const sc = sceneList().find((x) => x.id === 'game' || x.id === 'present') || sceneList()[0];
-    if (sc) applyScene(sc);
+    const sc = sceneList().find((x) => x.id === 'p-game' || x.id === 'game' || x.id === 'present') || sceneList()[0];
+    if (sc) applyScene(sc, { byHost: true });
   },
   getSceneList: () => sceneList(),
   activeSceneId: () => activeSceneId(),
-  applyScene: (sc) => applyScene(sc),
-  applySceneById: (id) => {
+  applyScene: (sc) => applyScene(sc, { byHost: true }),
+  // byHost marks a scene the host reached for (a pad on the remote); the auto-director leaves it off,
+  // so its own switches never count as the host having chosen a scene.
+  applySceneById: (id, byHost = false) => {
     const sc = sceneList().find((x) => x.id === id);
-    if (sc) applyScene(sc);
+    if (sc) applyScene(sc, { byHost });
     return sc || null;
   },
   scenePreview: (sc) => scenePreview(sc),
@@ -7771,6 +7952,47 @@ const sharedToolsApi = {
   },
   getPeers: () => participants().map((p) => ({ ...p, isHost: p.id === S.host })),
   getState: () => S.state,
+  // Gaming: which game feed is on, how the program is performing, and the two levels going out.
+  gameSource: () => (gameSourceActive() ? S.local.gameSrc || 'window' : ''),
+  presentGame: () => presentScreen(true),
+  presentCaptureCard: (deviceId, audioId) => presentCaptureCard(deviceId, audioId),
+  presentCloudTab: () => presentCloudTab(),
+  stopGameSource: () => stopPresentation(),
+  listVideoInputs: async () => {
+    if (!media?.enumerateDevices) return [];
+    try { return (await media.enumerateDevices()).filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` })); }
+    catch { return []; }
+  },
+  getPerf: () => ({ ...S.perf }),
+  getGameFirst: () => !!S.gameFirst,
+  setGameFirst: (on) => { S.gameFirst = !!on; syncGameFirst(); },
+  getAudioLevels: () => ({
+    mic: S.local.micOn && S.local.audio ? localMeter?.level() || 0 : 0,
+    game: gameMeter?.level() || 0,
+    hasGame: !!S.local.pres?.hasAudio,
+  }),
+  getDuckGame: () => !!S.duckGame,
+  setDuckGame: (on) => { S.duckGame = !!on; store.set('duckGame', !!S.duckGame); routeGameAudio(); },
+  // What the Gaming view of the Stream Controller shows and does. Every action below is the very same
+  // function the Gaming panel's own buttons call, so the two can never drift apart.
+  getWatchRoom: () => {
+    const f = S.watchFeed || null;
+    const r = hypeReading({ chat: f?.chat || [], reacts: f?.reacts || {} });
+    const poll = S.state?.poll || null;
+    return {
+      hype: r.pct,
+      hypeState: r.state,
+      hypeLabel: r.label,
+      chat: (f?.chat || []).filter((m) => m && m.text && !m.host).slice(-6),
+      viewers: Number(S.platViewers?.watch) || 0,
+      queue: (S.queue || []).map((x) => ({ name: x.name, tag: x.tag || '', status: x.status || 'waiting', ts: x.ts || 0 })),
+      poll: poll ? { q: poll.q, kind: poll.kind, opts: poll.opts || [], counts: S.pollCounts || [], until: poll.until, answer: poll.answer ?? -1, open: poll.until > Date.now() } : null,
+    };
+  },
+  queueCallNext: () => audience?.queueCallNext() || null,
+  queuePass: () => audience?.queuePass() || null,
+  pollLock: () => audience?.pollLock() || null,
+  pollResolve: (i) => audience?.pollResolve(i) || null,
   getCanvas: () => canvas,
   getStream: () => { try { return canvas.captureStream ? canvas.captureStream(30) : null; } catch { return null; } },
   getMixStream: () => { audioCtx(); return recDest?.stream || null; }, // the program's audio mix (clips.js)
@@ -7936,6 +8158,7 @@ const obsStudio = (() => {
   }
 })();
 if (obsStudio) sharedToolsApi.obs = obsStudio;
+window.__gatherToolsApi = sharedToolsApi; // the console and the tests reach the studio's own actions here
 
 const audioStudioApi = (() => { try { return initAudioStudio(sharedToolsApi); } catch (e) { console.warn('audio-studio init:', e); return null; } })();
 if (audioStudioApi) sharedToolsApi.audioClips = audioStudioApi.audioClips;

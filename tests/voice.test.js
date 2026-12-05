@@ -24,7 +24,10 @@ const wait = (p, fn, arg, ms = 10000) => p.waitForFunction(fn, arg, { timeout: m
     await a.keyboard.press('Escape');
     check('the header has a Watch page button', await a.isVisible('#watchTop'));
     check('the call-in section is gone', !(await a.$('#callinCard')) && !(await a.$('#callinUrl')));
+    await a.evaluate(() => { window.__gather.state.live = { on: true, since: Date.now(), links: [] }; });
+    await a.waitForTimeout(300);
     check('the stream shows a “Watch & chat live” badge', await a.evaluate(() => { const c = document.querySelector('#stageCanvas'), g = c.getContext('2d'); const d = g.getImageData(c.width - 120, c.height - 60, 40, 20).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 60) dark++; return dark > 100; }));
+    await a.evaluate(() => { window.__gather.state.live = null; });
 
     const v = await mk(bv);
     await v.goto(B + '/w/' + short); // the short link, as a viewer would type it

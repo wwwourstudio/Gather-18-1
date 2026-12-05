@@ -185,7 +185,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       </div>
       <button class="btn hdr primary mob-signup-btn" id="mobSignUpBtn" type="button">Sign up</button>
       <button class="icon-btn hdr-ic" id="helpTop" aria-label="Help" data-tip="Help"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-circle-help"/></svg></button>
-      <button class="icon-btn hdr-ic" id="settingsTop" hidden aria-label="Settings" data-tip="Settings"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-sliders-horizontal"/></svg></button>
+      <button class="icon-btn hdr-ic" id="settingsTop" aria-label="Settings" data-tip="Settings"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-sliders-horizontal"/></svg></button>
       <button class="btn hdr host-only in-studio" id="watchTop" hidden data-tip="Your public watch page"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-monitor-play"/></svg><span>Watch page</span></button>
       <button class="btn hdr host-only in-studio" id="enterTop" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span id="enterTopText">Invite</span></button>
       <button class="btn hdr primary host-only in-studio live-top" id="liveTop" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-radio"/></svg><span id="livePillText">Go live</span></button>
@@ -879,7 +879,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <label class="sub-row" id="wpCapRow"><span>Viewers at once <em>about 2.5 Mbps of upload each</em></span><select class="input sm" id="wpCap"><option value="3">3</option><option value="6">6</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
               </div>
               <label class="toggle-row"><span><b>Live chat</b><small>Viewer messages land in your chat.</small></span><input type="checkbox" class="toggle" id="wpChat" role="switch"></label>
-              <label class="toggle-row"><span><b>Watch link on stream</b><small>A small badge so platform viewers find your page.</small></span><input type="checkbox" class="toggle" id="wpBadge" role="switch"></label>
+              <label class="toggle-row"><span><b>Watch link on stream</b><small>A small badge so platform viewers find your page. Drawn only while you&rsquo;re live to YouTube, Twitch or another destination.</small></span><input type="checkbox" class="toggle" id="wpBadge" role="switch"></label>
               <label class="toggle-row"><span><b>Voice questions</b><small>Viewers record a question; you play it or delete it.</small></span><input type="checkbox" class="toggle" id="wpVoice" role="switch"></label>
             </div></details>
 
@@ -1413,6 +1413,36 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel host-only" data-panel="gaming" hidden>
         <header class="panel-head"><h2>Gaming</h2><span class="panel-meta hint" id="queueCount"></span></header>
         <div class="panel-body form" id="queueSec">
+          <details class="psec" data-sec="gaming-source" open id="gmSourceSec"><summary><b>Add your game</b><span class="hint" id="gmSourceState">no game source yet</span></summary><div class="psec-body">
+            <div class="gm-action-grid" id="gmSourceActions">
+              <button type="button" class="gm-act-btn" data-gmsrc="window"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Game window</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="card"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-video"/></svg><span>Capture card</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="tab"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-monitor"/></svg><span>Cloud gaming tab</span></button>
+              <button type="button" class="gm-act-btn" data-gmsrc="stop" id="gmSourceStop" hidden><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-square"/></svg><span>Stop the game feed</span></button>
+            </div>
+            <div class="gm-card-pick" id="gmCardPick" hidden>
+              <label class="fld"><span>Capture card</span><select class="input sm" id="gmCardSelect" aria-label="Capture card"></select></label>
+              <div class="row"><button type="button" class="btn sm primary" id="gmCardGo">Use this device</button><button type="button" class="btn sm ghost" id="gmCardCancel">Cancel</button></div>
+            </div>
+            <p class="hint" id="gmSourceHint">PS5: turn off HDCP in Settings &rarr; System &rarr; HDMI.</p>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-perf" open><summary><b>Performance</b><span class="hint num" id="gmPerfState">idle</span></summary><div class="psec-body">
+            <div class="gm-perf" id="gmPerf">
+              <div class="gm-perf-cell"><span>Output</span><b class="num" id="gmPerfFps">&mdash;</b></div>
+              <div class="gm-perf-cell"><span>Dropped</span><b class="num" id="gmPerfDrop">&mdash;</b></div>
+              <div class="gm-perf-cell gm-perf-wide"><span>Encoder</span><b id="gmPerfLimit">&mdash;</b></div>
+            </div>
+            <label class="toggle-row"><span><b>Game first</b><small>While a game is on, the studio spends less on its own extras (camera effects, the ambient glow) so frames go to the game.</small></span><input type="checkbox" class="toggle" id="gmGameFirst" role="switch"></label>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-audio" open><summary><b>Game &amp; mic audio</b><span class="hint">levels going out</span></summary><div class="psec-body">
+            <div class="fld"><span>Game</span><div class="meter"><i id="gmGameLevel"></i></div></div>
+            <div class="fld"><span>Microphone</span><div class="meter"><i id="gmMicLevel"></i></div></div>
+            <label class="toggle-row"><span><b>Duck game when I talk</b><small>Drops the game&rsquo;s sound while you speak, then brings it back.</small></span><input type="checkbox" class="toggle" id="gmDuckGame" role="switch"></label>
+            <p class="hint empty-note" id="gmAudioHint">Share a game with its sound and both levels show here.</p>
+          </div></details>
+
           <details class="psec" data-sec="gaming-quick" open><summary><b>Quick stream actions</b><span class="hint">1-click cuts &amp; hype</span></summary><div class="psec-body">
             <div class="gm-action-grid" id="gmQuickActions">
               <button type="button" class="gm-act-btn" data-gm="share-game"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span>Share game</span></button>
@@ -1421,6 +1451,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button type="button" class="gm-act-btn" data-gm="predict"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-bar-chart-2"/></svg><span>Prediction poll</span></button>
               <button type="button" class="gm-act-btn" data-gm="scene-game"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-layout-dashboard"/></svg><span>Game + Cam</span></button>
               <button type="button" class="gm-act-btn" data-gm="brb"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-clock"/></svg><span>BRB screen</span></button>
+            </div>
+            <div class="gm-presets" id="gmPredictPresets" role="group" aria-label="One-tap predictions">
+              <span class="gm-presets-l">Prediction</span>
+              <button type="button" class="btn sm ghost" data-gmpredict="Win this round?">Win this round?</button>
+              <button type="button" class="btn sm ghost" data-gmpredict="Survive the boss?">Survive the boss?</button>
+              <button type="button" class="btn sm ghost" data-gmpredict="Beat the time?">Beat the time?</button>
             </div>
             <div class="gm-sfx-row" id="gmHypeSfx">
               <button type="button" class="btn sm ghost" data-gmsfx="airhorn">Airhorn</button>
@@ -1485,41 +1521,53 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="gaming-queue" open><summary><b>Viewer queue</b><span class="hint">play-with-me sign-ups</span></summary><div class="psec-body">
-            <label class="toggle-row"><span><b>Take players</b><small>Viewers join a queue with their gamertag from the watch page.</small></span><input type="checkbox" class="toggle" id="wpQueue" role="switch"></label>
+          <details class="psec" data-sec="gaming-queue" open><summary><b>Challenge queue</b><span class="hint">play the streamer</span></summary><div class="psec-body">
+            <label class="toggle-row"><span><b>Take challengers</b><small>Viewers line up from the watch page with their platform, handle and the game.</small></span><input type="checkbox" class="toggle" id="wpQueue" role="switch"></label>
+            <label class="fld"><span>Lobby / party code <em>sent only to who you accept</em></span><input id="wpLobbyCode" maxlength="48" placeholder="e.g. XK7-2PQ" spellcheck="false"></label>
             <div class="row"><button type="button" class="btn sm primary" id="queueNext">Call next player</button><button type="button" class="btn sm ghost" id="queueClear">Clear queue</button></div>
-            <ol class="queue-list" id="queueList"></ol>
-            <p class="hint empty-note" id="queueEmptyHint">Turn on “Take players” and viewers can line up with their gamertag.</p>
+            <ol class="queue-list chal" id="queueList"></ol>
+            <p class="hint empty-note" id="queueEmptyHint">Turn on “Take challengers” and viewers can line up with their platform, handle and the game they want to play.</p>
           </div></details>
 
-          <details class="psec" data-sec="gaming-bounties" open><summary><b>Bounties</b><span class="hint" id="bountySummary">viewer-funded challenges</span></summary><div class="psec-body form">
-            <label class="toggle-row bounty-stage-row">
-              <span><b>Show board on stage</b><small>Displays live challenges on stream and the watch page.</small></span>
-              <input type="checkbox" class="toggle sm" id="bountyStageToggle" role="switch">
-            </label>
-            <div class="bounty-composer" id="bountyComposer">
-              <input class="input sm" id="bountyText" maxlength="120" placeholder="Challenge (e.g. Win next match pistol-only)" aria-label="Bounty challenge">
-              <div class="bounty-composer-row">
-                <input class="input sm bounty-amt-in" id="bountyAmt" maxlength="16" value="$10" placeholder="$10" aria-label="Bounty amount">
-                <input class="input sm bounty-from-in" id="bountyFrom" maxlength="40" placeholder="Viewer or Host" aria-label="Funded by">
-                <button type="button" class="btn sm primary" id="bountyAddBtn">Post</button>
+          <details class="psec" data-sec="gaming-bounties" open><summary><b>Bounties</b><span class="hint">challenges on stream</span></summary><div class="psec-body form">
+            <div class="bty-new">
+              <input class="input sm" id="btyText" maxlength="120" placeholder="The challenge — e.g. Win the next round with pistols only">
+              <div class="row3">
+                <label class="fld"><span>Reward</span><input class="input sm" id="btyReward" maxlength="16" placeholder="$25 or Hype"></label>
+                <label class="fld"><span>Funding goal</span><input class="input sm num" id="btyGoal" type="number" min="0" max="100000" step="1" placeholder="0"></label>
+                <label class="fld"><span>From</span><input class="input sm" id="btyWho" maxlength="40" placeholder="You"></label>
               </div>
-              <div class="bounty-presets" id="bountyPresets" aria-label="Quick bounty challenges">
-                <button type="button" class="btn sm ghost" data-bounty-text="Win next round pistol-only" data-bounty-amt="$10">Pistol only · $10</button>
-                <button type="button" class="btn sm ghost" data-bounty-text="No-hit boss run" data-bounty-amt="$25">No-hit run · $25</button>
-                <button type="button" class="btn sm ghost" data-bounty-text="1v1 next viewer in queue" data-bounty-amt="$15">1v1 viewer · $15</button>
-                <button type="button" class="btn sm ghost" data-bounty-text="Sub-5 min speedrun attempt" data-bounty-amt="$20">Speedrun · $20</button>
-              </div>
+              <button type="button" class="btn sm primary block" id="btyAdd"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg><span>Put this bounty on stream</span></button>
             </div>
+
+            <div class="bty-group" id="btyPendingWrap" hidden>
+              <b class="bty-group-h">Waiting for you <em class="num" id="btyPendingCount">0</em></b>
+              <ul class="bounty-list" id="btyPendingList"></ul>
+            </div>
+
             <ul class="bounty-list" id="bountyList"></ul>
-            <p class="hint empty-note" id="bountyEmpty">Post a challenge above or accept viewer-funded super chat bounties (“Make it a bounty”) — active challenges appear live on stream until marked done.</p>
-            <div class="bounty-history" id="bountyHistoryWrap" hidden>
-              <div class="bounty-history-head">
-                <span class="num" id="bountyHistoryCount">Resolved</span>
-                <button type="button" class="btn sm ghost" id="bountyClearHistory">Clear</button>
-              </div>
-              <ul class="bounty-history-list" id="bountyHistoryList"></ul>
+            <p class="hint empty-note" id="bountyEmpty">No bounties on stream. Write one above, or let viewers fund a challenge from the super chat tray (“Make it a bounty”).</p>
+
+            <div class="bty-done-wrap" id="btyDoneWrap" hidden>
+              <b class="bty-group-h">Settled <em class="num" id="btyDoneCount">0</em><button type="button" class="btn link" id="btyClearDone">Clear</button></b>
+              <ul class="bounty-list done" id="btyDoneList"></ul>
             </div>
+
+            <details class="psec-sub" data-sec="gaming-bounty-opts"><summary>Board &amp; payment settings</summary><div class="form">
+              <label class="toggle-row"><span><b>Accept paid bounties automatically</b><small>Off: a paid challenge waits here until you take it on.</small></span><input type="checkbox" class="toggle" id="btyAuto" role="switch" checked></label>
+              <label class="fld" id="btyMinRow"><span>Only auto-accept at or above <em class="num" id="btyMinVal">$0</em></span><input type="range" id="btyMin" min="0" max="100" step="1" value="0"></label>
+              <div class="row2">
+                <label class="fld"><span>Board title</span><input class="input sm" id="btyTitle" maxlength="24" placeholder="BOUNTIES"></label>
+                <label class="fld"><span>Rows on screen</span><select class="input sm" id="btyMax"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+              </div>
+              <div class="row2">
+                <label class="cw-mini"><span>Accent</span><input type="color" id="btyAccent" value="#fbbf24"></label>
+                <div class="bty-tog-col">
+                  <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="btyProg" checked><span>Funding bar</span></label>
+                  <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="btyWhoOn" checked><span>Show who paid</span></label>
+                </div>
+              </div>
+            </div></details>
           </div></details>
 
           <details class="psec" data-sec="gaming-lobby" open><summary><b>Lobby &amp; rig</b><span class="hint">on the watch page</span></summary><div class="psec-body">
@@ -1628,6 +1676,33 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <button type="button" class="ctk-stage-btn" id="ctrlTickStage" disabled>Stage</button>
                 </div>
               </section>
+
+              <!-- Gaming view: the show's own moments, for a host whose eyes are on the game -->
+              <details class="psec ctrl-psec ctrl-gaming" id="ctrlGaming" data-sec="ctrl-gaming" open hidden aria-label="Gaming">
+                <summary><b>Gaming</b><span class="hint num" id="ctrlGmHype">Hype &mdash;</span></summary>
+                <div class="psec-body">
+                  <div class="cgm-hype"><i id="ctrlGmHypeBar"></i></div>
+                  <div class="cgm-block" id="ctrlGmQueueBlock">
+                    <div class="cgm-head"><span>Next up</span><em class="num" id="ctrlGmQueueMeta">line closed</em></div>
+                    <b class="cgm-name" id="ctrlGmQueueName">Nobody waiting</b>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmCall">Call next <kbd>N</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmPass">Pass <kbd>P</kbd></button>
+                    </div>
+                  </div>
+                  <div class="cgm-block" id="ctrlGmPollBlock">
+                    <div class="cgm-head"><span id="ctrlGmPollKind">Prediction</span><em class="num" id="ctrlGmPollMeta"></em></div>
+                    <b class="cgm-name" id="ctrlGmPollQ">No prediction open</b>
+                    <div class="cgm-opts" id="ctrlGmPollOpts"></div>
+                    <div class="cgm-acts">
+                      <button type="button" class="csb-btn primary" id="ctrlGmLock">Lock <kbd>L</kbd></button>
+                      <button type="button" class="csb-btn ghost" id="ctrlGmClip">Clip that <kbd>C</kbd></button>
+                    </div>
+                  </div>
+                  <ul class="cgm-chat" id="ctrlGmChat" aria-label="Newest chat"></ul>
+                  <p class="cgm-keys" id="ctrlGmKeys">Keys while this window has focus: <kbd>N</kbd> call next &middot; <kbd>P</kbd> pass &middot; <kbd>L</kbd> lock &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> resolve &middot; <kbd>C</kbd> clip</p>
+                </div>
+              </details>
 
               <!-- 3D Tactile Transport Pads -->
               <details class="psec ctrl-psec" data-sec="ctrl-remote" open aria-label="Live transport">

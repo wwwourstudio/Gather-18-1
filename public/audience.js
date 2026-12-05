@@ -10,7 +10,7 @@ export function createAudience(app) {
     audioCtx, mixInMedia, api, creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, chatShell,
     uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
     playScVoice, elementsCopy, freeSpot, acct, acctApi, setUser, openAccount, parseHashtags,
-    rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime
+    rasterizeSvg, appendLog, setTab, flashBtn, renderInviteDialog, chime, gameSourceActive
   } = app;
   // ---------------------------------------------------------------- the public watch page (/w/<studio>)
   // Viewers watch the program straight from this browser over WebRTC (no platform in between), chat, react, send
@@ -32,12 +32,32 @@ export function createAudience(app) {
       .then((r) => !!(r.supported && r.powerEfficient)).catch(() => false)) || Promise.resolve(false);
     return hwH264Cache;
   }
+  /**
+   * The one place that decides the program's frame rate and the encoder's trade-offs. With a game source
+   * (a shared game window, a capture card or a cloud-gaming tab — app.js gameSourceActive) the picture is
+   * captured and sent at 60 fps and frames win over resolution; a camera-only show stays at 30 and sharp.
+   * `q` is the quality a viewer picked on their player (720 / 480 / 360).
+   */
+  function videoProfile(q) {
+    const game = gameSourceActive();
+    const scale = { 720: 1, 480: 1.5, 360: 2 }[q] || 1;
+    return {
+      game,
+      captureFps: game ? 60 : 30,
+      contentHint: game ? 'motion' : 'detail',
+      maxFramerate: game ? 60 : 30,
+      maxBitrate: Math.round((game ? 4_000_000 : 2_500_000) / scale / scale),
+      scaleResolutionDownBy: scale,
+      degradationPreference: game ? 'maintain-framerate' : 'maintain-resolution',
+    };
+  }
+  window.__gatherVideoProfile = videoProfile; // the tests read the same answer the senders are given
   function programTracks() {
     audioCtx();
-    const fps = S.local.pres?.game ? 60 : 30;
+    const { captureFps: fps, contentHint } = videoProfile();
     if (!programStream || programStream.fps !== fps || programStream.getVideoTracks()[0]?.readyState !== 'live') { programStream = canvas.captureStream(fps); programStream.fps = fps; }
     // The program is text, slides and faces: tell the encoder sharpness matters more than smoothness (games: motion).
-    const vt = programStream.getVideoTracks()[0]; if (vt) vt.contentHint = S.local.pres?.game ? 'motion' : 'detail';
+    const vt = programStream.getVideoTracks()[0]; if (vt) vt.contentHint = contentHint;
     return [programStream.getVideoTracks()[0], app.recDest?.stream.getAudioTracks()[0]].filter(Boolean);
   }
   async function viewerWant(vid) {
@@ -84,21 +104,23 @@ export function createAudience(app) {
     try { if (d.sdp) await v.pc.setRemoteDescription(d.sdp.type === 'answer' ? { type: 'answer', sdp: fastStart(d.sdp.sdp) } : d.sdp); else if (d.candidate) await v.pc.addIceCandidate(d.candidate).catch(() => {}); }
     catch (e) { console.warn('viewer signal', e); }
   }
-  /** Viewer encoding: 2.5 Mbps at 30 fps; in game mode 60 fps (4 Mbps), keeping motion smooth over sharpness. */
+  /**
+   * Viewer encoding: 2.5 Mbps at 30 fps; with a game source 60 fps (4 Mbps), keeping motion smooth over sharpness.
+   * A game source is a shared game window, a capture card or a cloud-gaming tab (app.js gameSourceActive).
+   */
   function tuneViewerSender(sender, q) {
-    const game = !!S.local.pres?.game;
+    const prof = videoProfile(q);
     try {
       const p = sender.getParameters();
-      const scale = { 720: 1, 480: 1.5, 360: 2 }[q] || 1;
-      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: Math.round((game ? 4_000_000 : 2_500_000) / scale / scale), maxFramerate: game ? 60 : 30, scaleResolutionDownBy: scale }];
-      p.degradationPreference = game ? 'maintain-framerate' : 'maintain-resolution'; // short of bandwidth: drop frames, never blur
+      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy }];
+      p.degradationPreference = prof.degradationPreference; // short of bandwidth: drop frames, never blur
       sender.setParameters(p).catch(() => {});
     } catch {}
   }
   // Game mode on or off: hand every direct viewer the program at the new frame rate.
   setInterval(() => {
     if (!VIEW.size || !programStream) return;
-    const want = S.local.pres?.game ? 60 : 30;
+    const want = videoProfile().captureFps;
     if (programStream.fps === want) return;
     const [video] = programTracks();
     for (const v of VIEW.values()) for (const s of v.pc.getSenders()) if (s.track?.kind === 'video') { s.replaceTrack(video).catch(() => {}); tuneViewerSender(s, v.q); }
@@ -112,7 +134,7 @@ export function createAudience(app) {
   const PAY_LABELS = { card: 'Card', stripe: 'Stripe', paypal: 'PayPal', venmo: 'Venmo', cashapp: 'Cash App', kofi: 'Ko-fi', patreon: 'Patreon', bmc: 'Buy Me a Coffee' };
   const payLabel = (m) => PAY_LABELS[m] || 'Direct';
   function showConfirmedSuper(item) {
-    if (item.bounty) acceptBounty(item);
+    if (item.bounty) offerBounty(item);
     else setStage({ featured: { id: 'w-' + item.id, src: 'watch', name: item.name, text: item.text || (item.voice ? 'Voice super chat' : 'Sent a super chat'), paid: money(item.amount) } });
     superAlert(item);
     window.__gatherAuto?.onSuper(item);
@@ -141,191 +163,285 @@ export function createAudience(app) {
     if ((act === 'answered' || act === 'dismiss') && S.state.featured?.id === 'w-' + item.id) setStage({ featured: null });
     renderSupers();
   }
-  // ---------------------------------------------------------------- bounties: viewer-funded challenges on the stream
-  function formatBountyAmt(raw) {
-    const s = String(raw ?? '').trim();
-    if (!s) return '$10';
-    if (/^\d+(\.\d{1,2})?$/.test(s)) return money(Number(s));
-    return s.slice(0, 16);
+  // ---------------------------------------------------------------- bounties: challenges that run on the stream
+  // A bounty is one promise to the audience: do this thing. The host can write one directly, or a viewer can pay
+  // for one from the watch page's super chat tray. Paid ones can land straight on the board or wait for a yes.
+  const BTY_PREFS = 'bountyRules';
+  const btyRules = () => ({ auto: true, min: 0, ...(store.get(BTY_PREFS, {}) || {}) });
+  const BTY_CFG_DEFAULT = { title: 'BOUNTIES', max: 3, accent: '#fbbf24', showProgress: true, showWho: true };
+  const bountyCfg = () => ({ ...BTY_CFG_DEFAULT, ...(S.state.bountyCfg || {}) });
+  const bountyList = () => S.state.bounties || [];
+  const amountOf = (b) => Number(String(b?.amount || '').replace(/[^0-9.]/g, '')) || 0;
+
+  function putBounties(list, extra = {}) {
+    setStage({ bounties: list.slice(-12), ...extra });
   }
-  function parseBountyVal(amt) {
-    const m = String(amt || '').replace(/,/g, '').match(/(\d+(?:\.\d{1,2})?)/);
-    return m ? Number(m[1]) : 0;
+
+  /** Make sure the board is on stage, returning the element patch needed (if any). */
+  function bountyBoardPatch() {
+    if ((S.state.elements || []).some((e) => e.type === 'bounty')) return {};
+    const e = withDefaults({ type: 'bounty' }), els = stageElements(), spot = freeSpot(e, els);
+    if (spot) Object.assign(e, spot); else e.stack = true;
+    e.home = [e.x, e.y, e.w, e.h];
+    return { elements: [...els, e] };
   }
-  function hasBountyBoard() {
-    return (S.state.elements || []).some((e) => e.type === 'bounty' && !e.hidden);
-  }
-  function ensureBountyBoard(on = true) {
-    const els = stageElements();
-    const existing = els.find((e) => e.type === 'bounty');
-    if (on) {
-      if (existing) {
-        if (existing.hidden) setStage({ elements: els.map((x) => (x.id === existing.id ? { ...x, hidden: false } : x)) });
-        return;
-      }
-      const e = withDefaults({ type: 'bounty' }), spot = freeSpot(e, els);
-      if (spot) Object.assign(e, spot); else e.stack = true;
-      e.home = [e.x, e.y, e.w, e.h];
-      setStage({ elements: [...els, e] });
-    } else if (existing) {
-      setStage({ elements: els.filter((x) => x.id !== existing.id) });
+
+  /** A paid bounty arrived: take it on now, or park it until the host says yes. */
+  function offerBounty(item) {
+    const rules = btyRules();
+    const pending = !rules.auto || item.amount < Number(rules.min || 0);
+    const list = bountyList().filter((b) => b.id !== item.id);
+    list.push({
+      id: item.id, name: item.name, text: item.text, amount: money(item.amount),
+      status: pending ? 'pending' : 'active', ts: Date.now(), endedAt: 0, goal: 0, raised: item.amount, by: 'viewer',
+    });
+    putBounties(list, pending ? {} : bountyBoardPatch());
+    renderBountyPanel();
+    if (pending) {
+      toast(`\u{1F3AF} ${money(item.amount)} bounty from ${item.name} is waiting for you in Gaming \u2192 Bounties.`, { ms: 7000 });
+      notifier?.show?.({ id: 'bty-' + item.id, title: 'Bounty waiting', body: item.text });
+    } else {
+      toast(`\u{1F3AF} Bounty accepted: \u201C${item.text}\u201D. It's on stream until you mark it done.`, { ms: 6000 });
     }
   }
-  function acceptBounty(item) {
-    const list = (S.state.bounties || []).filter((b) => b.id !== item.id);
-    const amtText = typeof item.amount === 'number' ? money(item.amount) : formatBountyAmt(item.amount);
-    list.push({ id: item.id, name: String(item.name || S.name || 'Viewer').trim() || 'Viewer', text: String(item.text || '').trim().slice(0, 120), amount: amtText, status: 'active', ts: Date.now(), endedAt: 0 });
-    const patch = { bounties: list };
-    if (!(S.state.elements || []).some((e) => e.type === 'bounty')) {
-      const e = withDefaults({ type: 'bounty' }), els = stageElements(), spot = freeSpot(e, els);
-      if (spot) Object.assign(e, spot); else e.stack = true;
-      e.home = [e.x, e.y, e.w, e.h]; patch.elements = [...els, e];
-    } else if ((S.state.elements || []).some((e) => e.type === 'bounty' && e.hidden)) {
-      patch.elements = stageElements().map((e) => (e.type === 'bounty' ? { ...e, hidden: false } : e));
-    }
-    setStage(patch);
-    toast(`Bounty live: “${item.text}” (${amtText}). Shows on stream until marked done.`, { ms: 5000 });
+
+  /** The host writes a bounty themselves — no payment needed for the board to do its job. */
+  function addHostBounty({ text, reward, goal, who }) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    const list = bountyList().filter((b) => b.status !== 'pending' || b.text !== t);
+    list.push({
+      id: 'bty-' + uid(), name: String(who || '').trim() || 'You', text: t.slice(0, 120),
+      amount: String(reward || '').trim().slice(0, 16) || (Number(goal) > 0 ? money(Number(goal)) : 'Challenge'),
+      status: 'active', ts: Date.now(), endedAt: 0, goal: Math.max(0, Number(goal) || 0), raised: 0, by: 'host',
+    });
+    putBounties(list, bountyBoardPatch());
+    renderBountyPanel();
+    return true;
   }
-  function addHostBounty(text, amount, from) {
-    if (!isHost()) return toast('Only the host can post bounties.', { err: true });
-    const cleanText = String(text || '').trim().slice(0, 120);
-    if (!cleanText) return toast('Enter a challenge for the bounty first.', { err: true });
-    const who = String(from || '').trim().slice(0, 40) || S.name || 'Host';
-    const amt = formatBountyAmt(amount);
-    acceptBounty({ id: 'b-' + uid(), name: who, text: cleanText, amount: amt });
+
+  function acceptPending(id) {
+    const list = bountyList().map((b) => (b.id === id ? { ...b, status: 'active', ts: Date.now() } : b));
+    putBounties(list, bountyBoardPatch());
+    notifier?.dismiss?.('bty-' + id);
+    renderBountyPanel();
+    toast('Bounty taken on \u2014 it\u2019s on stream now.');
+  }
+
+  function endBounty(id, status) {
+    putBounties(bountyList().map((b) => (b.id === id ? { ...b, status, endedAt: Date.now() } : b)));
+    notifier?.dismiss?.('bty-' + id);
+    renderBountyPanel();
+    if (status === 'done') toast('Bounty completed. It flashes on stream, then clears.');
+    if (status === 'failed') toast('Bounty marked failed.');
+  }
+
+  function dropBounty(id) {
+    putBounties(bountyList().filter((b) => b.id !== id));
+    notifier?.dismiss?.('bty-' + id);
     renderBountyPanel();
   }
-  function endBounty(id, status) {
-    setStage({ bounties: (S.state.bounties || []).map((b) => (b.id === id ? { ...b, status, endedAt: status === 'active' ? 0 : Date.now() } : b)) });
-    if (status === 'done') toast('Bounty completed! Flashes on stream, then clears.');
-    else if (status === 'active') toast('Bounty reopened on stream.');
+
+  function clearSettledBounties() {
+    putBounties(bountyList().filter((b) => b.status === 'active' || b.status === 'pending'));
+    renderBountyPanel();
   }
-  function removeBounty(id) {
-    setStage({ bounties: (S.state.bounties || []).filter((b) => b.id !== id) });
+
+  /** Move an active bounty up or down the board. */
+  function moveBounty(id, delta) {
+    const list = [...bountyList()];
+    const order = list.filter((b) => b.status === 'active');
+    const i = order.findIndex((b) => b.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    const ai = list.indexOf(order[i]), bi = list.indexOf(order[j]);
+    [list[ai], list[bi]] = [list[bi], list[ai]];
+    putBounties(list);
+    renderBountyPanel();
   }
-  function bindBountyControls() {
-    const textIn = $('#bountyText');
-    const amtIn = $('#bountyAmt');
-    const fromIn = $('#bountyFrom');
-    const addBtn = $('#bountyAddBtn');
-    const stageToggle = $('#bountyStageToggle');
-    const presets = $('#bountyPresets');
-    const clearHist = $('#bountyClearHistory');
-    const submit = () => {
-      if (!textIn) return;
-      const t = textIn.value.trim();
-      if (!t) { textIn.focus(); return; }
-      addHostBounty(t, amtIn?.value, fromIn?.value);
-      textIn.value = '';
-      if (fromIn) fromIn.value = '';
+
+  /** Credit a funding goal from the super chats that landed after the bounty went up. */
+  function fundBounties() {
+    const open = bountyList().filter((b) => b.status === 'active' && b.goal > 0);
+    if (!open.length) return;
+    const paid = [...S.supers.values()].filter((x) => x.status === 'confirmed' || x.status === 'answered');
+    let changed = false;
+    const next = bountyList().map((b) => {
+      if (b.status !== 'active' || !b.goal) return b;
+      const raised = Math.round(paid.filter((x) => x.ts >= b.ts && !x.bounty).reduce((n, x) => n + x.amount, 0) * 100) / 100;
+      if (raised === b.raised) return b;
+      changed = true;
+      return { ...b, raised };
+    });
+    if (changed) putBounties(next);
+  }
+
+  function bountyRow(b, kind) {
+    const li = document.createElement('li');
+    li.className = 'bounty-item ' + kind + (b.by === 'host' ? ' host' : '');
+    const t = document.createElement('div');
+    t.className = 'bty-text';
+    t.append(Object.assign(document.createElement('b'), { textContent: b.text }));
+    const metaBits = [b.amount, b.by === 'host' ? 'you' : `from ${b.name}`];
+    if (b.goal > 0) metaBits.push(`${money(Math.min(b.raised, b.goal))} of ${money(b.goal)}`);
+    t.append(Object.assign(document.createElement('small'), { textContent: metaBits.filter(Boolean).join(' \u00B7 ') }));
+    if (b.goal > 0 && kind === 'active') {
+      const bar = document.createElement('div'); bar.className = 'bty-bar';
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.min(100, Math.round((b.raised / b.goal) * 100))}%`;
+      bar.append(fill); t.append(bar);
+    }
+    li.append(t);
+
+    const acts = document.createElement('div');
+    acts.className = 'bty-acts';
+    const btn = (cls, label, tip, fn) => {
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'btn sm ' + cls; x.textContent = label;
+      if (tip) { x.dataset.tip = tip; x.setAttribute('aria-label', tip); }
+      x.onclick = fn; return x;
     };
-    addBtn?.addEventListener('click', submit);
-    textIn?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
-    amtIn?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
-    fromIn?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
-    stageToggle?.addEventListener('change', () => {
-      if (!isHost()) { stageToggle.checked = hasBountyBoard(); return toast('Only the host can change stage overlays.', { err: true }); }
-      ensureBountyBoard(stageToggle.checked);
-      toast(stageToggle.checked ? 'Bounty board added to stage.' : 'Bounty board hidden from stage.');
-    });
-    presets?.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-bounty-text]');
-      if (!btn) return;
-      addHostBounty(btn.dataset.bountyText, btn.dataset.bountyAmt || '$10', fromIn?.value || 'Viewer challenge');
-    });
-    clearHist?.addEventListener('click', () => {
-      if (!isHost()) return;
-      setStage({ bounties: (S.state.bounties || []).filter((b) => b.status === 'active') });
-      toast('Cleared resolved bounties.');
-    });
+    if (kind === 'pending') {
+      acts.append(btn('primary', 'Take it on', 'Accept this bounty', () => acceptPending(b.id)));
+      acts.append(btn('ghost', 'Decline', 'Remove without going on stream', () => dropBounty(b.id)));
+    } else if (kind === 'active') {
+      acts.append(btn('ghost bty-mv', '\u2191', 'Move up', () => moveBounty(b.id, -1)));
+      acts.append(btn('ghost bty-mv', '\u2193', 'Move down', () => moveBounty(b.id, 1)));
+      acts.append(btn('primary', '\u2713 Done', 'Mark completed', () => endBounty(b.id, 'done')));
+      acts.append(btn('ghost', '\u2717 Failed', 'Mark failed', () => endBounty(b.id, 'failed')));
+    } else {
+      acts.append(btn('ghost', 'Remove', 'Remove from the list', () => dropBounty(b.id)));
+    }
+    li.append(acts);
+    return li;
   }
-  bindBountyControls();
 
   function renderBountyPanel() {
     const box = $('#bountyList'); if (!box) return;
-    const all = S.state.bounties || [];
+    fundBounties();
+    const all = bountyList();
     const active = all.filter((b) => b.status === 'active');
-    const resolved = all.filter((b) => b.status !== 'active').slice().reverse();
-    const totalActive = active.reduce((sum, b) => sum + parseBountyVal(b.amount), 0);
+    const pending = all.filter((b) => b.status === 'pending');
+    const settled = all.filter((b) => b.status === 'done' || b.status === 'failed');
 
-    const summaryEl = $('#bountySummary');
-    if (summaryEl) {
-      summaryEl.textContent = active.length
-        ? `${active.length} live${totalActive > 0 ? ` · ${money(totalActive)}` : ''}`
-        : 'viewer-funded challenges';
+    $('#bountyEmpty').hidden = !!(active.length || pending.length);
+    replaceKids(box, ...active.map((b) => bountyRow(b, 'active')));
+
+    const pw = $('#btyPendingWrap');
+    if (pw) {
+      pw.hidden = !pending.length;
+      $('#btyPendingCount').textContent = String(pending.length);
+      replaceKids($('#btyPendingList'), ...pending.map((b) => bountyRow(b, 'pending')));
     }
-    const stageToggle = $('#bountyStageToggle');
-    if (stageToggle) stageToggle.checked = hasBountyBoard();
-
-    const emptyEl = $('#bountyEmpty');
-    if (emptyEl) emptyEl.hidden = !!active.length;
-
-    replaceKids(box, ...active.map((b) => {
-      const li = document.createElement('li'); li.className = 'bounty-item';
-      const top = document.createElement('div'); top.className = 'bounty-item-top';
-      const info = document.createElement('div'); info.className = 'bounty-item-info';
-      const title = document.createElement('b'); title.textContent = b.text;
-      const meta = document.createElement('small'); meta.textContent = `Funded by ${b.name}`;
-      info.append(title, meta);
-      const amt = document.createElement('span'); amt.className = 'bounty-amt num'; amt.textContent = b.amount || '$10';
-      top.append(info, amt);
-
-      const acts = document.createElement('div'); acts.className = 'bounty-item-acts';
-      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn sm primary'; ok.textContent = '✓ Done'; ok.onclick = () => endBounty(b.id, 'done');
-      const no = document.createElement('button'); no.type = 'button'; no.className = 'btn sm ghost'; no.textContent = '✗ Fail'; no.onclick = () => endBounty(b.id, 'failed');
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn sm ghost bounty-del'; del.ariaLabel = 'Remove bounty'; del.textContent = '×'; del.onclick = () => removeBounty(b.id);
-      acts.append(ok, no, del);
-      li.append(top, acts);
-      return li;
-    }));
-
-    const histWrap = $('#bountyHistoryWrap');
-    const histList = $('#bountyHistoryList');
-    const histCount = $('#bountyHistoryCount');
-    if (histWrap && histList) {
-      histWrap.hidden = !resolved.length;
-      if (histCount) {
-        const doneCount = resolved.filter((b) => b.status === 'done').length;
-        histCount.textContent = `${resolved.length} resolved · ${doneCount} completed`;
-      }
-      replaceKids(histList, ...resolved.map((b) => {
-        const li = document.createElement('li'); li.className = 'bounty-hist-row is-' + b.status;
-        const copy = document.createElement('div'); copy.className = 'bounty-hist-copy';
-        const title = document.createElement('span'); title.textContent = b.text;
-        const meta = document.createElement('small'); meta.textContent = `${b.status === 'done' ? 'Completed' : 'Failed'} · ${b.amount || '$10'} · ${b.name}`;
-        copy.append(title, meta);
-        const reopen = document.createElement('button'); reopen.type = 'button'; reopen.className = 'btn sm ghost'; reopen.textContent = 'Reopen'; reopen.onclick = () => endBounty(b.id, 'active');
-        li.append(copy, reopen);
-        return li;
-      }));
+    const dw = $('#btyDoneWrap');
+    if (dw) {
+      dw.hidden = !settled.length;
+      $('#btyDoneCount').textContent = String(settled.length);
+      replaceKids($('#btyDoneList'), ...settled.slice(-6).reverse().map((b) => bountyRow(b, 'settled')));
     }
+
+    // settings reflect current state
+    const cfg = bountyCfg(), rules = btyRules();
+    if ($('#btyAuto')) $('#btyAuto').checked = rules.auto !== false;
+    if ($('#btyMin')) $('#btyMin').value = String(rules.min || 0);
+    if ($('#btyMinVal')) $('#btyMinVal').textContent = money(Number(rules.min) || 0);
+    if ($('#btyMinRow')) $('#btyMinRow').hidden = rules.auto === false;
+    if ($('#btyTitle') && document.activeElement !== $('#btyTitle')) $('#btyTitle').value = cfg.title;
+    if ($('#btyMax')) $('#btyMax').value = String(cfg.max);
+    if ($('#btyAccent')) $('#btyAccent').value = cfg.accent;
+    if ($('#btyProg')) $('#btyProg').checked = cfg.showProgress !== false;
+    if ($('#btyWhoOn')) $('#btyWhoOn').checked = cfg.showWho !== false;
   }
-  /** The bounty board on stage: the active challenges, and a completed one flashing for a few seconds. */
+
+  function wireBountyPanel() {
+    if (!$('#btyAdd')) return;
+    const submit = () => {
+      if (!isHost()) return toast('Only the host can set bounties.', { err: true });
+      const ok = addHostBounty({
+        text: $('#btyText').value, reward: $('#btyReward').value,
+        goal: Number($('#btyGoal').value) || 0, who: $('#btyWho').value,
+      });
+      if (!ok) { $('#btyText').focus(); return toast('Write the challenge first.', { err: true }); }
+      $('#btyText').value = ''; $('#btyGoal').value = '';
+      toast('Bounty is on stream.');
+    };
+    $('#btyAdd').onclick = submit;
+    $('#btyText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    $('#btyClearDone').onclick = clearSettledBounties;
+
+    const saveRules = (patch) => { store.set(BTY_PREFS, { ...btyRules(), ...patch }); renderBountyPanel(); };
+    $('#btyAuto').onchange = (e) => saveRules({ auto: e.target.checked });
+    $('#btyMin').oninput = (e) => {
+      $('#btyMinVal').textContent = money(Number(e.target.value) || 0);
+      saveRules({ min: Number(e.target.value) || 0 });
+    };
+    const saveCfg = (patch) => { setStage({ bountyCfg: { ...bountyCfg(), ...patch } }); renderBountyPanel(); };
+    $('#btyTitle').oninput = (e) => saveCfg({ title: e.target.value.trim().slice(0, 24) || 'BOUNTIES' });
+    $('#btyMax').onchange = (e) => saveCfg({ max: Number(e.target.value) || 3 });
+    $('#btyAccent').oninput = (e) => saveCfg({ accent: e.target.value });
+    $('#btyProg').onchange = (e) => saveCfg({ showProgress: e.target.checked });
+    $('#btyWhoOn').onchange = (e) => saveCfg({ showWho: e.target.checked });
+  }
+  wireBountyPanel();
+
+  /** The bounty board on stage: active challenges, their funding, and a completed one flashing for a few seconds. */
   function drawBountyEl(e) {
     const now = Date.now();
-    const list = (S.state.bounties || []).filter((b) => b.status === 'active' || (b.status === 'done' && now - b.endedAt < 8000)).slice(-3);
+    const cfg = bountyCfg();
+    const list = (S.state.bounties || [])
+      .filter((b) => b.status === 'active' || (b.status === 'done' && now - b.endedAt < 8000))
+      .slice(-Math.max(1, Math.min(5, cfg.max || 3)));
     if (!list.length) return;
-    // The board is as tall as its rows (one to three), never a half-empty box.
-    const r0 = px(e), rowH = Math.min(r0.w * .1, r0.h / 4.2), pad = rowH * .35, headH = rowH * .8;
+    const accent = normalizeHex(cfg.accent) || '#fbbf24';
+    const tint = (a) => {
+      const n = parseInt(accent.slice(1), 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    };
+    // The board is as tall as its rows, never a half-empty box; a funding bar adds a little to each row.
+    const r0 = px(e);
+    const hasBars = cfg.showProgress !== false && list.some((b) => b.goal > 0);
+    const rowH = Math.min(r0.w * (hasBars ? 0.125 : 0.1), r0.h / 4.2), pad = rowH * 0.35, headH = rowH * 0.8;
     const r = { x: r0.x, y: r0.y, w: r0.w, h: Math.min(r0.h, pad * 2 + headH + list.length * rowH) };
     g.save();
     rr(r.x, r.y, r.w, r.h, 14); g.fillStyle = 'rgba(8,12,26,.86)'; g.fill();
-    const glow = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y); glow.addColorStop(0, 'rgba(251,191,36,.18)'); glow.addColorStop(1, 'rgba(251,191,36,0)');
+    const glow = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y);
+    glow.addColorStop(0, tint(0.18)); glow.addColorStop(1, tint(0));
     rr(r.x, r.y, r.w, r.h, 14); g.fillStyle = glow; g.fill();
-    rr(r.x + .5, r.y + .5, r.w - 1, r.h - 1, 14); g.strokeStyle = 'rgba(251,191,36,.5)'; g.lineWidth = 1.5; g.stroke();
+    rr(r.x + .5, r.y + .5, r.w - 1, r.h - 1, 14); g.strokeStyle = tint(0.5); g.lineWidth = 1.5; g.stroke();
     g.textBaseline = 'middle'; g.textAlign = 'left';
-    g.font = `800 ${headH * .5}px Inter, sans-serif`; g.fillStyle = '#fbbf24'; g.fillText('🎯 BOUNTIES', r.x + pad * 1.2, r.y + pad + headH / 2);
+    g.font = `800 ${headH * .5}px Inter, sans-serif`; g.fillStyle = accent;
+    g.fillText(`\u{1F3AF} ${String(cfg.title || 'BOUNTIES').toUpperCase()}`, r.x + pad * 1.2, r.y + pad + headH / 2);
     list.forEach((b, i) => {
-      const y = r.y + pad + headH + i * rowH + rowH / 2;
+      const top = r.y + pad + headH + i * rowH;
+      const showBar = cfg.showProgress !== false && b.goal > 0 && b.status === 'active';
+      const y = top + (showBar ? rowH * 0.38 : rowH / 2);
       const done = b.status === 'done';
-      if (done) { const a = Math.max(0, 1 - (now - b.endedAt) / 8000); g.fillStyle = `rgba(34,197,94,${.25 * a + .1})`; rr(r.x + pad * .6, y - rowH * .44, r.w - pad * 1.2, rowH * .88, 8); g.fill(); }
-      g.font = `900 ${rowH * .42}px Inter, sans-serif`; g.fillStyle = done ? '#4ade80' : '#fde68a';
-      const amt = done ? '✓ DONE' : b.amount; g.fillText(amt, r.x + pad * 1.2, y);
+      if (done) {
+        const a = Math.max(0, 1 - (now - b.endedAt) / 8000);
+        g.fillStyle = `rgba(34,197,94,${.25 * a + .1})`;
+        rr(r.x + pad * .6, top + rowH * 0.06, r.w - pad * 1.2, rowH * .88, 8); g.fill();
+      }
+      g.font = `900 ${rowH * .4}px Inter, sans-serif`; g.fillStyle = done ? '#4ade80' : accent;
+      const amt = done ? '\u2713 DONE' : (b.amount || 'BOUNTY');
+      g.fillText(amt, r.x + pad * 1.2, y);
       const aw = g.measureText(amt).width + pad * .9;
-      g.font = `700 ${rowH * .38}px Inter, sans-serif`; g.fillStyle = '#ffffff';
-      let t = b.text; const maxW = r.w - pad * 2.4 - aw;
-      while (t.length > 1 && g.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
+      g.font = `700 ${rowH * .36}px Inter, sans-serif`; g.fillStyle = '#ffffff';
+      const who = cfg.showWho !== false && b.by !== 'host' && b.name ? `  \u2014 ${b.name}` : '';
+      let t = b.text + who;
+      const maxW = r.w - pad * 2.4 - aw;
+      while (t.length > 1 && g.measureText(t).width > maxW) t = t.slice(0, -2) + '\u2026';
       g.fillText(t, r.x + pad * 1.2 + aw, y);
+      if (showBar) {
+        const barY = top + rowH * 0.74, barH = Math.max(3, rowH * 0.1);
+        const barX = r.x + pad * 1.2, barW = r.w - pad * 2.4;
+        const frac = Math.max(0, Math.min(1, b.raised / b.goal));
+        rr(barX, barY, barW, barH, barH / 2); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
+        if (frac > 0) { rr(barX, barY, Math.max(barH, barW * frac), barH, barH / 2); g.fillStyle = accent; g.fill(); }
+        g.font = `700 ${rowH * .26}px Inter, sans-serif`;
+        g.fillStyle = 'rgba(255,255,255,.72)'; g.textAlign = 'right';
+        g.fillText(`${money(Math.min(b.raised, b.goal))} / ${money(b.goal)}`, barX + barW, barY - rowH * 0.16);
+        g.textAlign = 'left';
+      }
     });
     g.restore();
   }
@@ -1347,6 +1463,12 @@ export function createAudience(app) {
     toast(nextPoll.kind === 'predict' ? 'Prediction is live on your watch page!' : 'Poll is live on your watch page!');
   }
 
+  // One tap from the Gaming panel: the calls a streamer makes over and over, with the same two outcomes.
+  $('#gmPredictPresets')?.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-gmpredict]')?.dataset.gmpredict;
+    if (!q) return;
+    launchPoll({ kind: 'predict', q, opts: ['Yes', 'No'], mins: 2 });
+  });
   $$('#pollKind button').forEach((b) => b.addEventListener('click', () => syncPollKindUI(b.dataset.kind)));
   $('#pollQ')?.addEventListener('input', updatePollQCount);
   $('#pollAddChoice')?.addEventListener('click', () => {
@@ -1412,6 +1534,29 @@ export function createAudience(app) {
     }));
   }
 
+  /**
+   * The two moments of a prediction, as host actions. The poll card's own buttons, the Stream
+   * Controller's Gaming view and the keyboard all call these, so a prediction is locked and settled
+   * the same way wherever the host is looking. Each returns what it did, or null when it couldn't.
+   */
+  function pollLock() {
+    const p = S.state.poll;
+    if (!p || p.until <= Date.now()) return null;
+    setStage({ poll: { ...p, until: Date.now() } });
+    renderPoll();
+    toast('Voting closed. Pick the winning outcome to settle it.');
+    return p;
+  }
+  function pollResolve(i) {
+    const p = S.state.poll;
+    if (!p || p.kind !== 'predict' || !(i >= 0) || !p.opts?.[i]) return null;
+    const updated = { ...p, answer: i, until: Math.min(p.until, Date.now()) };
+    setStage({ poll: updated });
+    recordPollHistory(updated, S.pollCounts);
+    toast(`Prediction settled: “${p.opts[i]}” wins!`);
+    renderPoll();
+    return updated;
+  }
   function renderPoll() {
     const p = S.state.poll, box = $('#pollLive'), sec = $('#pollLiveSec'); if (!box) return;
     if (!p) {
@@ -1463,12 +1608,7 @@ export function createAudience(app) {
       d.append(bar, l, r);
       if (needSettle) {
         d.title = 'Settle the prediction with this answer';
-        d.onclick = () => {
-          const updated = { ...p, answer: i };
-          setStage({ poll: updated });
-          recordPollHistory(updated, S.pollCounts);
-          toast(`Prediction settled: “${o}” wins!`);
-        };
+        d.onclick = () => pollResolve(i);
       }
       barsWrap.append(d);
     });
@@ -1478,7 +1618,7 @@ export function createAudience(app) {
     if (open) {
       const endBtn = document.createElement('button'); endBtn.type = 'button'; endBtn.className = 'btn sm';
       endBtn.textContent = 'Close voting';
-      endBtn.onclick = () => { setStage({ poll: { ...p, until: Date.now() } }); renderPoll(); };
+      endBtn.onclick = () => pollLock();
       acts.append(endBtn);
     } else if (!settled) {
       const reopenBtn = document.createElement('button'); reopenBtn.type = 'button'; reopenBtn.className = 'btn sm';
@@ -1538,18 +1678,143 @@ export function createAudience(app) {
     g.restore();
   }
 
-  // ---------------------------------------------------------------- play with me: the viewer queue
+  // ---------------------------------------------------------------- challenge queue: viewers play the streamer
+  // A challenge names a game, a platform and a handle. The host accepts one at a time; only the accepted
+  // challenger is given the lobby code. Settling it writes both sides' head-to-head record and Elo.
   S.queue = [];
-  function gotQueue(m) { chime(); toast(`${m.name}${m.tag ? ' (' + m.tag + ')' : ''} wants to play.`, { action: ['Open', () => { setTab('gaming'); }] }); S.queue.push({ name: m.name, tag: m.tag, status: 'waiting', ts: Date.now() }); renderQueue(S.queue); }
+  const PLATFORM_LABEL = { pc: 'PC', playstation: 'PlayStation', xbox: 'Xbox', switch: 'Switch', mobile: 'Mobile', other: '' };
+  const FORMAT_LABEL = { ft1: 'First to 1', ft3: 'First to 3', bo3: 'Best of 3', bo5: 'Best of 5', timed: 'Timed' };
+  const prettyGame = (g) => String(g || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+  function recLine(rec) {
+    if (!rec) return '';
+    const n = (rec.w || 0) + (rec.l || 0) + (rec.d || 0);
+    if (!n) return '';
+    // The record is kept from the challenger's side.
+    return `${rec.w || 0}\u2013${rec.l || 0}${rec.d ? '\u2013' + rec.d : ''} vs you \u00B7 ${rec.elo || 1200} Elo`;
+  }
+
+  function gotQueue(m) {
+    chime();
+    const what = m.game ? ` to play ${prettyGame(m.game)}` : '';
+    toast(`${m.name}${m.tag ? ' (' + m.tag + ')' : ''} wants${what}.`, { action: ['Open', () => { setTab('gaming'); }] });
+    S.queue.push({ vid: m.vid, name: m.name, tag: m.tag, status: 'waiting', ts: Date.now(), game: m.game || '', platform: m.platform || '', format: m.format || '', rec: m.rec || null });
+    renderQueue(S.queue);
+  }
+
+  // `kind` names the sub-op: spreading a key called `type` would overwrite the envelope's own.
+  function queueOp(op) { wsSend({ ...op, type: 'qop' }); }
+
   function renderQueue(items) {
     if (items) S.queue = items;
     if (!$('#queueList')) return;
-    const waiting = S.queue.filter((x) => x.status !== 'called');
-    $('#queueCount').textContent = waiting.length ? `${waiting.length} waiting` : '';
-    replaceKids($('#queueList'), ...S.queue.map((x) => { const li = document.createElement('li'); li.className = x.status; const a = document.createElement('span'); a.textContent = x.name; const b = document.createElement('small'); b.textContent = x.status === 'called' ? 'called' : x.tag || ''; li.append(a, b); return li; }));
+    const open = S.queue.filter((x) => x.status === 'waiting' || x.status === 'called');
+    const live = S.queue.filter((x) => x.status === 'accepted');
+    $('#queueCount').textContent = open.length ? `${open.length} waiting` : live.length ? 'match on' : '';
+    const hint = $('#queueEmptyHint');
+    if (hint) hint.hidden = !!S.queue.length;
+
+    replaceKids($('#queueList'), ...S.queue.map((x) => {
+      const li = document.createElement('li');
+      li.className = 'q-item ' + (x.status || 'waiting');
+
+      const who = document.createElement('div');
+      who.className = 'q-who';
+      const nm = document.createElement('b');
+      nm.textContent = x.name;
+      who.append(nm);
+      const bits = [];
+      if (x.platform && PLATFORM_LABEL[x.platform]) bits.push(PLATFORM_LABEL[x.platform]);
+      if (x.tag) bits.push(x.tag);
+      if (x.game) bits.push(prettyGame(x.game));
+      if (x.format && FORMAT_LABEL[x.format]) bits.push(FORMAT_LABEL[x.format]);
+      const sub = document.createElement('small');
+      sub.textContent = bits.join(' \u00B7 ');
+      who.append(sub);
+      const rl = recLine(x.rec);
+      if (rl) {
+        const r = document.createElement('em');
+        r.className = 'q-rec';
+        r.textContent = rl;
+        who.append(r);
+      }
+      li.append(who);
+
+      const acts = document.createElement('div');
+      acts.className = 'q-acts';
+      const btn = (label, cls, tip, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = label;
+        if (tip) { b.dataset.tip = tip; b.setAttribute('aria-label', tip); }
+        b.onclick = fn; return b;
+      };
+      if (x.status === 'accepted') {
+        acts.append(btn('You won', 'primary', 'Record a win for you', () => settle(x, 'host')));
+        acts.append(btn('They won', '', 'Record a win for the challenger', () => settle(x, 'challenger')));
+        acts.append(btn('Draw', 'ghost', 'Record a draw', () => settle(x, 'draw')));
+      } else if (x.status === 'done') {
+        const o = document.createElement('small');
+        o.className = 'q-out';
+        o.textContent = x.outcome === 'challenger' ? 'they won' : x.outcome === 'draw' ? 'draw' : 'you won';
+        acts.append(o);
+        acts.append(btn('\u00D7', 'ghost', 'Remove from the queue', () => queueOp({ kind: 'qdrop', vid: x.vid })));
+      } else {
+        acts.append(btn('Accept', 'primary', 'Accept and send them the lobby code', () => accept(x)));
+        acts.append(btn('\u00D7', 'ghost', 'Remove from the queue', () => queueOp({ kind: 'qdrop', vid: x.vid })));
+      }
+      li.append(acts);
+      return li;
+    }));
   }
-  $('#queueNext').onclick = () => { wsSend({ type: 'qpick' }); toast('The next player sees “You’re up!” with a button to join the stage.'); };
-  $('#queueClear').onclick = () => { wsSend({ type: 'qclear' }); S.queue = []; renderQueue(); };
+
+  function accept(x) {
+    const lobby = ($('#wpLobbyCode')?.value || '').trim();
+    queueOp({ kind: 'qaccept', vid: x.vid, lobby });
+    toast(lobby
+      ? `${x.name} is in \u2014 they get the lobby code on their watch page.`
+      : `${x.name} is in. Add a lobby code above and accept again to send it to them.`);
+  }
+
+  function settle(x, outcome) {
+    queueOp({ kind: 'qresult', vid: x.vid, outcome });
+    const said = outcome === 'challenger' ? `${x.name} takes it` : outcome === 'draw' ? 'Called a draw' : 'You take it';
+    toast(`${said}. ${x.game && x.rec !== undefined ? 'Recorded against their head-to-head.' : ''}`.trim());
+  }
+
+  const turnGaps = [];
+  let lastCallAt = 0;
+  function recordTurnLength() {
+    const now = Date.now();
+    if (lastCallAt) {
+      turnGaps.push(now - lastCallAt);
+      if (turnGaps.length > 5) turnGaps.shift();
+      const avg = Math.round(turnGaps.reduce((a, b) => a + b, 0) / turnGaps.length);
+      if (avg > 20e3 && avg < 90 * 60e3) setWatch({ turnAvg: avg });
+    }
+    lastCallAt = now;
+  }
+  function queueCallNext() {
+    const next = S.queue.find((x) => x.status !== 'called' && x.status !== 'accepted' && x.status !== 'done');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    queueOp({ kind: 'qpick' });
+    recordTurnLength();
+    next.status = 'called';
+    renderQueue();
+    toast(`${next.name} sees “You’re up!” with a button to join the stage.`);
+    return next;
+  }
+  function queuePass() {
+    const next = S.queue.find((x) => x.status !== 'called' && x.status !== 'accepted' && x.status !== 'done');
+    if (!next) { toast('Nobody is waiting in the line yet.'); return null; }
+    queueOp({ kind: 'qdrop', vid: next.vid });
+    S.queue = S.queue.filter((x) => x !== next);
+    renderQueue();
+    toast(`Passed on ${next.name}. The next player is up.`);
+    return next;
+  }
+  function queueClear() { queueOp({ kind: 'qclear' }); S.queue = []; renderQueue(); }
+  $('#queueNext').onclick = () => queueCallNext();
+  $('#queueClear').onclick = () => { queueOp({ kind: 'qclear' }); S.queue = []; renderQueue(); };
   $('#wpQueue').onchange = (e) => setWatch({ queue: e.target.checked });
 
   // ---------------------------------------------------------------- custom emotes
@@ -1732,18 +1997,17 @@ export function createAudience(app) {
   $('#copyWatch').onclick = () => { copy(watchLinkUrl(), 'Watch link copied.'); flashBtn($('#copyWatch'), 'Copied'); };
   $('#openWatch').onclick = () => window.open(watchLinkUrl(), '_blank', 'noopener');
   $('#inviteDlg').addEventListener('toggle', () => { if ($('#inviteDlg').open && S.studio) renderInviteDialog(); });
-  /** On stream: "Watch & chat live · host/w/code", bottom right, unless the host turned it off or placed the QR card. */
   /**
    * "Watch & chat live" on the program canvas.
    *
-   * Only while an external destination is actually taking the feed. On the watch page the link IS the page the
-   * viewer is already on, so the badge tells them to go where they are -- and on a Direct stage it is burned into
-   * a recording that may be published anywhere. The host's own on/off and label settings still win over this.
+   * Only while an external destination is actually taking the feed (Go live). On the watch page the link IS the
+   * page the viewer is already on, and on a Direct stage it is burned into a recording. Host on/off and label win.
    */
+  const externalLive = () => !!(S.live?.phase === 'live' || S.state?.live?.on);
   function drawWatchBadge() {
     S.badgeRect = null;
     if (!S.studio || watchCfg().badge === false) return;
-    if (S.live?.phase !== 'live') return;
+    if (!externalLive()) return;
     if ((S.state.elements || []).some((e) => e.type === 'callin' && !e.hidden)) return;
     const text = watchLinkText(), label = (watchCfg().badgeLabel || 'Watch & chat live').toUpperCase();
     g.save();
@@ -1780,8 +2044,14 @@ export function createAudience(app) {
     document.querySelector('.backdrop')?.append(amb);
     const cx = amb.getContext('2d', { alpha: false });
     const quiet = matchMedia('(prefers-reduced-transparency: reduce)');
+    // Game first: the glow behind the glass is the first thing to give up its share of the frame.
+    let ambAt = 0;
     setInterval(() => {
       if (document.hidden || quiet.matches || document.body.classList.contains('pre')) return;
+      const gap = window.__gatherGameFirst?.() ? 2000 : 400;
+      const now = Date.now();
+      if (now - ambAt < gap) return;
+      ambAt = now;
       try { cx.drawImage(canvas, 0, 0, amb.width, amb.height); amb.classList.add('on'); } catch {}
     }, 400);
   }
@@ -1912,5 +2182,5 @@ export function createAudience(app) {
   }
 
 
-  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
+  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, queueCallNext, queuePass, queueClear, pollLock, pollResolve, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
 }

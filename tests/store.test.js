@@ -32,8 +32,8 @@ const signUp = async (page, name) => {
     await a.click('#shopList .shop-item .btn.primary'); // Pin
     await a.click('#shopList .shop-item .acts button:nth-child(2)'); // Flash sale (prompts answered above)
     check('host: product pinned with a flash sale', await wait(a, () => window.__gather.state.shop?.pinned && window.__gather.state.shop.sale?.code === 'LIVE20'));
-    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="polls"]'); await a.fill('#pollQ', 'Who wins this round?'); await a.fill('#pollOpts', 'Red team\nBlue team'); await a.click('#pollGo');
-    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="gaming"]'); await a.check('#wpQueue');
+    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="polls"]'); await a.fill('#pollQ', 'Who wins this round?'); await a.fill('#pollChoices input >> nth=0', 'Red team'); await a.fill('#pollChoices input >> nth=1', 'Blue team'); await a.click('#pollGo');
+    await a.click('[data-tab="gaming"]'); await a.check('#wpQueue');
     await a.click('[data-tab="look"]'); await a.click('.look-seg:visible [data-look="overlays"]'); await a.fill('#emoteName', 'hype');
     const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.click('#emoteAdd')]); await fc.setFiles(SP + '/logo.png');
     check('host: emote published', await wait(a, () => (window.__gather.state.emotes || []).some((e) => e.name === 'hype')));
@@ -45,13 +45,13 @@ const signUp = async (page, name) => {
     check('viewer: pinned product card with the sale code', await wait(v, () => /Limited hoodie/.test(document.querySelector('#wCards [data-card="shop"]')?.textContent || '') && /LIVE20/.test(document.querySelector('#wCards')?.textContent)));
     check('viewer: Shop tab lists the product', await v.isVisible('#wTabShop') && (await v.click('#wTabShop'), await v.$$eval('#wProducts li', (l) => l.length)) === 1);
     await v.screenshot({ path: SP + '/store-viewer-shop.png' });
-    await v.click('#wTabStage');
+    await v.click('#wTabChat');
     await v.click('#wCards [data-card="poll"] .wv-vote button:nth-child(2)');
     check('viewer: vote counted', await wait(v, () => document.querySelector('#wCards [data-card="poll"] .wv-vote button.mine')));
     await v.click('#wTabChat');
     await signUp(v, 'Jordan');
-    await v.click('#wTabStage');
-    await v.fill('#wCards [data-card="queue"] input', 'Jordan#42'); await v.click('#wCards [data-card="queue"] .btn.primary');
+    await v.click('#wTabChat');
+    await v.fill('#wCards [data-card="queue"] input >> nth=0', 'Jordan#42'); await v.click('#wCards [data-card="queue"] .btn.primary');
     check('viewer: in the play-with-me line', await wait(v, () => /in line/i.test(document.querySelector('#wCards [data-card="queue"]')?.textContent || '')));
     await v.click('#wTabChat');
     await v.fill('#wText', 'This is :hype: right now'); await v.click('#wSend');
@@ -63,7 +63,7 @@ const signUp = async (page, name) => {
     // A direct click: on a slow software-rendered page Playwright's "stable" wait can starve (see PROGRESS.md).
     await a.evaluate(() => document.querySelector('.rail-btn[data-tab="chat"]').click());
     check('host: the question is flagged in the studio chat', await wait(a, () => [...document.querySelectorAll('#msgs .msg.ext')].some((li) => /Question/.test(li.textContent) && /GPU/.test(li.textContent))));
-    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="gaming"]'); await a.click('#queueNext');
+    await a.click('[data-tab="gaming"]'); await a.click('#queueNext');
     check('viewer: told they are up, with a join button', await wait(v, () => /You’re up/.test(document.querySelector('#wCards [data-card="queue"]')?.textContent || ''), null, 20000));
 
     // A second viewer likes, mentions, reports; the poll result reaches the host.

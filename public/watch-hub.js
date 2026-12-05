@@ -32,7 +32,12 @@ export function createWatchHub(app) {
       $('#wWatchBadgeTxt').textContent = onAir ? cfg.label : `Offline · ${cfg.label}`;
       $('#wWatchBadgeIcon')?.setAttribute('href', `/icons.svg#${cfg.icon}`);
     }
-    if ($('#wCreatorType')) $('#wCreatorType').textContent = cfg.label;
+    // A gaming show already says so in the header badge above the player; saying it twice on one page
+    // is noise, so the show bar drops its copy.
+    if ($('#wCreatorType')) {
+      $('#wCreatorType').textContent = cfg.label;
+      $('#wCreatorType').hidden = type === 'gamer' && !!badge;
+    }
   }
   function renderCreatorCard(info) {
     const card = $('#wCreatorCard');

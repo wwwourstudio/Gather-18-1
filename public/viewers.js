@@ -17,6 +17,9 @@ export function createViewerCount({ S, isHost }) {
     try {
       const f = await (await fetch(`/api/studio?action=wfeed&studio=${encodeURIComponent(S.studio)}`)).json();
       S.platViewers.watch = Number.isFinite(f?.viewers) ? f.viewers : S.platViewers.watch;
+      // The same feed the watch page reads: the studio keeps it so the Gaming view can show the
+      // room's own chat, reactions and queue without a second poll.
+      if (f?.found) S.watchFeed = f;
     } catch {}
     if (S.ytVideoId && googleSignedIn() && Date.now() - lastYt > 30_000) {
       lastYt = Date.now();

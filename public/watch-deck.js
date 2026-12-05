@@ -242,7 +242,68 @@ export function createStreamDeck(app) {
     if (w.opt === p.answer) { awardXp(w.stake * 2 + 25); toast(`🎯 You called it! +${w.stake * 2 + 25} XP`); }
     else if (w.stake) toast(`Not this time: ${w.stake} XP lost.`);
   }
+  /**
+   * The host's round clock. The studio sends the elapsed total and whether it is running, and
+   * re-sends it every few seconds; between those the page counts on from when the value last
+   * changed, so the clock moves smoothly instead of standing still and then jumping.
+   */
+  function hudElapsed(hud) {
+    if (!hud) return 0;
+    const base = Number(hud.elapsedMs) || 0;
+    if (W.hudMs !== base || W.hudRun !== !!hud.running) { W.hudMs = base; W.hudRun = !!hud.running; W.hudAt = Date.now(); }
+    if (!hud.running) return base;
+    return base + Math.max(0, Date.now() - (W.hudAt || Date.now()));
+  }
+  const clockText = (ms) => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  };
+  /**
+   * The slim strip under the player: what's being played, by whom, how it's going, and how loud the
+   * room is. Everything in it is something the host already publishes.
+   */
+  function renderGameStrip(info) {
+    const strip = $('#wGameStrip');
+    if (!strip) return;
+    const hud = info.gamerHud;
+    const show = W.modeType === 'gamer' && !!hud && !!(hud.game || hud.playing || hud.wins || hud.losses || hud.kills || hud.deaths || hud.running);
+    strip.hidden = !show;
+    if (!show) return;
+    const hype = W.hype || 0;
+    const key = JSON.stringify([hud.game, hud.mode, hud.playing, hud.wins, hud.losses, hud.kills, hud.deaths, hud.running, Math.round(hype / 2)]);
+    if (strip.dataset.k !== key) {
+      strip.dataset.k = key;
+      const cell = (label, value, cls) => {
+        const d = document.createElement('div'); d.className = 'wv-gs-cell' + (cls ? ' ' + cls : '');
+        d.append(Object.assign(document.createElement('span'), { textContent: label }), Object.assign(document.createElement('b'), { textContent: value }));
+        return d;
+      };
+      const parts = [];
+      if (hud.game || hud.mode) parts.push(cell('Playing', [hud.game, hud.mode].filter(Boolean).join(' · '), 'wv-gs-game'));
+      if (hud.playing) parts.push(cell('On the sticks', hud.playing));
+      if (hud.wins || hud.losses) parts.push(cell('W / L', `${hud.wins}–${hud.losses}`));
+      if (hud.kills || hud.deaths) parts.push(cell('K / D', `${hud.kills}–${hud.deaths}`));
+      const clock = document.createElement('div');
+      clock.className = 'wv-gs-cell wv-gs-clock';
+      clock.hidden = !hud.running && !hud.elapsedMs;
+      clock.append(Object.assign(document.createElement('span'), { textContent: 'Round' }), Object.assign(document.createElement('b'), { className: 'num', id: 'wGsClock', textContent: '00:00' }));
+      parts.push(clock);
+      const h = document.createElement('div');
+      h.className = 'wv-gs-hype';
+      h.title = 'How loud the watch room is right now';
+      h.append(Object.assign(document.createElement('span'), { textContent: 'Hype' }), Object.assign(document.createElement('i'), {}), Object.assign(document.createElement('b'), { className: 'num', textContent: `${hype}%` }));
+      parts.push(h);
+      replaceKids(strip, ...parts);
+    }
+    const bar = strip.querySelector('.wv-gs-hype i');
+    if (bar) bar.style.setProperty('--p', hype + '%');
+    const pctEl = strip.querySelector('.wv-gs-hype b');
+    if (pctEl) pctEl.textContent = `${hype}%`;
+    const clk = strip.querySelector('#wGsClock');
+    if (clk) clk.textContent = clockText(hudElapsed(hud));
+  }
   function renderArena(info) {
+    renderGameStrip(info);
     const w = info.watch || {}, top = $('#wArenaTop'); if (!top) return;
     const sc = info.score, bts = info.bounties || [];
     const key = JSON.stringify([w.lobby, !$('#wClip')?.hidden, sc, bts]);
