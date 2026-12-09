@@ -47,11 +47,11 @@ export function createAccount(app) {
     for (const k of SYNC_KEYS) if (settings && k in settings) rawSet(k, settings[k]);
     applyingSync = false;
     S.audioFx = { echo: true, ns: true, agc: true, ai: false, gain: 1, duck: true, duckLevel: 0.2, duckRelease: 'normal', autoMute: true, autoMuteSec: 30, ...store.get('audioFx', {}) };
-    S.videoFx = { effect: 'none', bright: 0, contrast: 1, sat: 1, key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
+    S.videoFx = { effect: 'none', preset: 'natural', bright: 0, contrast: 1, sat: 1, warmth: 0, tint: 0, shadows: 0, highlights: 0, gamma: 1, sharpen: 0, vignette: 0, shadowTint: [0, 0, 0], hiTint: [0, 0, 0], key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
     S.aiProv = store.get('aiProv', 'claude');
     applyTheme(store.get('theme', 'dark'));
     if (!S.studio) S.state = localState();
-    renderAll(); renderPresets(); renderBgFx(); renderAudioFxUI?.();
+    renderAll(); renderPresets(); renderBgFx(); renderAudioFxUI?.(); window.__gatherRenderVideoFxUI?.();
   }
   let profT = null;
   function profileSoon(patch) {

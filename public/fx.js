@@ -302,8 +302,9 @@ const FINAL_FS = HEAD + `
 uniform sampler2D uFrame, uBg, uMatte, uBlur;
 uniform int uMode;      // 0 none, 1 chroma key, 2 AI mask
 uniform int uBgKind;    // 0 blurred camera, 1 picture
-uniform vec2 uKey, uKeyC, uTex; uniform vec3 uKeyRGB;
+uniform vec2 uKey, uKeyC, uTex; uniform vec3 uKeyRGB, uShadowTint, uHiTint;
 uniform float uTol, uSoft, uSpill, uWrap, uBright, uContrast, uSat;
+uniform float uWarmth, uTint, uShadows, uHighlights, uGamma, uSharpen, uVignette;
 
 vec2 cbcr(vec3 c) { return vec2(-0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b, 0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -418,10 +419,36 @@ void main() {
     c = mix(c, wrapSrc, uWrap * edge * mix(0.32, 0.48, hair));
   }
 
+  if (uSharpen > 0.004) {
+    vec3 cN = texture(uFrame, clamp(uv + vec2(0.0, uTex.y), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cS = texture(uFrame, clamp(uv - vec2(0.0, uTex.y), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cE = texture(uFrame, clamp(uv + vec2(uTex.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cW = texture(uFrame, clamp(uv - vec2(uTex.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+    float sharpL = (luma(raw) * 4.0 - luma(cN) - luma(cS) - luma(cE) - luma(cW)) * (uSharpen * 0.45);
+    c = clamp(c + vec3(clamp(sharpL, -0.18, 0.18)), 0.0, 1.0);
+  }
+
   vec3 outc = mix(bg, c, a);
+  outc = pow(max(outc, vec3(0.0)), vec3(1.0 / clamp(uGamma, 0.70, 1.40)));
+  float ly = luma(clamp(outc, 0.0, 1.0));
+  float shMask = pow(1.0 - ly, 2.0);
+  float hiMask = pow(ly, 2.0);
+  outc += uShadows * shMask * (0.24 + 0.34 * outc);
+  outc += uHighlights * hiMask * (0.34 * (1.0 - outc) + 0.14);
+  outc.r += uWarmth * 0.14 - uTint * 0.06;
+  outc.g += uWarmth * 0.03 + uTint * 0.12;
+  outc.b -= uWarmth * 0.14 + uTint * 0.06;
   outc = (outc - 0.5) * uContrast + 0.5 + uBright;
+  float fl = luma(clamp(outc, 0.0, 1.0));
+  outc += uShadowTint * pow(1.0 - fl, 2.2) + uHiTint * pow(fl, 1.8);
   float l = luma(outc);
-  o = vec4(clamp(mix(vec3(l), outc, uSat), 0.0, 1.0), 1.0);
+  outc = clamp(mix(vec3(l), outc, uSat), 0.0, 1.0);
+  if (uVignette > 0.004) {
+    float dist = length((st - 0.5) * vec2(1.18, 1.0));
+    float vig = smoothstep(0.36, 0.96, dist);
+    outc *= 1.0 - vig * uVignette;
+  }
+  o = vec4(outc, 1.0);
 }`;
 
 function keyColour(hex) {
@@ -476,9 +503,25 @@ function loadSegmenter() {
  *         spill: .85, edge: .1, wrap: .28, blur: 1, bright: 0, contrast: 1, sat: 1 }
  */
 export function needsProcessing(o) {
-  return (o.effect && o.effect !== 'none') || Math.abs(o.bright || 0) > 0.001 || Math.abs((o.contrast ?? 1) - 1) > 0.001 || Math.abs((o.sat ?? 1) - 1) > 0.001;
+  return (o.effect && o.effect !== 'none')
+    || Math.abs(o.bright || 0) > 0.001
+    || Math.abs((o.contrast ?? 1) - 1) > 0.001
+    || Math.abs((o.sat ?? 1) - 1) > 0.001
+    || Math.abs(o.warmth || 0) > 0.001
+    || Math.abs(o.tint || 0) > 0.001
+    || Math.abs(o.shadows || 0) > 0.001
+    || Math.abs(o.highlights || 0) > 0.001
+    || Math.abs((o.gamma ?? 1) - 1) > 0.001
+    || (o.sharpen || 0) > 0.001
+    || (o.vignette || 0) > 0.001
+    || (Array.isArray(o.shadowTint) && o.shadowTint.some((v) => Math.abs(v) > 0.001))
+    || (Array.isArray(o.hiTint) && o.hiTint.some((v) => Math.abs(v) > 0.001));
 }
-const DEFAULTS = { effect: 'none', key: '#00ff00', tol: 0.1, soft: 0.08, spill: 0.85, edge: 0.09, wrap: 0.28, blur: 1, bright: 0, contrast: 1, sat: 1, bgImage: null };
+const DEFAULTS = {
+  effect: 'none', key: '#00ff00', tol: 0.1, soft: 0.08, spill: 0.85, edge: 0.09, wrap: 0.28, blur: 1,
+  bright: 0, contrast: 1, sat: 1, warmth: 0, tint: 0, shadows: 0, highlights: 0, gamma: 1,
+  sharpen: 0, vignette: 0, shadowTint: [0, 0, 0], hiTint: [0, 0, 0], preset: 'natural', bgImage: null,
+};
 
 /**
  * Standalone WebGL2 compositor: accepts frames & person/hair masks, renders into `canvas`.
@@ -717,6 +760,17 @@ export function createFxRenderer(W, H, opts = {}) {
     gl.uniform2f(F.u('uTex'), 1 / W, 1 / H);
     gl.uniform1f(F.u('uTol'), o.tol); gl.uniform1f(F.u('uSoft'), o.soft); gl.uniform1f(F.u('uSpill'), o.spill);
     gl.uniform1f(F.u('uWrap'), o.wrap); gl.uniform1f(F.u('uBright'), o.bright); gl.uniform1f(F.u('uContrast'), o.contrast); gl.uniform1f(F.u('uSat'), o.sat);
+    gl.uniform1f(F.u('uWarmth'), o.warmth ?? 0);
+    gl.uniform1f(F.u('uTint'), o.tint ?? 0);
+    gl.uniform1f(F.u('uShadows'), o.shadows ?? 0);
+    gl.uniform1f(F.u('uHighlights'), o.highlights ?? 0);
+    gl.uniform1f(F.u('uGamma'), o.gamma ?? 1);
+    gl.uniform1f(F.u('uSharpen'), o.sharpen ?? 0);
+    gl.uniform1f(F.u('uVignette'), o.vignette ?? 0);
+    const shT = Array.isArray(o.shadowTint) ? o.shadowTint : [0, 0, 0];
+    const hiT = Array.isArray(o.hiTint) ? o.hiTint : [0, 0, 0];
+    gl.uniform3f(F.u('uShadowTint'), shT[0] || 0, shT[1] || 0, shT[2] || 0);
+    gl.uniform3f(F.u('uHiTint'), hiT[0] || 0, hiT[1] || 0, hiT[2] || 0);
     draw();
 
     // Save frame into prevFrameTgt for next frame's per-pixel motion comparison

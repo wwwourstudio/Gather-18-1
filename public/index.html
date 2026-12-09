@@ -64,9 +64,9 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <!-- Stage brand fonts (used in Typography preview cards and drawn into the program canvas). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@600;700&family=JetBrains+Mono:wght@600;800&family=Playfair+Display:wght@700;800&family=Bebas+Neue&family=DM+Serif+Display&display=swap">
-<link rel="stylesheet" href="/tokens.css?v=20261209a">
-<link rel="stylesheet" href="/ui.css?v=20261209a">
-<link rel="stylesheet" href="/style.css?v=20261209a">
+<link rel="stylesheet" href="/tokens.css?v=20261209b">
+<link rel="stylesheet" href="/ui.css?v=20261209b">
+<link rel="stylesheet" href="/style.css?v=20261209b">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -2217,11 +2217,27 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <label class="fld"><span>Quality</span><select id="qualitySelect"><option value="360">360p · light</option><option value="720" selected>720p · recommended</option><option value="1080">1080p · best</option></select></label>
             <label class="fld"><span>Frame rate</span><select id="fpsSelect"><option value="24">24 fps · film</option><option value="30">30 fps</option><option value="60">60 fps · smooth</option></select></label>
           </div>
-          <div class="set-picture"><div class="set-picture-h"><span>Picture</span><button type="button" class="btn ghost sm" id="fxReset">Reset</button></div>
-          <label class="fld"><span>Brightness</span><input type="range" id="fxBright" min="-0.3" max="0.3" step="0.01"></label>
-          <label class="fld"><span>Contrast</span><input type="range" id="fxContrast" min="0.6" max="1.6" step="0.01"></label>
-          <label class="fld"><span>Colour</span><input type="range" id="fxSat" min="0" max="1.8" step="0.01"></label>
-          
+          <div class="set-picture">
+            <div class="set-picture-h">
+              <div class="set-picture-title"><span>Color &amp; Picture</span><em id="fxPresetBadge">Natural</em></div>
+              <button type="button" class="btn ghost sm" id="fxReset">Reset</button>
+            </div>
+            <div class="fx-presets" id="fxPresets" role="radiogroup" aria-label="Camera color correction presets"></div>
+            <label class="fld"><span>Brightness <em id="fxBrightVal">0</em></span><input type="range" id="fxBright" min="-0.3" max="0.3" step="0.01"></label>
+            <label class="fld"><span>Contrast <em id="fxContrastVal">100%</em></span><input type="range" id="fxContrast" min="0.6" max="1.6" step="0.01"></label>
+            <label class="fld"><span>Saturation <em id="fxSatVal">100%</em></span><input type="range" id="fxSat" min="0" max="1.8" step="0.01"></label>
+            <label class="fld"><span>Warmth <em id="fxWarmthVal">0</em></span><input type="range" id="fxWarmth" min="-0.35" max="0.35" step="0.01"></label>
+            <details class="set-picture-adv">
+              <summary><span>Tone, tint &amp; lens</span><small>Tint · Shadows · Highlights · Sharpness · Vignette</small></summary>
+              <div class="set-picture-adv-body">
+                <label class="fld"><span>Tint <em id="fxTintVal">0</em></span><input type="range" id="fxTint" min="-0.25" max="0.25" step="0.01"></label>
+                <label class="fld"><span>Gamma <em id="fxGammaVal">1.00</em></span><input type="range" id="fxGamma" min="0.75" max="1.35" step="0.01"></label>
+                <label class="fld"><span>Shadows <em id="fxShadowsVal">0</em></span><input type="range" id="fxShadows" min="-0.4" max="0.4" step="0.01"></label>
+                <label class="fld"><span>Highlights <em id="fxHighlightsVal">0</em></span><input type="range" id="fxHighlights" min="-0.4" max="0.4" step="0.01"></label>
+                <label class="fld"><span>Sharpness <em id="fxSharpenVal">0%</em></span><input type="range" id="fxSharpen" min="0" max="0.6" step="0.01"></label>
+                <label class="fld"><span>Vignette <em id="fxVignetteVal">0%</em></span><input type="range" id="fxVignette" min="0" max="0.65" step="0.01"></label>
+              </div>
+            </details>
           </div>
           <div class="set-list">
           <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="mirrorChk"><span>Mirror my own view <em class="dim">others always see you the right way round</em></span></label>
@@ -3259,7 +3275,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
-<script src="/app.js?v=20261209a" type="module"></script>
-<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209a'; tiltPreview(); startLandingPreview(); startHero3D();</script>
+<script src="/app.js?v=20261209b" type="module"></script>
+<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209b'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>
 </html>

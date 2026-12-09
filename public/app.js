@@ -337,7 +337,7 @@ let gameMeter = null;
 // ---------------------------------------------------------------- local media
 const media = navigator.mediaDevices;
 S.audioFx = { echo: true, ns: true, agc: true, ai: false, gain: 1, duck: true, duckLevel: 0.2, duckRelease: 'normal', autoMute: true, autoMuteSec: 30, ...store.get('audioFx', {}) };
-S.videoFx = { effect: 'none', bright: 0, contrast: 1, sat: 1, key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
+S.videoFx = { effect: 'none', preset: 'natural', bright: 0, contrast: 1, sat: 1, warmth: 0, tint: 0, shadows: 0, highlights: 0, gamma: 1, sharpen: 0, vignette: 0, shadowTint: [0, 0, 0], hiTint: [0, 0, 0], key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
 /** Game first: while a game is on screen, the studio's own extras cost less so frames go to the game. */
 S.gameFirst = store.get('gameFirst', true);
 /** Duck the game's own sound while the host talks. On by default: that is how a shared game already behaved. */
@@ -5205,7 +5205,7 @@ const HELP = [
   ['My mic is too quiet or too loud', 'volume gain loud quiet level', 'settings', '#micGain', 'Settings → Microphone → Input gain'],
   ['Blur my background', 'blur background bokeh', 'settings', '#bgFxSeg', 'Settings → Background'],
   ['Replace my background / green screen', 'virtual background green screen chroma replace image', 'settings', '#bgFxSeg', 'Settings → Background'],
-  ['Video looks dark or washed out', 'brightness contrast light dark saturation colour', 'settings', '#fxBright', 'Settings → Camera → Light'],
+  ['Color correction, filters & camera lighting', 'brightness contrast light dark saturation colour warmth tint shadows highlights vignette sharpen filter preset lut', 'settings', '#fxPresets', 'Settings → Camera → Color & Picture'],
   ['Video is choppy', 'choppy laggy fps frame rate quality bandwidth', 'settings', '#qualitySelect', 'Settings → Camera → Quality'],
   ['Mirror my camera', 'mirror flip reversed', 'settings', '#mirrorChk', 'Settings → Camera'],
   ['Go live or schedule a stream', 'go live schedule stream start upcoming', 'stream', '#wizOpen', 'Go live → Schedule'],
@@ -6447,15 +6447,101 @@ $('#fpsSelect').value = String(S.videoFx.fps);
 $('#fpsSelect').onchange = async (e) => { S.videoFx.fps = Number(e.target.value); saveVideoFx(); if (S.local.camRaw) await S.local.camRaw.applyConstraints(camConstraints()).catch(() => {}); };
 $('#mirrorChk').checked = !!S.videoFx.mirror;
 $('#mirrorChk').onchange = (e) => { S.videoFx.mirror = e.target.checked; saveVideoFx(); syncMedia(); renderPreview(); };
-for (const [id, key] of [['fxBright', 'bright'], ['fxContrast', 'contrast'], ['fxSat', 'sat']]) {
-  $('#' + id).value = S.videoFx[key];
-  $('#' + id).oninput = async (e) => { S.videoFx[key] = Number(e.target.value); saveVideoFx(); await applyVideoFx(); syncMedia(); };
+
+const CAM_COLOR_DEFAULTS = { preset: 'natural', bright: 0, contrast: 1, sat: 1, warmth: 0, tint: 0, shadows: 0, highlights: 0, gamma: 1, sharpen: 0, vignette: 0, shadowTint: [0, 0, 0], hiTint: [0, 0, 0] };
+const CAM_COLOR_PRESETS = [
+  { id: 'natural', label: 'Natural', sw: 'linear-gradient(135deg,#64748b,#cbd5e1)', v: {} },
+  { id: 'studio-key', label: 'Studio Key', sw: 'linear-gradient(135deg,#38bdf8,#f8fafc)', v: { bright: 0.03, contrast: 1.08, sat: 1.07, warmth: 0.04, tint: -0.02, shadows: 0.14, highlights: -0.06, gamma: 1.02, sharpen: 0.22, vignette: 0.1 } },
+  { id: 'warm-key', label: 'Warm Portrait', sw: 'linear-gradient(135deg,#f59e0b,#fde68a)', v: { bright: 0.03, contrast: 1.03, sat: 1.06, warmth: 0.16, tint: -0.04, shadows: 0.16, highlights: -0.08, gamma: 1.04, sharpen: 0.08, vignette: 0.12, hiTint: [0.03, 0.015, -0.015] } },
+  { id: 'cool-daylight', label: 'Crisp Daylight', sw: 'linear-gradient(135deg,#0284c7,#e0f2fe)', v: { bright: 0.02, contrast: 1.07, sat: 0.98, warmth: -0.15, tint: 0.02, shadows: 0.1, highlights: -0.05, gamma: 1.02, sharpen: 0.24, vignette: 0.06 } },
+  { id: 'low-light', label: 'Low-Light Boost', sw: 'linear-gradient(135deg,#4f46e5,#facc15)', v: { bright: 0.08, contrast: 0.96, sat: 1.05, warmth: 0.04, tint: 0, shadows: 0.34, highlights: -0.14, gamma: 1.15, sharpen: 0.12, vignette: 0.05 } },
+  { id: 'cinema', label: 'Cinema', sw: 'linear-gradient(135deg,#0f172a,#d97706)', v: { bright: -0.01, contrast: 1.16, sat: 0.92, warmth: 0.06, tint: 0.02, shadows: -0.06, highlights: -0.12, gamma: 0.96, sharpen: 0.18, vignette: 0.24, shadowTint: [-0.025, 0.015, 0.045], hiTint: [0.045, 0.022, -0.015] } },
+  { id: 'teal-orange', label: 'Teal & Orange', sw: 'linear-gradient(135deg,#0d9488,#f97316)', v: { bright: 0.01, contrast: 1.14, sat: 1.1, warmth: 0.08, tint: -0.03, shadows: -0.04, highlights: -0.08, gamma: 1.0, sharpen: 0.2, vignette: 0.22, shadowTint: [-0.04, 0.03, 0.06], hiTint: [0.06, 0.02, -0.03] } },
+  { id: 'soft-glow', label: 'Soft Studio', sw: 'linear-gradient(135deg,#f472b6,#fef3c7)', v: { bright: 0.04, contrast: 0.92, sat: 0.96, warmth: 0.08, tint: -0.04, shadows: 0.22, highlights: 0.06, gamma: 1.05, sharpen: 0, vignette: 0.14 } },
+  { id: 'vibrant', label: 'Vibrant Pop', sw: 'linear-gradient(135deg,#ec4899,#3b82f6)', v: { bright: 0.02, contrast: 1.12, sat: 1.24, warmth: 0.03, tint: -0.01, shadows: 0.12, highlights: -0.04, gamma: 1.02, sharpen: 0.26, vignette: 0.1 } },
+  { id: 'noir', label: 'Mono Noir', sw: 'linear-gradient(135deg,#09090b,#e4e4e7)', v: { bright: 0, contrast: 1.28, sat: 0, warmth: 0, tint: 0, shadows: -0.08, highlights: 0.08, gamma: 0.95, sharpen: 0.24, vignette: 0.28 } },
+];
+
+const CAM_COLOR_SLIDERS = [
+  ['fxBright', 'bright', 'fxBrightVal', (v) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))],
+  ['fxContrast', 'contrast', 'fxContrastVal', (v) => `${Math.round(v * 100)}%`],
+  ['fxSat', 'sat', 'fxSatVal', (v) => `${Math.round(v * 100)}%`],
+  ['fxWarmth', 'warmth', 'fxWarmthVal', (v) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))],
+  ['fxTint', 'tint', 'fxTintVal', (v) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))],
+  ['fxGamma', 'gamma', 'fxGammaVal', (v) => v.toFixed(2)],
+  ['fxShadows', 'shadows', 'fxShadowsVal', (v) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))],
+  ['fxHighlights', 'highlights', 'fxHighlightsVal', (v) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))],
+  ['fxSharpen', 'sharpen', 'fxSharpenVal', (v) => `${Math.round((v / 0.6) * 100)}%`],
+  ['fxVignette', 'vignette', 'fxVignetteVal', (v) => `${Math.round((v / 0.65) * 100)}%`],
+];
+
+function buildCamPresetButtons() {
+  const wrap = $('#fxPresets');
+  if (!wrap || wrap.childElementCount) return;
+  wrap.replaceChildren(...CAM_COLOR_PRESETS.map((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fx-preset';
+    b.setAttribute('role', 'radio');
+    b.dataset.camPreset = p.id;
+    const sw = document.createElement('i');
+    sw.className = 'fx-swatch';
+    sw.setAttribute('aria-hidden', 'true');
+    sw.style.background = p.sw;
+    const lbl = document.createElement('span');
+    lbl.className = 'fx-preset-lbl';
+    lbl.textContent = p.label;
+    b.append(sw, lbl);
+    b.addEventListener('click', async () => {
+      Object.assign(S.videoFx, { ...CAM_COLOR_DEFAULTS, shadowTint: [0, 0, 0], hiTint: [0, 0, 0], ...p.v, preset: p.id });
+      saveVideoFx();
+      renderVideoFxUI();
+      if (S.local.camRaw) { await applyVideoFx(); syncMedia(); }
+      else if (p.id !== 'natural') toast(`${p.label} preset saved — turn on camera to preview.`);
+    });
+    return b;
+  }));
+}
+
+function renderVideoFxUI() {
+  buildCamPresetButtons();
+  for (const [id, key, valId, fmt] of CAM_COLOR_SLIDERS) {
+    const el = $('#' + id);
+    const val = Number(S.videoFx[key] ?? CAM_COLOR_DEFAULTS[key]);
+    if (el) el.value = String(val);
+    if ($('#' + valId)) $('#' + valId).textContent = fmt(val);
+  }
+  const activeId = S.videoFx.preset || 'natural';
+  const match = CAM_COLOR_PRESETS.find((p) => p.id === activeId);
+  if ($('#fxPresetBadge')) $('#fxPresetBadge').textContent = match ? match.label : 'Custom';
+  $$('#fxPresets .fx-preset').forEach((b) => {
+    const on = b.dataset.camPreset === activeId;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+}
+
+for (const [id, key] of CAM_COLOR_SLIDERS) {
+  const el = $('#' + id);
+  if (!el) continue;
+  el.oninput = async (e) => {
+    S.videoFx[key] = Number(e.target.value);
+    S.videoFx.preset = 'custom';
+    saveVideoFx();
+    renderVideoFxUI();
+    await applyVideoFx();
+    syncMedia();
+  };
 }
 $('#fxReset').onclick = async () => {
-  Object.assign(S.videoFx, { bright: 0, contrast: 1, sat: 1 }); saveVideoFx();
-  $('#fxBright').value = 0; $('#fxContrast').value = 1; $('#fxSat').value = 1;
-  await applyVideoFx(); syncMedia();
+  Object.assign(S.videoFx, { ...CAM_COLOR_DEFAULTS, shadowTint: [0, 0, 0], hiTint: [0, 0, 0] });
+  saveVideoFx();
+  renderVideoFxUI();
+  await applyVideoFx();
+  syncMedia();
 };
+window.__gatherRenderVideoFxUI = renderVideoFxUI;
+renderVideoFxUI();
 // Background
 function renderBgFx() {
   $$('#bgFxSeg button').forEach((b) => { const on = b.dataset.fx === S.videoFx.effect; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
