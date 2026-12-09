@@ -16,7 +16,7 @@ import { createAccount } from './account.js';
 import { createAssistant } from './assistant.js';
 import { createSamChat } from './sam-chat.js';
 import { createAutoMoments } from './auto-moments.js';
-import { createLiveChat } from './livechat.js';
+import { createLiveChat, classifyChatMessage } from './livechat.js';
 import { createViewerCount } from './viewers.js';
 import { createObsIntegration } from './obs-deck.js?v=20261127c';
 import { createRealtimeClient } from './realtime-client.js';
@@ -1307,8 +1307,11 @@ async function onServer(m) {
       history.replaceState(null, '', '/s/' + S.studio);
       $('#enterDlg').open && $('#enterDlg').close();
       stopPreviewLoop();
+      const chatLog = $('#msgs');
+      chatLog.classList.add('is-hydrating');
       $$('#msgs > *').forEach((n) => n.remove());
       for (const msg of m.history) addMsg(msg);
+      requestAnimationFrame(() => chatLog.classList.remove('is-hydrating'));
       if (wasHosting || isHost()) samChat?.onJoin();
       for (const p of m.peers) createPeer(p, true); // newcomer makes the offers
       try {
@@ -1407,13 +1410,14 @@ async function onServer(m) {
         const idx = S.feed.findIndex((x) => x.id === id);
         if (idx >= 0) S.feed.splice(idx, 1);
         renderChatMood();
+        applyChatFilters();
       }
       break;
     }
     case 'guest-brief': S.brief = m.brief || null; renderGuestBrief(); break;
     case 'like': setLikes(m.id, m.n, m.from); break;
     case 'feed': for (const it of m.items || []) addExternal(it); break;
-    case 'unfeed': for (const id of m.ids || []) $$(`#msgs li[data-fid="${cssEsc(id)}"]`).forEach((li) => li.remove()); break;
+    case 'unfeed': for (const id of m.ids || []) $$(`#msgs li[data-fid="${cssEsc(id)}"]`).forEach((li) => li.remove()); applyChatFilters(); break;
     case 'viewer-want': viewerWant(m.vid); break;
     case 'vsignal': viewerSignal(m.from, m.data); break;
     case 'viewer-left': closeViewer(m.vid); break;
@@ -2614,25 +2618,240 @@ function addExternal(m) {
   seenFeed.add(m.id);
   const em = String(m.text || '').trim(); // a message that's only emoji ("🔥🔥🔥") rises on the stream too
   if (em && em.length <= 24 && /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s)+$/u.test(em)) for (const e of [...em.matchAll(/\p{Extended_Pictographic}/gu)].slice(0, 4)) reactFloat(e[0]);
-  pushFeed(m);
+  const cls = classifyChatMessage(m);
+  const item = { ...m, q: cls.isQuestion, sentiment: cls.sentiment, sentimentScore: cls.score };
+  pushFeed(item);
   const li = document.createElement('li');
-  li.className = 'msg ext' + (m.paid ? ' paid' : '') + (m.hl ? ' hl' : '') + (m.reward === 'song' ? ' song' : '');
-  setMsgData(li, m);
+  li.className = 'msg ext' + (item.paid ? ' paid' : '') + (item.hl ? ' hl' : '') + (item.reward === 'song' ? ' song' : '');
+  setMsgData(li, item, cls);
   const who = document.createElement('div'); who.className = 'who';
-  const badge = document.createElement('span'); badge.className = 'pill caps src-' + m.src; badge.textContent = m.src === 'watch' ? 'Watch' : SRC_NAME[m.src] || m.src;
-  const b = document.createElement('b'); b.textContent = m.name; if (m.color) b.style.color = m.color;
+  const badge = document.createElement('span'); badge.className = 'pill caps src-' + item.src; badge.textContent = item.src === 'watch' ? 'Watch' : SRC_NAME[item.src] || item.src;
+  const b = document.createElement('b'); b.textContent = item.name; if (item.color) b.style.color = item.color;
   who.append(badge, b);
-  if (m.q) { const q = document.createElement('span'); q.className = 'q-badge'; q.textContent = 'Question'; who.append(q); }
-  if (m.paid) { const amt = document.createElement('span'); amt.className = 'paid-amt'; amt.textContent = m.paid; who.append(amt); }
-  const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = m.text;
-  li.append(who, txt, msgActions(m));
-  chatShell(li, { id: m.id, name: m.name, ts: m.ts, av: m.av, likes: m.likes });
+  if (item.q) { const q = document.createElement('span'); q.className = 'q-badge'; q.textContent = 'Question'; who.append(q); }
+  if (cls.sentiment !== 'neutral') {
+    const sb = document.createElement('span');
+    sb.className = 'sent-badge';
+    sb.dataset.sent = cls.sentiment;
+    sb.textContent = cls.sentiment === 'positive' ? 'Positive' : 'Negative';
+    who.append(sb);
+  }
+  if (item.paid) { const amt = document.createElement('span'); amt.className = 'paid-amt'; amt.textContent = item.paid; who.append(amt); }
+  const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = item.text;
+  li.append(who, txt, msgActions(item));
+  chatShell(li, { id: item.id, name: item.name, ts: item.ts, av: item.av, likes: item.likes });
   appendLog(li);
   applyModeration(li);
   renderChatMood();
   const log = $('#msgs'); while (log.children.length > 300) log.firstChild.remove();
+  applyChatFilters();
 }
-function setMsgData(li, m) { li.dataset.fid = m.id; li.dataset.src = m.src; li.dataset.user = String(m.name || '').toLowerCase(); }
+function setMsgData(li, m, cls) {
+  li.dataset.fid = m.id;
+  li.dataset.src = m.src;
+  li.dataset.user = String(m.name || '').toLowerCase();
+  const qFlag = cls ? cls.isQuestion : !!m.q;
+  const sent = cls ? cls.sentiment : (m.sentiment || 'neutral');
+  li.dataset.q = qFlag ? '1' : '0';
+  li.dataset.sentiment = sent;
+  li.dataset.ai = li.classList.contains('ai-msg') ? '1' : '0';
+}
+
+const CHAT_TAG_LABEL = {
+  q: 'Question',
+  pos: 'Positive',
+  neu: 'Neutral',
+  neg: 'Negative',
+  viewers: 'Viewers',
+  paid: 'Super chat',
+};
+S.chatFilter = { tab: 'all', tags: new Set(), q: '' };
+
+function matchesChatFilter(li, tab, tags, q) {
+  if (!li) return true;
+  if (li.classList.contains('sys') || li.classList.contains('hand-note')) {
+    return tab === 'all' && tags.size === 0 && !q;
+  }
+  const isAi = li.dataset.ai === '1' || li.classList.contains('ai-msg');
+  const isQ = li.dataset.q === '1' || !!li.querySelector('.q-badge');
+  const sent = li.dataset.sentiment || 'neutral';
+  const isExt = li.classList.contains('ext');
+  const isPaid = li.classList.contains('paid');
+
+  if (tab === 'ai' && !isAi) return false;
+  if (tab === 'q' && !isQ) return false;
+  if (tab === 'pos' && sent !== 'positive') return false;
+  if (tab === 'neg' && sent !== 'negative') return false;
+  if (tab === 'viewers' && !isExt) return false;
+  if (tab === 'paid' && !isPaid) return false;
+
+  if (tags.has('q') && !isQ) return false;
+  const sentTags = ['pos', 'neu', 'neg'].filter((t) => tags.has(t));
+  if (sentTags.length) {
+    const sentMatch = (sentTags.includes('pos') && sent === 'positive')
+      || (sentTags.includes('neu') && sent === 'neutral')
+      || (sentTags.includes('neg') && sent === 'negative');
+    if (!sentMatch) return false;
+  }
+  const srcTags = ['viewers', 'paid'].filter((t) => tags.has(t));
+  if (srcTags.length) {
+    const srcMatch = (srcTags.includes('viewers') && isExt)
+      || (srcTags.includes('paid') && isPaid);
+    if (!srcMatch) return false;
+  }
+  if (q) {
+    const bodyText = (li.textContent || '').toLowerCase();
+    const userText = (li.dataset.user || '').toLowerCase();
+    if (!bodyText.includes(q) && !userText.includes(q)) return false;
+  }
+  return true;
+}
+
+function applyChatFilters() {
+  const cf = S.chatFilter || (S.chatFilter = { tab: 'all', tags: new Set(), q: '' });
+  const log = $('#msgs');
+  if (!log) return;
+  const rows = [...log.children];
+  const counts = { q: 0, pos: 0, neu: 0, neg: 0, viewers: 0, paid: 0 };
+  let visible = 0;
+
+  for (const li of rows) {
+    const isMeta = li.classList.contains('sys') || li.classList.contains('hand-note');
+    if (!isMeta) {
+      if (li.dataset.q === '1' || li.querySelector('.q-badge')) counts.q++;
+      const sent = li.dataset.sentiment || 'neutral';
+      if (sent === 'positive') counts.pos++;
+      else if (sent === 'negative') counts.neg++;
+      else counts.neu++;
+      if (li.classList.contains('ext')) counts.viewers++;
+      if (li.classList.contains('paid')) counts.paid++;
+    }
+    const show = matchesChatFilter(li, cf.tab, cf.tags, cf.q);
+    li.classList.toggle('chat-search-hide', !show);
+    if (show) visible++;
+  }
+
+  log.dataset.f = cf.tab;
+  for (const b of $$('#chatFilter [data-f]')) {
+    const on = b.dataset.f === cf.tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  for (const k of ['q', 'pos', 'neg', 'paid']) {
+    const el = $(`#chatFilter [data-cf-cnt="${k}"]`);
+    if (el) {
+      el.textContent = String(counts[k] || 0);
+      el.hidden = !counts[k];
+    }
+  }
+  for (const chip of $$('#chatTagBar [data-tag]')) {
+    const tag = chip.dataset.tag;
+    const on = cf.tags.has(tag) || (cf.tab === tag);
+    chip.classList.toggle('on', on);
+    chip.setAttribute('aria-pressed', String(on));
+    const cnt = chip.querySelector('.ct-cnt');
+    if (cnt) {
+      const v = counts[tag] || 0;
+      cnt.textContent = String(v);
+      cnt.hidden = !v;
+    }
+  }
+
+  const hasTags = cf.tags.size > 0;
+  const hasSearch = !!cf.q;
+  const hasAny = cf.tab !== 'all' || hasTags || hasSearch;
+  const clearBtn = $('#chatTagClear');
+  if (clearBtn) clearBtn.hidden = !hasAny;
+
+  const searchBtn = $('#chatSearchToggle');
+  if (searchBtn) {
+    searchBtn.classList.toggle('has-active', hasTags || hasSearch);
+    const dot = searchBtn.querySelector('.chat-filter-dot');
+    if (dot) dot.hidden = !(hasTags || hasSearch);
+  }
+
+  const sum = $('#chatActiveSummary');
+  if (sum) {
+    const showSum = hasTags || hasSearch;
+    sum.hidden = !showSum;
+    if (showSum) {
+      const parts = [];
+      for (const t of ['q', 'pos', 'neu', 'neg', 'viewers', 'paid']) {
+        if (cf.tags.has(t)) parts.push(CHAT_TAG_LABEL[t]);
+      }
+      if (hasSearch) parts.push(`“${cf.q}”`);
+      $('#chatActiveText').textContent = `${parts.join(' · ')} (${visible})`;
+    }
+  }
+
+  const empty = $('#chatEmpty');
+  const filterEmpty = $('#chatFilterEmpty');
+  if (empty) empty.hidden = rows.length > 0;
+  if (filterEmpty) {
+    filterEmpty.hidden = !(rows.length > 0 && visible === 0);
+    if (!filterEmpty.hidden) {
+      const lbl = hasSearch
+        ? `No messages match “${cf.q}” with these filters.`
+        : 'No messages match the selected filters.';
+      $('#chatFilterEmptyText').textContent = lbl;
+    }
+  }
+}
+
+function resetChatFilters() {
+  S.chatFilter.tab = 'all';
+  S.chatFilter.tags.clear();
+  S.chatFilter.q = '';
+  const searchInput = $('[data-panel="chat"] .ph-find input');
+  if (searchInput && searchInput.value) searchInput.value = '';
+  applyChatFilters();
+}
+
+$('#chatTagBar')?.addEventListener('click', (e) => {
+  const clear = e.target.closest('#chatTagClear');
+  if (clear) return resetChatFilters();
+  const chip = e.target.closest('[data-tag]');
+  if (!chip) return;
+  const tag = chip.dataset.tag;
+  const cf = S.chatFilter;
+  if (cf.tab !== 'all' && cf.tab !== 'ai') {
+    cf.tags.add(cf.tab);
+    cf.tab = 'all';
+  }
+  if (cf.tags.has(tag)) cf.tags.delete(tag);
+  else cf.tags.add(tag);
+  applyChatFilters();
+  const body = $('#msgs')?.parentElement;
+  if (body) body.scrollTop = body.scrollHeight;
+});
+$('#chatActiveReset')?.addEventListener('click', resetChatFilters);
+$('#chatFilterEmptyReset')?.addEventListener('click', resetChatFilters);
+
+window.__gatherSetChatTab = (tab) => {
+  const next = String(tab || 'all');
+  S.chatFilter.tab = next;
+  if (next === 'all') S.chatFilter.tags.clear();
+  else {
+    // Switching primary tab clears tags that would contradict or duplicate the new tab.
+    S.chatFilter.tags.delete(next);
+    if (next === 'pos' || next === 'neg') {
+      S.chatFilter.tags.delete('pos');
+      S.chatFilter.tags.delete('neu');
+      S.chatFilter.tags.delete('neg');
+    }
+    if (next === 'viewers' || next === 'paid') {
+      S.chatFilter.tags.delete('viewers');
+      S.chatFilter.tags.delete('paid');
+    }
+    if (next === 'ai') S.chatFilter.tags.clear();
+  }
+  applyChatFilters();
+};
+window.__gatherSetChatSearch = (q) => {
+  S.chatFilter.q = String(q || '').trim().toLowerCase();
+  applyChatFilters();
+};
+window.__gatherSyncChatFilter = applyChatFilters;
 
 // ---------------------------------------------------------------- live chat: mood meter, moderation, YouTube and Rumble → ./livechat.js
 const liveChat = createLiveChat({
@@ -5365,6 +5584,20 @@ function addMsg(msg) {
   sc.className = 'msg-scope' + (scope === 'every' ? ' every' : '');
   sc.textContent = scope === 'every' ? 'Every chat' : 'Guests only';
   who.append(sc);
+  const cls = classifyChatMessage({ text: msg.text || '', q: !!msg.q, src: 'studio' });
+  if (cls.isQuestion) {
+    const q = document.createElement('span');
+    q.className = 'q-badge';
+    q.textContent = 'Question';
+    who.append(q);
+  }
+  if (cls.sentiment !== 'neutral') {
+    const sb = document.createElement('span');
+    sb.className = 'sent-badge';
+    sb.dataset.sent = cls.sentiment;
+    sb.textContent = cls.sentiment === 'positive' ? 'Positive' : 'Negative';
+    who.append(sb);
+  }
   const body = [];
   if (msg.text) {
     const txt = document.createElement('div'); txt.className = 'txt';
@@ -5376,9 +5609,21 @@ function addMsg(msg) {
     body.push(txt);
   }
   if (msg.file?.id) body.push(attachFileCard(msg.file));
-  const fm = { id: msg.id, from: msg.from, src: 'studio', name: msg.name, color: '', text: msg.text || (msg.file?.name ? `📎 ${msg.file.name}` : ''), ts: msg.ts, guestsOnly: scope !== 'every' };
+  const fm = {
+    id: msg.id,
+    from: msg.from,
+    src: 'studio',
+    name: msg.name,
+    color: '',
+    text: msg.text || (msg.file?.name ? `📎 ${msg.file.name}` : ''),
+    ts: msg.ts,
+    guestsOnly: scope !== 'every',
+    q: cls.isQuestion,
+    sentiment: cls.sentiment,
+    sentimentScore: cls.score,
+  };
   pushFeed(fm);
-  setMsgData(li, fm);
+  setMsgData(li, fm, cls);
   li.append(who, ...body, msgActions(fm));
   chatShell(li, { id: msg.id, name: msg.name, ts: msg.ts });
   appendLog(li);
@@ -5429,6 +5674,7 @@ function appendLog(li) {
   const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
   log.append(li);
   $('#chatEmpty').hidden = true;
+  applyChatFilters();
   if (atBottom || li.classList.contains('me')) body.scrollTop = body.scrollHeight;
 }
 function renderChatOpts() {
@@ -6652,6 +6898,7 @@ function leave(why) {
   S.local.camOn = false; S.local.micOn = false; S.local.hand = false; S.local.autoMuted = false;
   autoMuteState.peerLastSpeech.clear(); autoMuteState.peerSpeechMs.clear(); autoMuteState.peerMutedAt.clear(); resetAutoMuteTimer();
   $$('#msgs > *').forEach((n) => n.remove());
+  resetChatFilters();
   $$('.crew-card').forEach((n) => n.remove());
   S.feed = []; seenFeed.clear(); editor.sel = null; if (editor.on) setEditing(false);
   sceneSuggestState.suppressedKey = ''; sceneSuggestState.autoAppliedKey = ''; sceneSuggestState.lastCount = 1; hideSceneSuggestion();

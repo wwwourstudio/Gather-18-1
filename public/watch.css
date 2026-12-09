@@ -2733,8 +2733,17 @@ html.chat-only .wv > :not(.wv-main):not(.wv-backdrop):not(dialog):not(.wv-drawer
 
 /* ================================================================ Chat: Sam, the streamer's welcome, starters, motion */
 .wv-chat.quiet .wv-msgs::before { content: none; display: none; }
-.wv-msgs > li { animation: wv-msg-in 260ms cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes wv-msg-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+.wv-msgs > li { animation: wv-msg-in 280ms cubic-bezier(.22, 1, .36, 1) both; }
+.wv-msgs > li.me { animation-name: wv-msg-in-self; }
+.wv-msgs.is-hydrating > li { animation: none !important; }
+@keyframes wv-msg-in {
+  from { opacity: 0; transform: translate3d(-12px, 8px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes wv-msg-in-self {
+  from { opacity: 0; transform: translate3d(12px, 8px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
 .wv-msgs > li.welcome { animation-duration: 420ms; }
 .wv-msgs > li.welcome.w2 { animation-delay: 380ms; }
 .wv-msgs > li.starters { animation-delay: 700ms; }
@@ -2753,7 +2762,7 @@ html.chat-only .wv > :not(.wv-main):not(.wv-backdrop):not(dialog):not(.wv-drawer
 .wv-starter { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: var(--ink); font: 600 12.5px/1 var(--font-ui); cursor: pointer; transition: border-color 140ms, background-color 140ms; }
 .wv-starter:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .wv-starter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.wv-msgs > li.paid { animation: wv-msg-in 260ms cubic-bezier(.2, .8, .2, 1) both, wv-paid-glow 1.6s ease-out 1; }
+.wv-msgs > li.paid { animation: wv-msg-in 280ms cubic-bezier(.22, 1, .36, 1) both, wv-paid-glow 1.6s ease-out 1; }
 @keyframes wv-paid-glow { 0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, .45); } 100% { box-shadow: 0 0 0 14px rgba(250, 204, 21, 0); } }
 @media (prefers-reduced-motion: reduce) { .wv-msgs > li, .wv-msgs > li.paid, .wv-typing i { animation: none; } }
 .wv-tool.sam .i { color: #a5b4fc; }

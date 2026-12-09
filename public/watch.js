@@ -427,6 +427,8 @@ function render(info) {
 
 function renderChat(items, gone = []) {
   const log = $('#wMsgs'), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const hydrating = !W.booted;
+  if (hydrating) log.classList.add('is-hydrating');
   for (const id of gone) log.querySelector(`[data-id="${cssEsc(id)}"]`)?.remove(); // deleted, hidden or reported away
   for (const m of items) {
     if (W.muted.has(String(m.name).toLowerCase())) continue;
@@ -446,6 +448,7 @@ function renderChat(items, gone = []) {
     log.append(msgEl(m));
   }
   while (log.children.length > 200) log.firstChild.remove();
+  if (hydrating) requestAnimationFrame(() => log.classList.remove('is-hydrating'));
   // The first load opens at the newest messages; after that, only follow along if the viewer is already at the bottom.
   if (atBottom || !W.booted) { log.scrollTop = log.scrollHeight; $('#wNewer').hidden = true; } else if (items.length) $('#wNewer').hidden = false;
   W.booted = true;

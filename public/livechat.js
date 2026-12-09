@@ -1,6 +1,81 @@
 import { busy, togglePopover, cssEsc } from './ui.js';
 import { configureGoogle, googleConfigured, googleSignedIn, googleToken, googleSignOut, findLiveChat, pollLiveChat, ytModerate } from './google.js';
 
+// ---------------------------------------------------------------- live chat real-time sentiment & question classification
+const MOOD_POS = new Set([
+  'love', 'loved', 'loving', 'great', 'awesome', 'amazing', 'fire', 'nice', 'good', 'cool', 'best',
+  'congrats', 'congratulations', 'happy', 'thanks', 'thank', 'helpful', 'brilliant', 'insane', 'w',
+  'gg', 'pog', 'poggers', 'hype', 'hyped', 'lfg', 'letsgo', 'yes', 'yay', 'wow', 'beautiful',
+  'clean', 'genius', 'super', 'excited', 'fun', 'enjoying', 'enjoyed', 'fav', 'favorite', 'respect',
+  'clap', 'gem', 'goat', 'agreed', 'agree', 'true', 'facts', 'solid', 'epic', 'clutch', 'perfect',
+  'incredible', 'unreal', 'sweet', 'dope', 'sick', 'lit', 'valid', 'smart', 'sharp', 'bright',
+  'kind', 'welcome', 'cheers', 'bravo', 'win', 'winning', 'hilarious', 'funny', 'lmao', 'lol',
+]);
+const MOOD_NEG = new Set([
+  'bad', 'hate', 'hated', 'worst', 'boring', 'awful', 'terrible', 'broken', 'lag', 'laggy', 'lagging',
+  'muted', 'echo', 'glitch', 'glitching', 'bug', 'trash', 'cringe', 'sad', 'angry', 'mad', 'annoying',
+  'dislike', 'confusing', 'confused', 'lost', 'ugly', 'slow', 'fail', 'failed', 'scam', 'fake', 'l',
+  'stop', 'ugh', 'yikes', 'mid', 'awkward', 'unwatchable', 'toxic', 'spam', 'wrong', 'weak', 'sucks',
+  'horrible', 'disappointed', 'rip', 'dead', 'freeze', 'frozen', 'stutter', 'noisy', 'loud',
+  'issue', 'issues', 'problem', 'problems', 'buffering', 'blurry', 'desync', 'distortion', 'distorted',
+  'crackling', 'offline', 'error', 'crash', 'crashed', 'inaudible', 'choppy',
+]);
+const MOOD_NEGATORS = new Set(['not', 'no', 'never', 'dont', "don't", 'cant', "can't", 'isnt', "isn't", 'wasnt', "wasn't", 'didnt', "didn't", 'hardly', 'barely']);
+const MOOD_BOOST = new Set(['so', 'very', 'super', 'really', 'extremely', 'totally', 'mega', 'ultra', 'hella', 'incredibly', 'absolutely']);
+const MOOD_EMOJI_POS = /[\u{2764}\u{1F9E1}\u{1F49B}\u{1F49A}\u{1F499}\u{1F49C}\u{1FA77}\u{1F90D}\u{1F525}\u{1F44F}\u{1F389}\u{1F64C}\u{1F973}\u{1F60D}\u{1F929}\u{1F604}\u{1F601}\u{1F60A}\u{1F602}\u{1F923}\u{1F4AF}\u{2728}\u{1F680}\u{1F44D}\u{1F64F}\u{1FAF6}\u{1F496}\u{1F3B6}\u{1F451}\u{1F3C6}]/gu;
+const MOOD_EMOJI_NEG = /[\u{1F621}\u{1F92C}\u{1F44E}\u{1F494}\u{1F62D}\u{1F622}\u{1F61E}\u{1F614}\u{1F612}\u{1F644}\u{1F624}\u{1F922}\u{1F92E}\u{1F480}\u{1F629}\u{1F62B}\u{1F616}]/gu;
+const PHRASE_POS_RE = /\b(let'?s go|sounds great|looks great|so good|well said|huge w|big w|love this|love it|thank you|shout\s?out)\b/gi;
+const PHRASE_NEG_RE = /\b(no sound|no audio|can'?t hear|cannot hear|too quiet|out of sync|lip sync|audio delay|mic muted|mic off|screen frozen|black screen|lost video|low volume|choppy audio)\b/gi;
+const QUESTION_END_RE = /[?？]+[\s"'”’)\]}*\u{FE0F}\u{200D}\p{Extended_Pictographic}]*$/u;
+const QUESTION_LEAD_RE = /^(?:who|what|when|where|why|how|which|can\s+(?:i|you|we|someone)|could\s+(?:i|you|we)|would\s+(?:you|it)|will\s+(?:you|it|this)|do\s+(?:you|we|they)|does\s+(?:it|this|that)|did\s+(?:you|it|anyone)|is\s+(?:it|this|that|there)|are\s+(?:you|there|these)|have\s+(?:you|we)|has\s+(?:anyone|it)|should\s+(?:i|we|you)|anybody\s+know|anyone\s+know)\b/i;
+const QUESTION_CUE_RE = /(?:^|\s)(?:question|q|ask|wondering|curious)\s*[:\-—]/i;
+
+export function scoreMessageSentiment(text, meta = {}) {
+  const s = String(text || '');
+  let raw = meta.paid ? 0.5 : 0;
+  const posE = (s.match(MOOD_EMOJI_POS) || []).length;
+  const negE = (s.match(MOOD_EMOJI_NEG) || []).length;
+  raw += posE * 0.7 - negE * 0.8;
+
+  raw += (s.match(PHRASE_POS_RE) || []).length * 0.85;
+  raw -= (s.match(PHRASE_NEG_RE) || []).length * 1.1;
+
+  const cleanNoUrls = s.replace(/https?:\/\/\S+/gi, ' ');
+  const words = cleanNoUrls.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    let hit = MOOD_POS.has(w) ? 1 : MOOD_NEG.has(w) ? -1 : 0;
+    if (!hit) continue;
+    const prev = i > 0 ? words[i - 1] : '';
+    const prev2 = i > 1 ? words[i - 2] : '';
+    if (MOOD_BOOST.has(prev)) hit *= 1.35;
+    if (MOOD_NEGATORS.has(prev) || MOOD_NEGATORS.has(prev2)) hit *= -0.8;
+    raw += hit;
+  }
+
+  const exclaims = Math.min(3, (cleanNoUrls.match(/!/g) || []).length);
+  if (raw > 0) raw += exclaims * 0.12;
+  else if (raw < 0) raw -= exclaims * 0.1;
+  return Math.tanh(raw * 0.65);
+}
+
+export function classifyChatMessage(input) {
+  const meta = input && typeof input === 'object' ? input : { text: String(input || '') };
+  const rawText = String(meta.text || '').trim();
+  const textNoUrls = rawText.replace(/https?:\/\/\S+/gi, '').trim();
+  const alphaCount = textNoUrls.replace(/[^a-z0-9\u00c0-\u024f]/gi, '').length;
+  const wordCount = textNoUrls.split(/\s+/).filter(Boolean).length;
+  const isQuestion = Boolean(
+    meta.q
+    || (alphaCount >= 2 && QUESTION_END_RE.test(textNoUrls))
+    || (wordCount >= 3 && QUESTION_LEAD_RE.test(textNoUrls))
+    || (alphaCount >= 6 && QUESTION_CUE_RE.test(textNoUrls))
+  );
+  const score = scoreMessageSentiment(rawText, meta);
+  const sentiment = score >= 0.2 ? 'positive' : score <= -0.2 ? 'negative' : 'neutral';
+  return { isQuestion, sentiment, score };
+}
+
 // Live chat in the studio: the crowd mood meter, moderation, message chrome, and YouTube and Rumble chat.
 // Created by app.js through createLiveChat(app): `app` carries the studio state and helpers this part uses.
 export function createLiveChat(app) {
@@ -8,52 +83,6 @@ export function createLiveChat(app) {
     $, $$, store, S, isHost, toast, api, creds, wsSend, setStage, seenFeed, addExternal, renderAIPanel,
     syncWizAiBar, renderLive, renderDriveButton, renderProducerUI, renderVoiceNames
   } = app;
-  // ---------------------------------------------------------------- live chat real-time sentiment mood meter
-  const MOOD_POS = new Set([
-    'love', 'loved', 'loving', 'great', 'awesome', 'amazing', 'fire', 'nice', 'good', 'cool', 'best',
-    'congrats', 'congratulations', 'happy', 'thanks', 'thank', 'helpful', 'brilliant', 'insane', 'w',
-    'gg', 'pog', 'poggers', 'hype', 'hyped', 'lfg', 'letsgo', 'yes', 'yay', 'wow', 'beautiful',
-    'clean', 'genius', 'super', 'excited', 'fun', 'enjoying', 'enjoyed', 'fav', 'favorite', 'respect',
-    'clap', 'gem', 'goat', 'agreed', 'agree', 'true', 'facts', 'solid', 'epic', 'clutch', 'perfect',
-    'incredible', 'unreal', 'sweet', 'dope', 'sick', 'lit', 'valid', 'smart', 'sharp', 'bright',
-    'kind', 'welcome', 'cheers', 'bravo', 'win', 'winning', 'hilarious', 'funny', 'lmao', 'lol',
-  ]);
-  const MOOD_NEG = new Set([
-    'bad', 'hate', 'hated', 'worst', 'boring', 'awful', 'terrible', 'broken', 'lag', 'laggy', 'lagging',
-    'muted', 'echo', 'glitch', 'glitching', 'bug', 'trash', 'cringe', 'sad', 'angry', 'mad', 'annoying',
-    'dislike', 'confusing', 'confused', 'lost', 'ugly', 'slow', 'fail', 'failed', 'scam', 'fake', 'l',
-    'stop', 'ugh', 'yikes', 'mid', 'awkward', 'unwatchable', 'toxic', 'spam', 'wrong', 'weak', 'sucks',
-    'horrible', 'disappointed', 'rip', 'dead', 'freeze', 'frozen', 'stutter', 'noisy', 'loud',
-  ]);
-  const MOOD_NEGATORS = new Set(['not', 'no', 'never', 'dont', "don't", 'cant', "can't", 'isnt', "isn't", 'wasnt', "wasn't", 'didnt', "didn't", 'hardly', 'barely']);
-  const MOOD_BOOST = new Set(['so', 'very', 'super', 'really', 'extremely', 'totally', 'mega', 'ultra', 'hella', 'incredibly', 'absolutely']);
-  const MOOD_EMOJI_POS = /[\u{2764}\u{1F9E1}\u{1F49B}\u{1F49A}\u{1F499}\u{1F49C}\u{1FA77}\u{1F90D}\u{1F525}\u{1F44F}\u{1F389}\u{1F64C}\u{1F973}\u{1F60D}\u{1F929}\u{1F604}\u{1F601}\u{1F60A}\u{1F602}\u{1F923}\u{1F4AF}\u{2728}\u{1F680}\u{1F44D}\u{1F64F}\u{1FAF6}\u{1F496}\u{1F3B6}\u{1F451}\u{1F3C6}]/gu;
-  const MOOD_EMOJI_NEG = /[\u{1F621}\u{1F92C}\u{1F44E}\u{1F494}\u{1F62D}\u{1F622}\u{1F61E}\u{1F614}\u{1F612}\u{1F644}\u{1F624}\u{1F922}\u{1F92E}\u{1F480}\u{1F629}\u{1F62B}\u{1F616}]/gu;
-
-  function scoreMessageSentiment(text, meta = {}) {
-    const s = String(text || '');
-    let raw = meta.paid ? 0.5 : 0;
-    const posE = (s.match(MOOD_EMOJI_POS) || []).length;
-    const negE = (s.match(MOOD_EMOJI_NEG) || []).length;
-    raw += posE * 0.7 - negE * 0.8;
-
-    const words = s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i];
-      let hit = MOOD_POS.has(w) ? 1 : MOOD_NEG.has(w) ? -1 : 0;
-      if (!hit) continue;
-      const prev = i > 0 ? words[i - 1] : '';
-      const prev2 = i > 1 ? words[i - 2] : '';
-      if (MOOD_BOOST.has(prev)) hit *= 1.35;
-      if (MOOD_NEGATORS.has(prev) || MOOD_NEGATORS.has(prev2)) hit *= -0.8;
-      raw += hit;
-    }
-
-    const exclaims = Math.min(3, (s.match(/!/g) || []).length);
-    if (raw > 0) raw += exclaims * 0.12;
-    else if (raw < 0) raw -= exclaims * 0.1;
-    return Math.tanh(raw * 0.65);
-  }
 
   function analyzeChatMood() {
     const recent = S.feed.filter((m) => m && m.src !== 'studio' && !isModerated(m)).slice(-30);
@@ -132,6 +161,7 @@ export function createLiveChat(app) {
     const idx = S.feed.findIndex((x) => x.id === m.id);
     if (idx >= 0) S.feed.splice(idx, 1);
     renderChatMood();
+    window.__gatherSyncChatFilter?.();
     if (m.src === 'youtube' && yt.liveChatId) {
       ytModerate('hide', yt.liveChatId, m).catch(() => {});
     }
@@ -363,5 +393,8 @@ export function createLiveChat(app) {
     el.textContent = { off: 'Not connected', saved: 'Connects when you enter a studio', idle: 'Connected · not live right now', live: `Reading ${detail ? '“' + detail + '”' : 'your live chat'}`, error: detail || 'Could not read Rumble chat' }[st];
   }
 
-  return { renderChatMood, isModerated, setLikes, chatShell, msgActions, applyModeration, applyModerationAll, stopYouTube, renderGoogle, rumble, syncRumble, setRumbleStatus };
+  return {
+    classifyChatMessage, scoreMessageSentiment, renderChatMood, isModerated, setLikes, chatShell, msgActions,
+    applyModeration, applyModerationAll, stopYouTube, renderGoogle, rumble, syncRumble, setRumbleStatus
+  };
 }

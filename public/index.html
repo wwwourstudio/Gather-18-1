@@ -64,9 +64,9 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <!-- Stage brand fonts (used in Typography preview cards and drawn into the program canvas). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@600;700&family=JetBrains+Mono:wght@600;800&family=Playfair+Display:wght@700;800&family=Bebas+Neue&family=DM+Serif+Display&display=swap">
-<link rel="stylesheet" href="/tokens.css?v=20261209b">
-<link rel="stylesheet" href="/ui.css?v=20261209b">
-<link rel="stylesheet" href="/style.css?v=20261209b">
+<link rel="stylesheet" href="/tokens.css?v=20261209d">
+<link rel="stylesheet" href="/ui.css?v=20261209d">
+<link rel="stylesheet" href="/style.css?v=20261209d">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -452,10 +452,25 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <div class="chat-filter" id="chatFilter" role="tablist" aria-label="Show in the chat">
             <button type="button" role="tab" data-f="all" class="on" aria-selected="true">All</button>
-            <button type="button" role="tab" data-f="viewers">Viewers</button>
-            <button type="button" role="tab" data-f="q">Q&amp;A</button>
-            <button type="button" role="tab" data-f="paid">Super chats</button>
-            <button type="button" role="tab" data-f="ai" id="chatFilterAi">AI</button>
+            <button type="button" role="tab" data-f="q" aria-selected="false">Questions <span class="cf-cnt" data-cf-cnt="q" hidden>0</span></button>
+            <button type="button" role="tab" data-f="pos" aria-selected="false">Positive <span class="cf-cnt" data-cf-cnt="pos" hidden>0</span></button>
+            <button type="button" role="tab" data-f="neg" aria-selected="false">Negative <span class="cf-cnt" data-cf-cnt="neg" hidden>0</span></button>
+            <button type="button" role="tab" data-f="viewers" aria-selected="false">Viewers</button>
+            <button type="button" role="tab" data-f="paid" aria-selected="false">Super chats <span class="cf-cnt" data-cf-cnt="paid" hidden>0</span></button>
+            <button type="button" role="tab" data-f="ai" id="chatFilterAi" aria-selected="false">AI</button>
+          </div>
+          <div class="chat-tag-bar" id="chatTagBar" role="group" aria-label="Combine question and sentiment filter tags" hidden>
+            <button type="button" class="chat-tag-chip" data-tag="q" aria-pressed="false"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-circle-help"/></svg><span>Question</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-chip" data-tag="pos" aria-pressed="false"><i class="ct-dot pos" aria-hidden="true"></i><span>Positive</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-chip" data-tag="neu" aria-pressed="false"><i class="ct-dot neu" aria-hidden="true"></i><span>Neutral</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-chip" data-tag="neg" aria-pressed="false"><i class="ct-dot neg" aria-hidden="true"></i><span>Negative</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-chip" data-tag="viewers" aria-pressed="false"><span>Viewers</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-chip" data-tag="paid" aria-pressed="false"><span>Super chat</span><em class="ct-cnt num" hidden>0</em></button>
+            <button type="button" class="chat-tag-clear" id="chatTagClear" hidden>Reset</button>
+          </div>
+          <div class="chat-active-summary" id="chatActiveSummary" hidden>
+            <span class="cas-text" id="chatActiveText"></span>
+            <button type="button" class="cas-reset" id="chatActiveReset">Reset</button>
           </div>
         </header>
         <div class="panel-body chat-body">
@@ -468,6 +483,11 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <div class="chat-empty" id="chatEmpty">
             <svg class="i" aria-hidden="true"><use href="/icons.svg#i-message-square"/></svg>
             <p id="chatEmptyText">No messages yet.<br>Enter a studio to chat.</p>
+          </div>
+          <div class="chat-empty chat-filter-empty" id="chatFilterEmpty" hidden>
+            <svg class="i" aria-hidden="true"><use href="/icons.svg#i-search"/></svg>
+            <p id="chatFilterEmptyText">No messages match these filters.</p>
+            <button type="button" class="btn sm" id="chatFilterEmptyReset">Reset filters</button>
           </div>
           <ol class="sk-stack" id="chatSk" aria-hidden="true"><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:38%"></span><span class="sk sk-line sm" style="--w:82%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:30%"></span><span class="sk sk-line sm" style="--w:64%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:44%"></span><span class="sk sk-line sm" style="--w:90%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:26%"></span><span class="sk sk-line sm" style="--w:52%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:36%"></span><span class="sk sk-line sm" style="--w:74%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:32%"></span><span class="sk sk-line sm" style="--w:60%"></span></li></ol>
           <ol class="msgs" id="msgs" aria-live="polite"></ol>
@@ -3275,7 +3295,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
-<script src="/app.js?v=20261209b" type="module"></script>
-<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209b'; tiltPreview(); startLandingPreview(); startHero3D();</script>
+<script src="/app.js?v=20261209d" type="module"></script>
+<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209d'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>
 </html>

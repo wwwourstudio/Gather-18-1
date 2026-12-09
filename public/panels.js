@@ -91,8 +91,7 @@ function addFinder(p, secs) {
   find.className = 'ph-find';
   const placeholder = isChat ? 'Search messages…' : 'Find a setting';
   find.innerHTML = `${icon('search')}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" spellcheck="false">`;
-  if (isChat) find.hidden = true;
-  bar.append(find);
+  if (!isChat) bar.append(find);
 
   let navRow = null;
   if (existingNav) {
@@ -127,13 +126,30 @@ function addFinder(p, secs) {
     }
   }
 
+  let chatDrawer = null;
+  if (isChat) {
+    chatDrawer = document.createElement('div');
+    chatDrawer.className = 'chat-filter-drawer';
+    chatDrawer.id = 'chatFilterDrawer';
+    chatDrawer.hidden = true;
+    chatDrawer.append(find);
+    const tagBar = $('#chatTagBar', p);
+    if (tagBar) {
+      tagBar.hidden = false;
+      chatDrawer.append(tagBar);
+    }
+    bar.append(chatDrawer);
+    const activeSum = $('#chatActiveSummary', p);
+    if (activeSum) bar.append(activeSum);
+  }
+
   head.after(bar);
 
   const empty = document.createElement('p');
   empty.className = 'ph-empty hint';
   empty.textContent = isChat ? 'No matching messages in chat.' : 'No matching settings in this panel.';
   empty.hidden = true;
-  $('.panel-body', p)?.append(empty);
+  if (!isChat) $('.panel-body', p)?.append(empty);
 
   const input = $('input', find);
   if (isChat && !$('#chatSearchToggle', head)) {
@@ -141,16 +157,17 @@ function addFinder(p, secs) {
     sBtn.type = 'button';
     sBtn.className = 'icon-btn sm chat-search-btn';
     sBtn.id = 'chatSearchToggle';
-    sBtn.setAttribute('aria-label', 'Search messages');
+    sBtn.setAttribute('aria-label', 'Search & filter tags');
     sBtn.setAttribute('aria-expanded', 'false');
-    sBtn.dataset.tip = 'Search messages';
-    sBtn.innerHTML = icon('search');
+    sBtn.setAttribute('aria-controls', 'chatFilterDrawer');
+    sBtn.dataset.tip = 'Search & filter tags';
+    sBtn.innerHTML = `${icon('search')}<i class="chat-filter-dot" hidden aria-hidden="true"></i>`;
     const optsBtn = $('#chatOptsBtn', head);
     if (optsBtn) head.insertBefore(sBtn, optsBtn);
     else head.append(sBtn);
     sBtn.addEventListener('click', () => {
-      const opening = find.hidden;
-      find.hidden = !opening;
+      const opening = chatDrawer.hidden;
+      chatDrawer.hidden = !opening;
       sBtn.setAttribute('aria-expanded', String(opening));
       sBtn.classList.toggle('on', opening);
       if (opening) {
@@ -162,9 +179,11 @@ function addFinder(p, secs) {
     });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        input.value = '';
-        input.dispatchEvent(new Event('input'));
-        find.hidden = true;
+        if (input.value) {
+          input.value = '';
+          input.dispatchEvent(new Event('input'));
+        }
+        chatDrawer.hidden = true;
         sBtn.setAttribute('aria-expanded', 'false');
         sBtn.classList.remove('on');
         sBtn.focus();
@@ -175,14 +194,15 @@ function addFinder(p, secs) {
   input.addEventListener('input', () => {
     const q = input.value.trim().toLowerCase();
     if (isChat) {
-      const msgs = $$('#msgs > li.msg', p);
-      let hits = 0;
-      for (const m of msgs) {
-        const hit = !q || m.textContent.toLowerCase().includes(q);
-        m.classList.toggle('chat-search-hide', !hit);
-        if (hit) hits++;
+      if (window.__gatherSetChatSearch) {
+        window.__gatherSetChatSearch(q);
+      } else {
+        const msgs = $$('#msgs > li.msg', p);
+        for (const m of msgs) {
+          const hit = !q || m.textContent.toLowerCase().includes(q);
+          m.classList.toggle('chat-search-hide', !hit);
+        }
       }
-      empty.hidden = !q || hits > 0;
       return;
     }
     const liveTargets = getPanelJumpTargets(p);

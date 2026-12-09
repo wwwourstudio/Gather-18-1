@@ -52,7 +52,7 @@ export function createAssistant(app) {
   const aiShown = new Set();
   function aiItemLi(it, host, shown) {
     const li = document.createElement('li'); li.className = 'msg ai-msg ' + it.role + (it.error ? ' error' : '');
-    li.dataset.aid = it.id; li.dataset.src = 'ai';
+    li.dataset.aid = it.id; li.dataset.src = 'ai'; li.dataset.ai = '1'; li.dataset.q = '0'; li.dataset.sentiment = 'neutral';
     if (it.role === 'user') {
       const who = document.createElement('div'); who.className = 'who';
       const b = document.createElement('b'); b.textContent = 'You'; const to = document.createElement('span'); to.textContent = '→ ' + S.aiName;
@@ -118,13 +118,14 @@ export function createAssistant(app) {
     for (const li of log.querySelectorAll('li[data-aid]')) if (!ids.has(li.dataset.aid)) { li.remove(); aiShown.delete(li.dataset.aid); }
     for (const it of S.ai.items) {
       const cur = log.querySelector(`li[data-aid="${cssEsc(it.id)}"]`);
-      if (cur) { cur.replaceWith(aiItemLi(it, host, shown)); continue; }
+      if (cur) { const next = aiItemLi(it, host, shown); next.classList.add('chat-no-anim'); cur.replaceWith(next); continue; }
       if (aiShown.has(it.id)) continue; // trimmed off the top of a long chat: don't bring it back at the bottom
       aiShown.add(it.id); appendLog(aiItemLi(it, host, shown));
       if (S.tab !== 'chat' && it.role === 'assistant') { S.unread++; $('#chatBadge').hidden = false; }
     }
     if (!S.ai.items.length) aiShown.clear();
     $('#chatEmpty').hidden = !!log.children.length;
+    window.__gatherSyncChatFilter?.();
     const last = S.ai.items[S.ai.items.length - 1];
     if (last && !last.done) { const body = log.parentElement; if (body.scrollHeight - body.scrollTop - body.clientHeight < 160) body.scrollTop = body.scrollHeight; }
   }
@@ -189,10 +190,14 @@ export function createAssistant(app) {
   $('#aiSetupDone').onclick = () => { setTab('chat'); const t = $('#chatInput'); t.value = '@' + (S.aiName || 'Sam') + ' '; t.focus(); };
   const notesSw = $('#samNotes');
   if (notesSw) { notesSw.checked = store.get('samNotes', true); notesSw.onchange = () => store.set('samNotes', notesSw.checked); }
-  // Filters: everything, or just viewers, questions, super chats or the AI.
+  // Filters: everything, or questions, sentiment, viewers, super chats, or the AI.
   $$('#chatFilter [data-f]').forEach((b) => b.addEventListener('click', () => {
-    $$('#chatFilter [data-f]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
-    $('#msgs').dataset.f = b.dataset.f;
+    if (window.__gatherSetChatTab) {
+      window.__gatherSetChatTab(b.dataset.f);
+    } else {
+      $$('#chatFilter [data-f]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      $('#msgs').dataset.f = b.dataset.f;
+    }
     const body = $('#msgs').parentElement; body.scrollTop = body.scrollHeight;
   }));
   $$('#aiProv button').forEach((b) => b.addEventListener('click', () => { S.aiProv = b.dataset.prov; store.set('aiProv', S.aiProv); renderAIPanel(); }));
