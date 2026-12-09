@@ -79,7 +79,7 @@ kbd { font: 600 var(--fs-11)/1 var(--font-ui); font-variant-numeric: tabular-num
 .btn.link:active { transform: none; }
 .btn.link.quiet { --btn-ink: var(--ink-3); font-weight: 500; }
 :root[data-theme="light"] .btn.link { --btn-ink: var(--accent-text); }
-.btn.on-media { --btn-bg: var(--on-media); --btn-bg-hover: rgba(20, 28, 52, 0.78); --btn-bg-active: rgba(20, 28, 52, 0.9); --btn-ink: #fff; --btn-line: var(--on-media-line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.btn.on-media { --btn-bg: var(--on-media); --btn-bg-hover: rgba(14, 16, 22, 0.80); --btn-bg-active: rgba(14, 16, 22, 0.92); --btn-ink: #fff; --btn-line: var(--on-media-line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* sizes and shapes */
 .btn.sm { height: var(--h-sm); padding: 0 var(--sp-3); font-size: var(--fs-12); }
 .btn.lg { height: var(--h-lg); padding: 0 var(--sp-6); font-size: var(--fs-14); border-radius: var(--r-md); }
@@ -108,8 +108,8 @@ kbd { font: 600 var(--fs-11)/1 var(--font-ui); font-variant-numeric: tabular-num
 .icon-btn.round { border-radius: var(--r-full); }
 .icon-btn.filled { --ib-bg: var(--fill); --ib-line: var(--glass-border); }
 .icon-btn.primary { --ib-bg: var(--accent); --ib-bg-hover: var(--accent-hover); --ib-bg-active: color-mix(in srgb, var(--accent) 85%, black); --ib-ink: var(--accent-ink); --ib-ink-hover: var(--accent-ink); }
-.icon-btn.on-media { --ib-bg: var(--on-media); --ib-bg-hover: rgba(20, 28, 52, 0.82); --ib-bg-active: rgba(20, 28, 52, 0.92); --ib-ink: #fff; --ib-ink-hover: #fff; --ib-line: var(--on-media-line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.icon-btn.light { --ib-bg: rgba(255, 255, 255, 0.92); --ib-bg-hover: #fff; --ib-bg-active: #e8eefb; --ib-ink: #0c1630; --ib-ink-hover: #0c1630; }
+.icon-btn.on-media { --ib-bg: var(--on-media); --ib-bg-hover: rgba(14, 16, 22, 0.84); --ib-bg-active: rgba(14, 16, 22, 0.94); --ib-ink: #fff; --ib-ink-hover: #fff; --ib-line: var(--on-media-line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.icon-btn.light { --ib-bg: rgba(255, 255, 255, 0.92); --ib-bg-hover: #fff; --ib-bg-active: #eef2f7; --ib-ink: #0f172a; --ib-ink-hover: #0f172a; }
 /* muting: a pressed mic or camera reads as a warning, not a selection */
 .icon-btn.mutes[aria-pressed="true"] { --ib-bg: var(--live); --ib-bg-hover: color-mix(in srgb, var(--live) 88%, white); --ib-ink: #fff; --ib-ink-hover: #fff; }
 .icon-btn.danger:hover, .icon-btn.danger.confirm { --ib-bg-hover: var(--live); --ib-bg: var(--live); --ib-ink-hover: #fff; color: #fff; }
@@ -174,7 +174,6 @@ kbd { font: 600 var(--fs-11)/1 var(--font-ui); font-variant-numeric: tabular-num
 .pill.lg { height: var(--h-sm); padding: 0 var(--sp-3); font-size: var(--fs-12); gap: 6px; }
 .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pill.live { --pill-bg: var(--live); --pill-ink: #fff; }
-.pill.live .dot { animation: blink 1.2s ease-in-out infinite; }
 .pill.accent { --pill-bg: var(--accent-soft); --pill-ink: var(--ink); }
 .pill.ok { --pill-bg: color-mix(in srgb, var(--ok) 16%, transparent); --pill-ink: var(--ok); }
 .pill.warn { --pill-bg: var(--warn-bg); --pill-ink: var(--warn-ink); }
@@ -202,7 +201,7 @@ button.pill:disabled { opacity: 0.45; cursor: not-allowed; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: var(--surface); }
   .glass.raised { background: var(--surface); }
-  .glass.on-media, .btn.on-media, .icon-btn.on-media, .pill.on-media { background: rgb(10, 16, 34); }
+  .glass.on-media, .btn.on-media, .icon-btn.on-media, .pill.on-media { background: rgb(14, 16, 22); }
 }
 
 /* ---------------------------------------------------------------- Tile (a selectable card: scenes, templates, choices) */
@@ -274,11 +273,13 @@ button.pill:disabled { opacity: 0.45; cursor: not-allowed; }
 .tooltip {
   position: fixed; z-index: var(--z-tooltip); pointer-events: none; max-width: 280px; padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-sm); font-size: var(--fs-12); font-weight: 500; line-height: 1.4; color: #fff;
-  background: rgba(8, 12, 28, 0.94); border: 1px solid var(--on-media-line); box-shadow: var(--shadow-pop);
+  background: rgba(14, 16, 22, 0.95); border: 1px solid var(--on-media-line); box-shadow: var(--shadow-pop);
   opacity: 0; transform: translateY(2px); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .tooltip.show { opacity: 1; transform: none; }
 .tooltip kbd { margin-left: 6px; background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+:root[data-theme="light"] .tooltip { background: rgba(255, 255, 255, 0.96); color: var(--ink); border-color: var(--line-2); }
+:root[data-theme="light"] .tooltip kbd { background: var(--fill); color: var(--ink-2); border-color: var(--line-2); }
 
 /* ---------------------------------------------------------------- Input */
 .input, .fld :is(input:not([type="color"], [type="range"], [type="checkbox"], [type="radio"], [type="file"]), select, textarea) {

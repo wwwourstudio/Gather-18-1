@@ -62,14 +62,40 @@ const COPY_FRAME_FS = HEAD + `
 uniform sampler2D uFrame;
 void main() { o = vec4(texture(uFrame, uv).rgb, 1.0); }`;
 
+// GPU spatial mask cleanup: removes isolated background speck noise via 3×3 neighbor support
+// while keeping full soft body confidence (R) and hair detail (G) without any CPU pixel readback.
+const MASK_CLEAN_FS = HEAD + `
+uniform sampler2D uRaw;
+uniform int uCh, uHasHair;
+uniform vec2 uTex;
+float sampleCh(vec2 p) {
+  vec4 r = texture(uRaw, clamp(p, vec2(0.001), vec2(0.999)));
+  return uCh == 3 ? r.a : r.r;
+}
+void main() {
+  vec4 c = texture(uRaw, uv);
+  float m = uCh == 3 ? c.a : c.r;
+  float h = uHasHair == 1 ? c.g : 0.0;
+  float nL = sampleCh(uv - vec2(uTex.x, 0.0));
+  float nR = sampleCh(uv + vec2(uTex.x, 0.0));
+  float nU = sampleCh(uv - vec2(0.0, uTex.y));
+  float nD = sampleCh(uv + vec2(0.0, uTex.y));
+  float cardAvg = (nL + nR + nU + nD) * 0.25;
+  float maxN = max(max(nL, nR), max(nU, nD));
+  // Drop isolated noise pixels with no neighbor support, keep soft edges intact.
+  float keep = smoothstep(0.08, 0.34, maxN * 0.55 + cardAvg * 0.45);
+  float cleanM = mix(m * keep, m, smoothstep(0.45, 0.85, m));
+  o = vec4(cleanM, h * keep, 0.0, 1.0);
+}`;
+
 // Pass 1: Per-pixel motion-adaptive temporal filter for [person, hair] masks.
 const MASK_FS = HEAD + `
 uniform sampler2D uRaw, uPrev, uFrame, uPrevFrame;
-uniform int uCh, uHasHair, uHasPrevFrame;
+uniform int uHasHair, uHasPrevFrame;
 uniform float uFirst, uMotion;
 void main() {
-  vec4 r = texture(uRaw, uv);
-  float raw = uCh == 3 ? r.a : r.r;
+  vec4 r = texture(uRaw, st);
+  float raw = r.r;
   float rawHair = uHasHair == 1 ? r.g : 0.0;
   vec2 prev = texture(uPrev, st).rg;
   // Measure local RGB change right at this pixel so moving limbs snap instantly while static edges stay silky still.
@@ -223,23 +249,23 @@ void main() {
     m = bilateralMask();
   }
 
-  // Slight inward morphological choke on non-hair silhouette edges: stops low-res shoulder/hoodie bloat.
-  if (hair < 0.7 && m > 0.03 && m < 0.94) {
+  // Gentle inward choke on non-hair silhouette edges: keeps glasses/ears crisp while trimming outer wall halo.
+  if (hair < 0.7 && m > 0.05 && m < 0.78) {
     vec2 stepU = uMaskTex * 0.85;
     float nMin = min(
       min(texture(uMask, st + vec2(stepU.x, 0.0)).r, texture(uMask, st - vec2(stepU.x, 0.0)).r),
       min(texture(uMask, st + vec2(0.0, stepU.y)).r, texture(uMask, st - vec2(0.0, stepU.y)).r)
     );
     // Only pull inward where the raw mask is already dropping off at the outer rim.
-    float chokeAmt = (1.0 - hair) * 0.28 * (1.0 - smoothstep(0.45, 0.82, nMin));
-    m = max(0.0, m - chokeAmt * 0.34);
+    float chokeAmt = (1.0 - hair) * 0.24 * (1.0 - smoothstep(0.42, 0.78, nMin));
+    m = max(0.0, m - chokeAmt * 0.15);
   }
 
   // Hair-aware edge ramp: tight & crisp on clothes/shoulders, softer & finer on hair strands.
   float fBase = clamp(uFeather, 0.03, 0.28);
-  float mid = mix(0.54, 0.45, hair);
-  float fLo = mix(fBase * 0.72, fBase * 1.35, hair);
-  float fHi = mix(fBase * 0.65, fBase * 1.15, hair);
+  float mid = mix(0.52, 0.45, hair);
+  float fLo = mix(fBase * 0.76, fBase * 1.35, hair);
+  float fHi = mix(fBase * 0.68, fBase * 1.15, hair);
   float a = smoothstep(mid - fLo, mid + fHi, m);
 
   // Clean floor & ceiling so background is 100% pure and interior skin/clothes are 100% solid.
@@ -254,7 +280,7 @@ uniform int uUseMask;
 void main() {
   vec3 f = texture(uFrame, uv).rgb;
   float m = uUseMask == 0 ? 0.0 : max(texture(uMatte, st).r, texture(uMask, st).r);
-  float w = 1.0 - smoothstep(0.04, 0.42, m); // generous exclusion: person never bleeds into blurred backdrop
+  float w = 1.0 - smoothstep(0.06, 0.56, m);
   o = vec4(f * w, w);
 }`;
 
@@ -410,17 +436,20 @@ const TASKS_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segme
 let tasksLoad = null;
 function loadTasksSegmenter() {
   if (globalThis.__gatherTestSegmenter) return Promise.resolve(globalThis.__gatherTestSegmenter);
-  tasksLoad ||= (async () => {
-    const { FilesetResolver, ImageSegmenter } = await import('/vendor/tasks-vision/vision_bundle.mjs');
-    const files = await FilesetResolver.forVisionTasks(TASKS_WASM);
-    const make = (delegate) => ImageSegmenter.createFromOptions(files, {
-      baseOptions: { modelAssetPath: TASKS_MODEL, delegate },
-      runningMode: 'VIDEO',
-      outputConfidenceMasks: true,
-      outputCategoryMask: false,
-    });
-    try { return await make('GPU'); } catch { return await make('CPU'); }
-  })().catch((e) => { tasksLoad = null; throw e; });
+  tasksLoad ||= Promise.race([
+    (async () => {
+      const { FilesetResolver, ImageSegmenter } = await import('/vendor/tasks-vision/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks(TASKS_WASM);
+      const make = (delegate) => ImageSegmenter.createFromOptions(files, {
+        baseOptions: { modelAssetPath: TASKS_MODEL, delegate },
+        runningMode: 'VIDEO',
+        outputConfidenceMasks: true,
+        outputCategoryMask: false,
+      });
+      try { return await make('GPU'); } catch { return await make('CPU'); }
+    })(),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 1400)),
+  ]).catch((e) => { tasksLoad = null; throw e; });
   return tasksLoad;
 }
 
@@ -474,6 +503,7 @@ export function createFxRenderer(W, H, opts = {}) {
   };
   const P = {
     copyFrame: compile(COPY_FRAME_FS),
+    maskClean: compile(MASK_CLEAN_FS),
     mask: compile(MASK_FS),
     pack0: compile(GF_PACK0_FS),
     pack1: compile(GF_PACK1_FS),
@@ -508,7 +538,7 @@ export function createFxRenderer(W, H, opts = {}) {
   };
 
   const tFrame = texture(), tBg = texture(0, 0, { mip: true }), tMaskRaw = texture();
-  const qw = Math.max(16, Math.round(W / 4)), qh = Math.max(16, Math.round(H / 4));
+  const qw = Math.max(32, Math.round(W / 2)), qh = Math.max(32, Math.round(H / 2));
   const pre = target(qw, qh, true), blurA = target(qw, qh, true), blurB = target(qw, qh, true);
 
   // Full 3-channel RGB Guided Filter at 480px wide (fast on GPU, laser-sharp RGB edge separation)
@@ -527,7 +557,7 @@ export function createFxRenderer(W, H, opts = {}) {
   const prevFrameTgt = target(gw, gh, false);
   let hasPrevFrame = false;
 
-  let maskA = null, maskB = null, maskW = 0, maskH = 0, maskFirst = true, haveMask = false, maskCh = 0;
+  let maskA = null, maskB = null, maskClean = null, maskW = 0, maskH = 0, maskFirst = true, haveMask = false, maskCh = 0;
   const imgC = document.createElement('canvas'); imgC.width = W; imgC.height = H; const imgG = imgC.getContext('2d');
   let o = { ...DEFAULTS, ...opts };
 
@@ -537,7 +567,7 @@ export function createFxRenderer(W, H, opts = {}) {
   const draw = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
   function paintBg() {
-    imgG.fillStyle = '#0b1530'; imgG.fillRect(0, 0, W, H);
+    imgG.fillStyle = '#0c0d11'; imgG.fillRect(0, 0, W, H);
     const im = o.bgImage;
     if (im && (im.naturalWidth || im.width)) {
       const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
@@ -545,7 +575,7 @@ export function createFxRenderer(W, H, opts = {}) {
       imgG.drawImage(im, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
     } else {
       const g = imgG.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, '#12264f'); g.addColorStop(1, '#2d2f70');
+      g.addColorStop(0, '#13161f'); g.addColorStop(1, '#1d2230');
       imgG.fillStyle = g; imgG.fillRect(0, 0, W, H);
     }
     upload(tBg, imgC); gl.generateMipmap(gl.TEXTURE_2D);
@@ -556,79 +586,33 @@ export function createFxRenderer(W, H, opts = {}) {
   }
   set({});
 
-  // Stray-detection cleanup: strips detached background islands (lamps, chair backs, posters) while preserving
-  // BOTH the full soft person probability (R) and hair confidence (G) at crisp 480×270 resolution.
-  const cw = 480, ch = Math.max(16, Math.round(cw * H / W));
-  const cc = document.createElement('canvas'); cc.width = cw; cc.height = ch;
-  const cg = cc.getContext('2d', { willReadFrequently: true });
-  const label = new Int32Array(cw * ch), stack = new Int32Array(cw * ch);
-  function cleanMask(src, channel, hairChannel = -1) {
-    cg.clearRect(0, 0, cw, ch); cg.drawImage(src, 0, 0, cw, ch);
-    const im = cg.getImageData(0, 0, cw, ch), d = im.data, n = cw * ch;
-    label.fill(0);
-    const areas = [0], bottom = [false], sums = [0];
-    for (let i = 0; i < n; i++) {
-      if (label[i] || d[i * 4 + channel] < 96) continue;
-      const id = areas.length; let top = 0, area = 0, low = false, sum = 0;
-      stack[top++] = i; label[i] = id;
-      while (top) {
-        const j = stack[--top]; area++; sum += d[j * 4 + channel];
-        const x = j % cw, y = (j - x) / cw;
-        if (y === ch - 1) low = true;
-        if (x > 0 && !label[j - 1] && d[(j - 1) * 4 + channel] >= 96) { label[j - 1] = id; stack[top++] = j - 1; }
-        if (x < cw - 1 && !label[j + 1] && d[(j + 1) * 4 + channel] >= 96) { label[j + 1] = id; stack[top++] = j + 1; }
-        if (y > 0 && !label[j - cw] && d[(j - cw) * 4 + channel] >= 96) { label[j - cw] = id; stack[top++] = j - cw; }
-        if (y < ch - 1 && !label[j + cw] && d[(j + cw) * 4 + channel] >= 96) { label[j + cw] = id; stack[top++] = j + cw; }
-      }
-      areas.push(area); bottom.push(low); sums.push(sum);
-    }
-    const biggest = Math.max(0, ...areas);
-    const keep = areas.map((a, id) => id > 0 && (a >= biggest * 0.18 || sums[id] / a >= 218 || (bottom[id] && a >= n * 0.004)));
-    for (let i = 0; i < n; i++) {
-      const id = label[i];
-      const alive = !id || keep[id];
-      const v = alive ? d[i * 4 + channel] : 0;
-      const hv = alive && hairChannel >= 0 ? d[i * 4 + hairChannel] : 0;
-      d[i * 4] = v;
-      d[i * 4 + 1] = hv;
-      d[i * 4 + 2] = 0;
-      d[i * 4 + 3] = 255;
-    }
-    // Strip soft fringe touching dropped background islands
-    for (let p = 0; p < 3; p++) {
-      for (let i = 0; i < n; i++) {
-        if (label[i] || d[i * 4] === 0) continue;
-        const x = i % cw;
-        const near = (j) => (label[j] > 0 && !keep[label[j]]) || (label[j] < 0 && label[j] !== -2 - p);
-        if ((x > 0 && near(i - 1)) || (x < cw - 1 && near(i + 1)) || (i >= cw && near(i - cw)) || (i < n - cw && near(i + cw))) {
-          d[i * 4] = 0; d[i * 4 + 1] = 0; label[i] = -2 - p;
-        }
-      }
-    }
-    cg.putImageData(im, 0, 0);
-    return cc;
-  }
-
   function setMask(rawSrc, rawChannel, motion = 0, hairChannel = -1, frameSrc = null) {
     if (frameSrc) upload(tFrame, frameSrc);
-    const src = cleanMask(rawSrc, rawChannel, hairChannel), channel = 0;
-    const w = src.width || src.videoWidth, h = src.height || src.videoHeight;
+    const w = rawSrc?.width || rawSrc?.videoWidth, h = rawSrc?.height || rawSrc?.videoHeight;
     if (!w || !h) return;
     if (w !== maskW || h !== maskH) {
       maskW = w; maskH = h;
+      maskClean = target(w, h, false);
       maskA = target(w, h, true);
       maskB = target(w, h, true);
       maskFirst = true;
     }
-    maskCh = channel;
-    upload(tMaskRaw, src);
+    maskCh = rawChannel;
+    upload(tMaskRaw, rawSrc);
+    pass(P.maskClean, maskClean, maskW, maskH);
+    bind(0, tMaskRaw);
+    gl.uniform1i(P.maskClean.u('uRaw'), 0);
+    gl.uniform1i(P.maskClean.u('uCh'), rawChannel);
+    gl.uniform1i(P.maskClean.u('uHasHair'), hairChannel >= 0 ? 1 : 0);
+    gl.uniform2f(P.maskClean.u('uTex'), 1 / maskW, 1 / maskH);
+    draw();
+
     pass(P.mask, maskB, maskW, maskH);
-    bind(0, tMaskRaw); bind(1, maskA.tex); bind(2, tFrame); bind(3, prevFrameTgt.tex);
+    bind(0, maskClean.tex); bind(1, maskA.tex); bind(2, tFrame); bind(3, prevFrameTgt.tex);
     gl.uniform1i(P.mask.u('uRaw'), 0);
     gl.uniform1i(P.mask.u('uPrev'), 1);
     gl.uniform1i(P.mask.u('uFrame'), 2);
     gl.uniform1i(P.mask.u('uPrevFrame'), 3);
-    gl.uniform1i(P.mask.u('uCh'), channel);
     gl.uniform1i(P.mask.u('uHasHair'), hairChannel >= 0 ? 1 : 0);
     gl.uniform1i(P.mask.u('uHasPrevFrame'), hasPrevFrame && frameSrc ? 1 : 0);
     gl.uniform1f(P.mask.u('uFirst'), maskFirst ? 1 : 0);
@@ -907,7 +891,7 @@ export async function createVideoFx(srcTrack, opts) {
   const probeG = probe.getContext('2d', { willReadFrequently: true });
   async function ensureSeg() {
     if (seg || tseg || !['blur', 'image'].includes(o.effect)) return;
-    try { tseg = await loadTasksSegmenter(); return; } catch (e) { console.warn('[fx] newer segmenter unavailable, using the classic one:', e?.message || e); }
+    try { tseg = await loadTasksSegmenter(); return; } catch {}
     try {
       seg = await loadSegmenter();
       seg.onResults((res) => {

@@ -7,7 +7,7 @@
   <title>3D Stream Remote — Gather</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #070b15;
@@ -26,7 +26,8 @@
       --cyan: #22d3ee;
       --gold: #fbbf24;
       --emerald: #34d399;
-      --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-ui: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     }
     :root[data-theme="light"] {
       --bg: #eef2f9;
@@ -119,13 +120,11 @@
     .ctrl-air-led.is-live {
       background: #ef4444;
       box-shadow: 0 0 12px #ef4444, inset 0 1px 2px rgba(255, 255, 255, 0.65);
-      animation: led-pulse 1.5s infinite ease-in-out;
     }
     .ctrl-air-led.is-rec {
       background: #f59e0b;
       box-shadow: 0 0 10px #f59e0b;
     }
-    @keyframes led-pulse { 50% { opacity: 0.55; transform: scale(0.92); } }
     .ctrl-meta {
       font: 600 11.5px/1.2 var(--font-ui);
       color: var(--ink-3);
@@ -493,6 +492,9 @@
           <button type="button" class="ctrl-wf-btn" data-ai-act="vision">Stage Vision</button>
           <button type="button" class="ctrl-wf-btn" data-ai-act="poll">Quick Poll</button>
           <button type="button" class="ctrl-wf-btn" data-ai-act="hype">Hype 🔥</button>
+          <button type="button" class="ctrl-wf-btn" data-ai-act="replay30">30s Replay</button>
+          <button type="button" class="ctrl-wf-btn" data-ai-act="translate">Live Translate</button>
+          <button type="button" class="ctrl-wf-btn" data-ai-act="spin3d">3D Showcase</button>
         </div>
       </section>
 

@@ -581,3 +581,85 @@ export async function readBuffer(device, buffer, floats) {
   staging.destroy();
   return out;
 }
+
+// ---------------------------------------------------------------- face_liveness
+export const FACE_DESC_DIM = 128;
+export const FACE_METRICS_COUNT = 8;
+
+export function createFaceBuffers(device) {
+  return {
+    descBuffer: device.createBuffer({
+      label: 'face descriptor',
+      size: FACE_DESC_DIM * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    }),
+    metricsBuffer: device.createBuffer({
+      label: 'face metrics',
+      size: FACE_METRICS_COUNT * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    }),
+  };
+}
+
+export function packFaceRoiParams(p = {}) {
+  const roiMin = p.roiMin || [0.22, 0.10];
+  const roiMax = p.roiMax || [0.78, 0.88];
+  return new Uint8Array(new Float32Array([
+    roiMin[0], roiMin[1],
+    roiMax[0], roiMax[1],
+    p.width || 320, p.height || 180,
+    0, 0,
+  ]).buffer);
+}
+
+export async function runFaceLiveness(device, currView, prevView, buffers, params = {}) {
+  const pipeline = await createComputePipeline(device, 'face_liveness', 'cs_extract');
+  const ubo = writeUniform(device, 'face_liveness_roi', packFaceRoiParams(params));
+  const bindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: currView },
+      { binding: 1, resource: prevView },
+      { binding: 2, resource: linearSampler(device) },
+      { binding: 3, resource: { buffer: ubo, size: 32 } },
+      { binding: 4, resource: { buffer: buffers.descBuffer } },
+      { binding: 5, resource: { buffer: buffers.metricsBuffer } },
+    ],
+  });
+  const enc = device.createCommandEncoder({ label: 'face_liveness' });
+  const pass = enc.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, bindGroup);
+  pass.dispatchWorkgroups(1, 1);
+  pass.end();
+  device.queue.submit([enc.finish()]);
+}
+
+// ---------------------------------------------------------------- stage_key_blur
+export function packKeyBlurParams(p = {}) {
+  const buf = new ArrayBuffer(48);
+  new Uint32Array(buf, 0, 1)[0] = p.mode === 'green' ? 2 : (p.mode === 'blur' ? 1 : 0);
+  const f = new Float32Array(buf, 4, 11);
+  f[0] = p.strength ?? 0.65;
+  f[1] = p.width || 640;
+  f[2] = p.height || 360;
+  const kc = p.keyColor || [0.12, 0.72, 0.24];
+  f[3] = kc[0];
+  f[4] = kc[1];
+  f[5] = kc[2];
+  f[6] = p.similarity ?? 0.14;
+  f[7] = p.smoothness ?? 0.08;
+  f[8] = p.spill ?? 0.75;
+  return new Uint8Array(buf);
+}
+
+export async function runStageKeyBlur(device, srcView, dstView, params = {}, format = 'rgba8unorm') {
+  const pipeline = await createFullscreenPipeline(device, 'stage_key_blur', format);
+  const ubo = writeUniform(device, 'stage_key_blur', packKeyBlurParams(params));
+  runFullscreen(device, pipeline, dstView, [
+    { binding: 0, resource: srcView },
+    { binding: 1, resource: linearSampler(device) },
+    { binding: 2, resource: { buffer: ubo, size: 48 } },
+  ], 'stage_key_blur');
+}
+

@@ -1,4 +1,5 @@
-// Standalone 3D Broadcast Remote synced in real time with the host's Gather Studio via BroadcastChannel + localStorage fallback.
+// Standalone 3D Broadcast Remote synced in real time with the host's Gather Studio via BroadcastChannel, localStorage, and WebSocket/SSE.
+import { createRealtimeClient } from './realtime-client.js';
 const $ = (s, r = document) => r.querySelector(s);
 
 const params = new URLSearchParams(location.search);
@@ -431,6 +432,19 @@ if (bc) {
 if (studioCode) {
   readStorageSnapshot();
   postRaw({ type: 'hello' });
+  createRealtimeClient({
+    code: studioCode,
+    getCreds: () => {
+      try {
+        const s = JSON.parse(localStorage.getItem('gather:studioAuth:' + studioCode) || 'null');
+        return s ? { wsToken: s.wsToken, id: s.id, tok: s.tok } : {};
+      } catch { return {}; }
+    },
+    onEvent(msg) {
+      if (msg?.type === 'snapshot') renderSnapshot(msg);
+      else if (msg?.type === 'ctrlSnap' && msg.snapshot) renderSnapshot(msg.snapshot);
+    },
+  });
   setInterval(() => {
     postRaw({ type: 'ping' });
     readStorageSnapshot();

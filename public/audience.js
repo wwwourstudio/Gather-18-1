@@ -65,12 +65,30 @@ export function createAudience(app) {
     closeViewer(vid);
     const cfg = watchCfg();
     if (!cfg.direct || VIEW.size >= cfg.cap) return wsSend({ type: 'vsignal', to: vid, data: { bye: true } });
-    const pc = new RTCPeerConnection({ iceServers: S.iceServers, bundlePolicy: 'max-bundle' });
-    VIEW.set(vid, { pc });
+    const pc = new RTCPeerConnection({ iceServers: S.iceServers, bundlePolicy: 'max-bundle', iceCandidatePoolSize: 4 });
+    let ctrlDc = null;
+    try {
+      ctrlDc = pc.createDataChannel('ctrl', { ordered: false, maxRetransmits: 0 });
+    } catch {}
+    VIEW.set(vid, { pc, ctrlDc });
     const ms = new MediaStream(programTracks());
     for (const t of ms.getTracks()) {
-      const sender = pc.addTrack(t, ms);
+      let sender = null;
       if (t.kind === 'video') {
+        try {
+          const tr = pc.addTransceiver(t, {
+            direction: 'sendonly',
+            streams: [ms],
+            sendEncodings: [
+              { rid: 'l', maxBitrate: 350_000, scaleResolutionDownBy: 4 },
+              { rid: 'm', maxBitrate: 1_200_000, scaleResolutionDownBy: 2 },
+              { rid: 'h', maxBitrate: 4_000_000, scaleResolutionDownBy: 1, networkPriority: 'high' },
+            ],
+          });
+          sender = tr.sender;
+        } catch {
+          sender = pc.addTrack(t, ms);
+        }
         // H.264 first only where this machine encodes it in hardware (cheap per viewer, sharp); otherwise VP8,
         // which Chrome's software encoder handles much better than software H.264.
         try {
@@ -81,6 +99,8 @@ export function createAudience(app) {
           }
         } catch {}
         tuneViewerSender(sender);
+      } else {
+        sender = pc.addTrack(t, ms);
       }
     }
     pc.onicecandidate = (e) => { if (e.candidate) wsSend({ type: 'vsignal', to: vid, data: { candidate: e.candidate } }); };
@@ -88,6 +108,14 @@ export function createAudience(app) {
     try { await pc.setLocalDescription(); wsSend({ type: 'vsignal', to: vid, data: { sdp: pc.localDescription } }); }
     catch (e) { console.warn('viewer offer failed', e); closeViewer(vid); }
     renderWatchSec();
+  }
+  function broadcastCtrl(payload) {
+    if (!payload || !VIEW.size) return;
+    let raw = '';
+    try { raw = JSON.stringify({ ...payload, ts: Date.now() }); } catch { return; }
+    for (const v of VIEW.values()) {
+      try { if (v.ctrlDc?.readyState === 'open') v.ctrlDc.send(raw); } catch {}
+    }
   }
   // WebRTC starts every connection at a few hundred kbps and ramps up over ~10 s, so viewers first saw a 320x180
   // picture. Start video at 2 Mbps (never below 800 kbps) so the first frames are already sharp. Chrome reads these
@@ -112,7 +140,15 @@ export function createAudience(app) {
     const prof = videoProfile(q);
     try {
       const p = sender.getParameters();
-      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy }];
+      if (Array.isArray(p.encodings) && p.encodings.length > 1) {
+        p.encodings = p.encodings.map((enc) => {
+          if (enc.rid === 'l') return { ...enc, maxBitrate: 250_000, scaleResolutionDownBy: 4, active: !q || q === '360' || q === 'auto' };
+          if (enc.rid === 'm') return { ...enc, maxBitrate: 900_000, scaleResolutionDownBy: 2, active: !q || q === '720' || q === 'auto' };
+          return { ...enc, maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy, active: !q || q === '1080' || q === 'auto' };
+        });
+      } else {
+        p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy }];
+      }
       p.degradationPreference = prof.degradationPreference; // short of bandwidth: drop frames, never blur
       sender.setParameters(p).catch(() => {});
     } catch {}
@@ -125,7 +161,7 @@ export function createAudience(app) {
     const [video] = programTracks();
     for (const v of VIEW.values()) for (const s of v.pc.getSenders()) if (s.track?.kind === 'video') { s.replaceTrack(video).catch(() => {}); tuneViewerSender(s, v.q); }
   }, 1000);
-  function closeViewer(vid) { const v = VIEW.get(vid); if (!v) return; VIEW.delete(vid); try { v.pc.close(); } catch {} renderWatchSec(); }
+  function closeViewer(vid) { const v = VIEW.get(vid); if (!v) return; VIEW.delete(vid); try { v.ctrlDc?.close?.(); } catch {} try { v.pc.close(); } catch {} renderWatchSec(); }
   function closeAllViewers() { for (const vid of [...VIEW.keys()]) closeViewer(vid); }
 
   // Super chats: direct-to-streamer payouts (host confirms when payment lands) + optional auto-confirmed Stripe Express.
@@ -997,26 +1033,44 @@ export function createAudience(app) {
       st.textContent = 'Connect your own Stripe Express account for automatic in-chat Card, Apple Pay & Google Pay super chats (0% platform cut).';
     }
   }
+  const openExternalUrl = (url) => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.append(a);
+    a.click();
+    a.remove();
+  };
   $('#wpCardRefresh')?.addEventListener('click', () => cardStatus(true));
   $('#wpCardGo')?.addEventListener('click', async () => {
+    const go = $('#wpCardGo');
     if (CARD.ready) {
-      if (!confirm('Stop taking cards on your watch page?')) return;
+      if (go && go.dataset.armed !== '1') {
+        go.dataset.armed = '1';
+        go.textContent = 'Tap again to disconnect';
+        go.classList.add('danger');
+        clearTimeout(Number(go.dataset.armT || 0));
+        go.dataset.armT = String(setTimeout(() => {
+          delete go.dataset.armed;
+          go.classList.remove('danger');
+          renderCard();
+        }, 3500));
+        return;
+      }
+      if (go) { clearTimeout(Number(go.dataset.armT || 0)); delete go.dataset.armed; go.classList.remove('danger'); }
       await api('payCard', { ...creds(), op: 'disconnect' }).catch(() => {});
       Object.assign(CARD, { connected: false, ready: false, detailsSubmitted: false, payoutsEnabled: false });
       renderCard(); syncPayStatusCopy();
       return;
     }
-    const go = $('#wpCardGo');
     if (go) { go.disabled = true; go.textContent = 'Opening Stripe…'; }
-    const tab = window.open('', '_blank');
     try {
       const { url } = await api('payCard', { ...creds(), op: 'connect', origin: location.origin });
-      if (tab && !tab.closed) tab.location = url;
-      else location.assign(url);
+      openExternalUrl(url);
       CARD.connected = true;
       renderCard(); syncPayStatusCopy();
     } catch (e) {
-      try { tab?.close(); } catch {}
       toast(e.message, { err: true });
       renderCard(); syncPayStatusCopy();
     }
@@ -1237,7 +1291,7 @@ export function createAudience(app) {
     finally { $('#wpHandleSave').disabled = false; }
   });
   $('#wpCopy').onclick = () => copy(watchLinkUrl(), 'Watch link copied. Share it anywhere.');
-  $('#wpOpen').onclick = () => window.open(watchLinkUrl(), '_blank', 'noopener');
+  $('#wpOpen').onclick = () => openExternalUrl(watchLinkUrl());
   $('#wpCard').onclick = () => {
     const els = elementsCopy().filter((e) => !(e.type === 'callin' && e.url === watchLinkUrl()));
     els.push(withDefaults({ type: 'callin', x: .66, y: .66, w: .31, h: .28, url: watchLinkUrl(), label: 'Watch, chat & join live', phone: '' }));
@@ -1263,11 +1317,51 @@ export function createAudience(app) {
   renderWatchSec();
 
   // ---------------------------------------------------------------- shop: sell products live (checkout on the store's own site)
-  const shopCfg = () => ({ items: [], pinned: '', sale: null, store: '', ...(S.state.shop || {}) });
-  function setShop(patch) {
+  const shopCfg = () => ({ items: [], pinned: '', sale: null, store: '', showcase3d: true, ...(S.state.shop || {}) });
+  const sc3dCfg = () => ({ active: true, itemId: '', preset: 'cube', finish: 'obsidian', camPreset: '3/4', exploded: false, autoSpin: true, ...(S.state.showcase3d || {}) });
+  function infer3dPreset(p) {
+    if (!p) return 'cube';
+    const explicit = typeof p.model3d === 'string' ? p.model3d : p.model3d?.preset;
+    if (explicit && explicit !== 'auto') return explicit;
+    const t = String(p.title || '').toLowerCase();
+    if (/watch|timepiece|chrono/.test(t)) return 'watch';
+    if (/headphone|earbud|headset|audio/.test(t)) return 'headphones';
+    if (/speaker|soundbar|amp/.test(t)) return 'speaker';
+    if (/hoodie|tee|shirt|jacket|merch|cap|apparel/.test(t)) return 'hoodie';
+    if (/sneaker|shoe|boot|trainer/.test(t)) return 'sneaker';
+    if (/bottle|flask|serum|perfume|drink/.test(t)) return 'bottle';
+    if (/camera|lens/.test(t)) return 'camera';
+    if (/ring|band/.test(t)) return 'ring';
+    if (/console|controller|pad/.test(t)) return 'console';
+    return 'cube';
+  }
+  function push3dSync(scPatch = {}, shopNext = shopCfg()) {
+    const pinnedItem = shopNext.items.find((x) => x.id === shopNext.pinned) || shopNext.items[0] || null;
+    const cur = sc3dCfg();
+    const open = shopNext.showcase3d !== false && !!pinnedItem;
+    const preset = scPatch.preset || (pinnedItem ? infer3dPreset(pinnedItem) : cur.preset);
+    const sc = open ? {
+      active: true,
+      itemId: pinnedItem?.id || '',
+      preset,
+      finish: scPatch.finish || cur.finish || 'obsidian',
+      camPreset: scPatch.camPreset || cur.camPreset || '3/4',
+      exploded: scPatch.exploded != null ? !!scPatch.exploded : !!cur.exploded,
+      autoSpin: scPatch.autoSpin != null ? !!scPatch.autoSpin : cur.autoSpin !== false,
+      rotY: cur.rotY || 0,
+      zoom: cur.zoom || 1,
+      updatedAt: Date.now(),
+    } : null;
+    if (isHost() && S.studio) setStage({ shop: shopNext, showcase3d: sc });
+    else { S.state.shop = shopNext; S.state.showcase3d = sc; }
+    const ctrlMsg = { type: '3d', open, itemId: sc?.itemId || '', pinned: shopNext.pinned || '', preset: sc?.preset || preset, finish: sc?.finish || 'obsidian', camPreset: sc?.camPreset || '3/4', exploded: !!sc?.exploded, autoSpin: sc?.autoSpin !== false };
+    broadcastCtrl(ctrlMsg);
+    if (isHost() && S.studio) wsSend({ type: 'ctrl', payload: ctrlMsg });
+  }
+  function setShop(patch, scPatch = {}) {
     const next = { ...shopCfg(), ...patch };
     store.set('shopItems', next.items); // the catalogue follows the host to their next show
-    if (isHost() && S.studio) setStage({ shop: next }); else S.state.shop = next;
+    push3dSync(scPatch, next);
     renderShop();
   }
   const imgCache = new Map();
@@ -1278,41 +1372,87 @@ export function createAudience(app) {
     if (!e) { e = { img: new Image(), ok: false }; e.img.crossOrigin = 'anonymous'; e.img.onload = () => { e.ok = true; }; e.img.src = url; imgCache.set(url, e); }
     return e.ok ? e.img : null;
   }
+  let flashEditId = '';
+  let flashDraft = { code: 'LIVE20', pct: '20', mins: '10' };
   function renderShop() {
     if (!$('#shopList')) return;
+    if (flashEditId && $('#shopList').querySelector(`[data-flash-edit="${cssEsc(flashEditId)}"]`)) {
+      // Keep the inline flash sale editor undisturbed during 1s countdown ticks
+      if ($('#shopList input:focus, #shopList select:focus')) return;
+    }
     const sh = shopCfg();
+    const sc = sc3dCfg();
+    if ($('#shopShowcase3d')) $('#shopShowcase3d').checked = sh.showcase3d !== false;
+    if ($('#shop3dControls')) $('#shop3dControls').hidden = sh.showcase3d === false;
+    if ($('#shop3dFinish')) $('#shop3dFinish').value = sc.finish || 'obsidian';
+    if ($('#shop3dCam')) $('#shop3dCam').value = sc.camPreset || '3/4';
+    if ($('#shop3dExploded')) $('#shop3dExploded').checked = !!sc.exploded;
+    if ($('#shop3dSpin')) $('#shop3dSpin').checked = sc.autoSpin !== false;
     $('#shopCount').textContent = sh.items.length ? `${sh.items.length} product${sh.items.length === 1 ? '' : 's'}${sh.pinned ? ' · 1 pinned' : ''}` : '';
     replaceKids($('#shopList'), ...sh.items.map((p) => {
       const li = document.createElement('li'); li.className = 'shop-item' + (sh.pinned === p.id ? ' pinned' : '');
       const im = document.createElement(p.img ? 'img' : 'div'); if (p.img) { im.src = p.img; im.alt = ''; im.loading = 'lazy'; } else im.className = 'ph';
-      const txt = document.createElement('div'); const t = document.createElement('b'); t.textContent = p.title; const sm = document.createElement('small');
+      const txt = document.createElement('div'); txt.className = 'shop-meta'; const t = document.createElement('b'); t.textContent = p.title; const sm = document.createElement('small');
       const onSale = sh.sale?.id === p.id && sh.sale.until > Date.now();
-      sm.textContent = [p.price, p.src === 'shopify' ? 'Shopify' : p.src === 'etsy' ? 'Etsy' : 'Link', onSale ? `Flash sale ${sh.sale.pct ? sh.sale.pct + '% off' : ''} · ${sh.sale.code} · ${fmtTime(sh.sale.until - Date.now())} left` : ''].filter(Boolean).join(' · ');
+      const mLabel = typeof p.model3d === 'string' ? p.model3d : p.model3d?.preset;
+      sm.textContent = [p.price, mLabel && mLabel !== 'auto' ? `3D: ${mLabel}` : '', p.src === 'shopify' ? 'Shopify' : p.src === 'etsy' ? 'Etsy' : 'Link', onSale ? `Flash sale ${sh.sale.pct ? sh.sale.pct + '% off' : ''} · ${sh.sale.code} · ${fmtTime(sh.sale.until - Date.now())} left` : ''].filter(Boolean).join(' · ');
       txt.append(t, sm);
       const acts = document.createElement('div'); acts.className = 'acts';
       const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = label; b.onclick = fn; return b; };
       acts.append(
         btn(sh.pinned === p.id ? 'Unpin' : 'Pin', sh.pinned === p.id ? '' : 'primary', () => setShop({ pinned: sh.pinned === p.id ? '' : p.id })),
-        btn(onSale ? 'End sale' : 'Flash sale', '', () => {
-          if (onSale) return setShop({ sale: null });
-          const code = prompt('Discount code buyers enter at checkout (create it in your store first):', 'LIVE20'); if (!code) return;
-          const pct = Number(prompt('How much off, in percent? (shown on screen)', '20')) || 0;
-          const mins = Number(prompt('How many minutes should it last?', '10')) || 10;
-          setShop({ pinned: p.id, sale: { id: p.id, code: code.trim().slice(0, 24), pct: Math.min(95, Math.max(0, pct)), until: Date.now() + mins * 60e3 } });
-          toast(`Flash sale on: ${code} for ${mins} min.`);
+        btn(onSale ? 'End sale' : flashEditId === p.id ? 'Close' : 'Flash sale', '', () => {
+          if (onSale) { flashEditId = ''; return setShop({ sale: null }); }
+          flashEditId = flashEditId === p.id ? '' : p.id;
+          renderShop();
         }),
-        btn('Remove', 'ghost', () => setShop({ items: sh.items.filter((x) => x.id !== p.id), pinned: sh.pinned === p.id ? '' : sh.pinned, sale: sh.sale?.id === p.id ? null : sh.sale })),
+        btn('Remove', 'ghost', () => {
+          if (flashEditId === p.id) flashEditId = '';
+          setShop({ items: sh.items.filter((x) => x.id !== p.id), pinned: sh.pinned === p.id ? '' : sh.pinned, sale: sh.sale?.id === p.id ? null : sh.sale });
+        }),
       );
       li.append(im, txt, acts);
+      if (flashEditId === p.id && !onSale) {
+        const box = document.createElement('div');
+        box.className = 'shop-flash-form';
+        box.dataset.flashEdit = p.id;
+        box.innerHTML = `<div class="row3"><label class="fld"><span>Code</span><input class="input sm" data-f="code" maxlength="24" placeholder="LIVE20"></label><label class="fld"><span>% off</span><input class="input sm num" data-f="pct" type="number" min="0" max="95" placeholder="20"></label><label class="fld"><span>Mins</span><input class="input sm num" data-f="mins" type="number" min="1" max="180" placeholder="10"></label></div><div class="row"><button type="button" class="btn sm primary" data-f="go">Start flash sale</button><button type="button" class="btn sm ghost" data-f="cancel">Cancel</button></div>`;
+        const codeEl = $('[data-f="code"]', box);
+        const pctEl = $('[data-f="pct"]', box);
+        const minsEl = $('[data-f="mins"]', box);
+        codeEl.value = flashDraft.code;
+        pctEl.value = flashDraft.pct;
+        minsEl.value = flashDraft.mins;
+        codeEl.oninput = () => { flashDraft.code = codeEl.value; };
+        pctEl.oninput = () => { flashDraft.pct = pctEl.value; };
+        minsEl.oninput = () => { flashDraft.mins = minsEl.value; };
+        $('[data-f="cancel"]', box).onclick = () => { flashEditId = ''; renderShop(); };
+        $('[data-f="go"]', box).onclick = () => {
+          const code = (codeEl.value || '').trim().slice(0, 24);
+          if (!code) return toast('Add a discount code first.', { err: true });
+          const pct = Math.min(95, Math.max(0, Number(pctEl.value) || 0));
+          const mins = Math.max(1, Math.min(180, Number(minsEl.value) || 10));
+          flashEditId = '';
+          setShop({ pinned: p.id, sale: { id: p.id, code, pct, until: Date.now() + mins * 60e3 } });
+          toast(`Flash sale on: ${code} for ${mins} min.`);
+        };
+        li.append(box);
+      }
       return li;
     }));
   }
+  $('#shopShowcase3d')?.addEventListener('change', (e) => setShop({ showcase3d: !!e.target.checked }));
+  $('#shop3dFinish')?.addEventListener('change', (e) => { push3dSync({ finish: e.target.value }); renderShop(); });
+  $('#shop3dCam')?.addEventListener('change', (e) => { push3dSync({ camPreset: e.target.value }); renderShop(); });
+  $('#shop3dExploded')?.addEventListener('change', (e) => { push3dSync({ exploded: !!e.target.checked }); renderShop(); });
+  $('#shop3dSpin')?.addEventListener('change', (e) => { push3dSync({ autoSpin: !!e.target.checked }); renderShop(); });
   $('#shopAdd').onclick = () => {
     let url = $('#shopUrl').value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
     const title = $('#shopTitle').value.trim(), img = $('#shopImg').value.trim();
+    const model3d = $('#shopModel3d')?.value || '';
     if (!title || !/^https:\/\//.test(url)) return toast('Add a name and an https:// product link.', { err: true });
     const src = /etsy\.com/i.test(url) ? 'etsy' : /myshopify\.com|shopify/i.test(url) ? 'shopify' : 'link';
-    setShop({ items: [...shopCfg().items, { id: uid(), title, price: $('#shopPrice').value.trim(), url, img: /^https:\/\//.test(img) ? img : '', src }].slice(0, 24) });
+    setShop({ items: [...shopCfg().items, { id: uid(), title, price: $('#shopPrice').value.trim(), url, img: /^https:\/\//.test(img) ? img : '', model3d: model3d === 'auto' ? '' : model3d, src }].slice(0, 24) });
     for (const id of ['#shopTitle', '#shopPrice', '#shopUrl', '#shopImg']) $(id).value = '';
   };
   // Shopify's Storefront API is made for browsers (public token, CORS allowed), so products load straight from the store.
@@ -1337,9 +1477,9 @@ export function createAudience(app) {
   /** The pinned product on stage, with a flash-sale countdown. Bottom-left, or top-left when a chat card is showing. */
   function drawProduct() {
     const sh = S.state.shop, p = sh?.items?.find((x) => x.id === sh.pinned);
-    if (!p) return;
+    if (!p) return false;
     const sale = sh.sale?.id === p.id && sh.sale.until > Date.now() ? sh.sale : null;
-    const w = 420, h = sale ? 132 : 104, x = 28, y = S.state.featured ? 28 : app.H - h - 28;
+    const w = 420, h = sale ? 132 : 104, x = 28, y = S.state.featured ? 68 : app.H - h - 28;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.shadowOffsetY = 8;
     g.fillStyle = '#ffffff'; rr(x, y, w, h, 16); g.fill(); g.shadowColor = 'transparent';
@@ -1355,6 +1495,7 @@ export function createAudience(app) {
     g.fillStyle = '#374151'; g.font = '600 16px Inter, sans-serif'; g.fillText(p.price || '', tx, y + 80);
     if (sale) { g.fillStyle = '#111827'; g.font = '700 15px Inter, sans-serif'; g.fillText(`Code ${sale.code} · ends in ${fmtTime(sale.until - Date.now())}`, tx, y + 110); }
     g.restore();
+    return true;
   }
 
   // ---------------------------------------------------------------- polls and predictions
@@ -1653,9 +1794,9 @@ export function createAudience(app) {
     renderPoll();
   }, 1000);
   function drawPoll() {
-    const p = S.state.poll; if (!p || p.hiddenOnStage) return;
+    const p = S.state.poll; if (!p || p.hiddenOnStage) return false;
     const open = p.until > Date.now(), total = (S.pollCounts || []).reduce((a, b) => a + b, 0);
-    const w = 368, rowH = 34, h = 72 + p.opts.length * (rowH + 8), x = app.W - w - 28, y = 28;
+    const w = 368, rowH = 34, h = 72 + p.opts.length * (rowH + 8), x = app.W - w - 28, y = 64;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 22; g.shadowOffsetY = 8;
     g.fillStyle = 'rgba(10,14,26,.88)'; rr(x, y, w, h, 16); g.fill();
@@ -1676,6 +1817,7 @@ export function createAudience(app) {
       g.textAlign = 'left';
     });
     g.restore();
+    return true;
   }
 
   // ---------------------------------------------------------------- challenge queue: viewers play the streamer
@@ -1916,7 +2058,7 @@ export function createAudience(app) {
     const key = store.get('aiKey:openai', '');
     if (!key) { toast('Add a ChatGPT (OpenAI) key in the AI panel for AI transcripts.', { err: true }); return setTab('ai'); }
     try {
-      const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'stt', apiKey: key, data: await voiceData(x.id) }) });
+      const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'stt', ...(creds?.() || {}), wsToken: S.wsToken || '', apiKey: key, data: await voiceData(x.id) }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
       x.transcript = j.text; x.ai = true; renderVoice();
     } catch (e) { toast(e.message, { err: true }); }
@@ -1992,10 +2134,10 @@ export function createAudience(app) {
     if (!S.studio) return;
     const url = watchLinkUrl();
     copy(url, 'Watch link copied. Share it anywhere.');
-    if (ev.shiftKey || ev.metaKey) window.open(url, '_blank', 'noopener');
+    if (ev.shiftKey || ev.metaKey) openExternalUrl(url);
   };
   $('#copyWatch').onclick = () => { copy(watchLinkUrl(), 'Watch link copied.'); flashBtn($('#copyWatch'), 'Copied'); };
-  $('#openWatch').onclick = () => window.open(watchLinkUrl(), '_blank', 'noopener');
+  $('#openWatch').onclick = () => openExternalUrl(watchLinkUrl());
   $('#inviteDlg').addEventListener('toggle', () => { if ($('#inviteDlg').open && S.studio) renderInviteDialog(); });
   /**
    * "Watch & chat live" on the program canvas.
@@ -2086,101 +2228,5 @@ export function createAudience(app) {
     requestAnimationFrame(place);
   }
 
-  // The page loader leaves once the page has its fonts and styles (the studio's own data shows as skeletons).
-  if (document.readyState === 'complete') window.gatherBoot?.done(); else addEventListener('load', () => window.gatherBoot?.done(), { once: true });
-
-  // Landing preview: the mock chat plays like a real one. Messages arrive one by one, a super chat lands with an alert
-  // on the stage, the AI types its answer, reactions float up, and the viewer count ticks. Paused when off screen.
-  {
-    const win = $('.hz-win'), feed = $('.hz-feed');
-    const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-    if (win && feed && !quiet.matches) {
-      const POOL = [
-        { n: 'Dev', h: 20, t: 'What camera is that?' },
-        { n: 'Ana', h: 200, t: 'Hi from Lisbon 👋' },
-        { n: 'Kai', h: 300, t: 'The new layout looks so clean' },
-        { n: 'Jason', h: 140, t: 'Love this format!', paid: '$10' },
-        { ai: 1, t: 'A Sony ZV-E10. Link’s on screen.' },
-        { n: 'Lena', h: 260, t: '🔥🔥🔥' },
-        { n: 'Marco', h: 40, t: 'Watching from Austin 🤠' },
-        { n: 'Noah', h: 170, t: '@Sam can we get the slides after?' },
-        { ai: 1, t: 'Yes. They go out by email right after the show.' },
-        { n: 'Zoe', h: 330, t: 'Best setup I’ve seen on a stream', paid: '$5' },
-        { n: 'Omar', h: 90, t: 'First time here, this is great' },
-        { n: 'Kai', h: 300, t: 'gg 👏' },
-      ];
-      const REACT = ['❤️', '🔥', '👏', '😂', '🎉', '💙'];
-      const stage = $('.hz-stage'), floats = $('.hz-floats'), views = $('.hz-views'), typing = $('.hz-typing');
-      const tiles = $$('.hz-tile');
-      let i = 0, visible = true, count = 1284, first = true;
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const running = () => visible && !document.hidden && document.body.classList.contains('pre') && !document.documentElement.classList.contains('booting');
-      const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-      const drop = (node, ms) => setTimeout(() => node.remove(), ms);
-
-      function bubble(m) {
-        const li = el('div', 'hz-msg in' + (m.paid ? ' paid' : '') + (m.ai ? ' ai' : ''));
-        const av = el('span', 'hz-mav' + (m.ai ? ' orb' : ''), m.ai ? '' : m.n[0]);
-        if (!m.ai) av.style.setProperty('--h', m.h);
-        const body = el('div'), name = el('b', '', m.ai ? 'Sam ' : m.n + ' ');
-        if (m.paid || m.ai) name.append(el('em', '', m.ai ? 'AI' : m.paid));
-        body.append(name, el('p', '', m.t)); li.append(av, body);
-        return li;
-      }
-      function push(li) {
-        feed.append(li);
-        const h = li.offsetHeight; // grow into place so everything above glides up instead of jumping
-        li.animate([{ height: '0px', marginTop: '-8px' }, { height: h + 'px', marginTop: '0px' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
-        while (feed.children.length > 8) feed.firstElementChild.remove();
-      }
-      function float(n = 1) {
-        for (let k = 0; k < n; k++) {
-          const f = el('span', 'hz-float', REACT[Math.floor(Math.random() * REACT.length)]);
-          f.style.setProperty('--dx', (Math.random() * -90 - 10).toFixed(0) + 'px');
-          f.style.setProperty('--r', (Math.random() * 40 - 20).toFixed(0) + 'deg');
-          f.style.setProperty('--t', (2.4 + Math.random() * 1.2).toFixed(2) + 's');
-          f.style.right = (5 + Math.random() * 6).toFixed(1) + '%';
-          f.style.animationDelay = (k * 0.12).toFixed(2) + 's';
-          floats.append(f); drop(f, 4200);
-        }
-      }
-      function alertPaid(m) {
-        const t = el('div', 'hz-toast'); t.append(el('b', '', m.paid), document.createTextNode(`${m.n} sent a super chat`));
-        stage.append(t); drop(t, 3300);
-      }
-      async function say(m) {
-        if (m.ai) {
-          typing.hidden = false;
-          const li = bubble({ ...m, t: '' }); const p = li.querySelector('p');
-          const dots = el('span', 'hz-dots'); dots.append(el('i'), el('i'), el('i')); replaceKids(p, dots);
-          push(li); await sleep(1100);
-          typing.hidden = true;
-          const txt = document.createTextNode(''), cur = el('span', 'cur'); replaceKids(p, txt, cur);
-          for (const ch of m.t) { txt.data += ch; await sleep(22); }
-          await sleep(500); cur.remove();
-          return;
-        }
-        push(bubble(m));
-        if (m.paid) { alertPaid(m); float(5); }
-        else if (/🔥|👏|👋|🤠/u.test(m.t)) float(2);
-      }
-      async function loop() {
-        for (;;) {
-          if (!running()) { await sleep(600); continue; }
-          if (first) { first = false; i = 5; await sleep(1200); }
-          const m = POOL[i++ % POOL.length];
-          await say(m);
-          if (Math.random() < 0.55) float(1 + Math.floor(Math.random() * 2));
-          if (Math.random() < 0.6) { count += 1 + Math.floor(Math.random() * 9); views.textContent = count.toLocaleString('en-US'); views.classList.remove('tick'); void views.offsetWidth; views.classList.add('tick'); }
-          if (i % 3 === 0) tiles.forEach((t) => t.classList.toggle('talk')); // the speaker changes now and then
-          await sleep(i <= 7 ? 1100 : 1600 + Math.random() * 900);
-        }
-      }
-      new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(win);
-      loop();
-    }
-  }
-
-
-  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, queueCallNext, queuePass, queueClear, pollLock, pollResolve, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
+  return { watchSlug, watchLinkUrl, watchLinkText, viewerWant, viewerSignal, broadcastCtrl, closeViewer, closeAllViewers, money, gotSuperchat, superAct, renderBountyPanel, drawBountyEl, refreshSupers, reactFloat, setWatch, renderWatchSec, shopCfg, setShop, drawProduct, drawPoll, gotQueue, renderQueue, queueCallNext, queuePass, queueClear, pollLock, pollResolve, gotVoice, dropVoice, refreshVoice, drawWatchBadge };
 }

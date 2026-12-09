@@ -73,7 +73,7 @@ function render(root = document) {
   }
 }
 
-const csvCell = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@\t\r]/.test(s) ? `"${(/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
 function downloadCsv() {
   if (!report?.rows?.length) return;
   const lines = [['Time', 'Type', 'Buyer', 'Item or message', 'Amount', 'Status']];

@@ -226,7 +226,7 @@
     },
     "CloudClip": {
       "title": "CloudClip",
-      "description": "30-second studio clip captured via Mark clip and synced to the host's Google Drive Cloud Clips folder.",
+      "description": "Studio clip or ISO track (up to 8 hours / 28800s) captured via Mark clip / OPFS ISO and synced to the host's Google Drive Cloud Clips folder.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -413,6 +413,76 @@
         "stripeOn", "paypalOn", "venmoOn", "cashappOn", "kofiOn", "patreonOn", "bmcOn",
         "supersEnabled", "bountiesEnabled", "minAmount", "createdAt", "updatedAt"
       ]
+    },
+    "ShowcasePublic": {
+      "title": "ShowcasePublic",
+      "description": "Public 3D studio showcase preset metadata for Watch Page rendering (no PII).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 100 },
+        "preset": { "type": "string", "maxLength": 24 },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerId", "title", "preset", "accentColor", "active", "createdAt", "updatedAt"]
+    },
+    "FaceCredential": {
+      "title": "FaceCredential",
+      "description": "AES-GCM encrypted 128-D facial verification descriptor owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "algo": {
+          "type": "string",
+          "enum": ["AES-GCM-256-WGSL-128D"]
+        },
+        "version": { "type": "number" },
+        "ciphertextB64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 4096
+        },
+        "ivB64": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 64
+        },
+        "saltB64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64
+        },
+        "templateHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "livenessScore": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "algo", "version", "ciphertextB64", "ivB64", "saltB64", "templateHash", "livenessScore", "enabled", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -446,7 +516,15 @@
     },
     "/users/{uid}/cloudClips/{clipId}": {
       "schema": { "$ref": "#/entities/CloudClip" },
-      "description": "Host-owned 30-second Cloud Clips synced to Google Drive."
+      "description": "Host-owned Cloud Clips and ISO tracks (up to 28800s) synced to Google Drive."
+    },
+    "/users/{uid}/faceCredential/{docId}": {
+      "schema": { "$ref": "#/entities/FaceCredential" },
+      "description": "Owner-only AES-GCM encrypted facial descriptor template for Step into the studio verification (docId == 'default')."
+    },
+    "/showcases/{code}": {
+      "schema": { "$ref": "#/entities/ShowcasePublic" },
+      "description": "Publicly readable 3D showcase state for a studio code (owner-write only, no PII)."
     }
   }
 }

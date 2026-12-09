@@ -33,6 +33,10 @@
     "eslint": "^10.15.0",
     "firebase": "^13.4.0",
     "ioredis": "5.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "three": "^0.187.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

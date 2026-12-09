@@ -42,6 +42,7 @@ export function createViewerCount({ S, isHost }) {
     const tip = `Watching live now${lines.length ? ' · ' + lines.join(' · ') : ''}`;
     pill.dataset.tip = tip;
     pill.setAttribute('aria-label', `${total} watching live. ${lines.join('. ')}`);
+    window.dispatchEvent(new CustomEvent('gather:viewers-sample', { detail: { total, ts: Date.now() } }));
   }
 
   setInterval(refresh, 15_000);

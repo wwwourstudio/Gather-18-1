@@ -19,18 +19,21 @@ async function main() {
 
   // 1. Bundle src/ entrypoints into public/ when present
   const bundleJobs = [];
-  const moodEntry = path.join(ROOT, 'src', 'mood-chart.js');
-  if (fs.existsSync(moodEntry)) {
-    bundleJobs.push(
-      esbuild.build({
-        entryPoints: [moodEntry],
-        bundle: true,
-        format: 'esm',
-        target: 'es2022',
-        minify: true,
-        outfile: path.join(PUBLIC, 'mood-chart.js'),
-      }),
-    );
+  const srcBundles = ['mood-chart.js', 'realtime-client.js', 'shop3d.js', 'hero3d.js'];
+  for (const file of srcBundles) {
+    const entry = path.join(ROOT, 'src', file);
+    if (fs.existsSync(entry)) {
+      bundleJobs.push(
+        esbuild.build({
+          entryPoints: [entry],
+          bundle: true,
+          format: 'esm',
+          target: 'es2022',
+          minify: true,
+          outfile: path.join(PUBLIC, file),
+        }),
+      );
+    }
   }
   const fbEntry = path.join(ROOT, 'src', 'firebase-client.js');
   const fbCfg = path.join(ROOT, 'firebase-applet-config.json');
@@ -46,11 +49,26 @@ async function main() {
       }),
     );
   }
+  const analyticsEntry = path.join(ROOT, 'src', 'analytics-panel.jsx');
+  if (fs.existsSync(analyticsEntry)) {
+    bundleJobs.push(
+      esbuild.build({
+        entryPoints: [analyticsEntry],
+        bundle: true,
+        format: 'esm',
+        jsx: 'automatic',
+        target: 'es2022',
+        minify: true,
+        define: { 'process.env.NODE_ENV': '"production"' },
+        outfile: path.join(PUBLIC, 'analytics-panel.js'),
+      }),
+    );
+  }
   if (bundleJobs.length) await Promise.all(bundleJobs);
 
   // 2. Minify first-party JS and CSS assets in public/ into public/dist/
   //    (without bundling so ESM dynamic imports & individual cacheability stay intact)
-  const skip = new Set(['mood-chart.js', 'firebase-client.js']);
+  const skip = new Set(['mood-chart.js', 'firebase-client.js', 'realtime-client.js', 'shop3d.js', 'hero3d.js', 'analytics-panel.js']);
   const entries = fs.readdirSync(PUBLIC).filter((name) => {
     if (skip.has(name)) return false;
     return name.endsWith('.js') || name.endsWith('.css');

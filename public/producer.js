@@ -199,7 +199,7 @@ export function createProducer(app) {
     let reply = '';
     const fail = (msg) => { upsertAI({ ...ans, text: msg, error: true, done: true }); $('#cmdReply').textContent = msg; $('#cmdReply').classList.add('err'); };
     try {
-      const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(house ? { mode: 'agent', house: true, ...creds(), messages: [...history, { role: 'user', text }], ctx: producerCtx() } : { mode: 'agent', provider: prov, apiKey: key, model: store.get('aiModel:' + prov, ''), messages: [...history, { role: 'user', text }], ctx: producerCtx() }) });
+      const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(house ? { mode: 'agent', house: true, reasoning: S.aiTier || 'fast', ...creds(), messages: [...history, { role: 'user', text }], ctx: producerCtx() } : { mode: 'agent', provider: prov, apiKey: key, reasoning: S.aiTier || 'fast', model: store.get('aiModel:' + prov, ''), messages: [...history, { role: 'user', text }], ctx: producerCtx() }) });
       if (res.headers.get('X-AI-Left') != null) { S.houseLeft = Number(res.headers.get('X-AI-Left')); renderAIPanel(); }
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `The AI request failed (${res.status}).`); }
       const reader = res.body.getReader(), dec = new TextDecoder();
@@ -247,7 +247,7 @@ export function createProducer(app) {
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'vision', image, prompt, studioContext: producerCtx().now }),
+        body: JSON.stringify({ mode: 'vision', ...(creds?.() || {}), wsToken: S.wsToken || '', image, prompt, studioContext: producerCtx().now }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Stage vision failed.');
@@ -279,6 +279,8 @@ export function createProducer(app) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             mode: 'tts',
+            ...(creds?.() || {}),
+            wsToken: S.wsToken || '',
             provider: useGemini ? (mode === 'gemini-podcast' ? 'gemini-podcast' : 'gemini') : 'openai',
             expressive: mode === 'gemini-podcast',
             apiKey: key || undefined,

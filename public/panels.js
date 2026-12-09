@@ -26,6 +26,7 @@ const PANEL_INFO = {
   gaming: ['gamepad-2', 'Scoreboard, live counters, timer, queue & bounties'],
   controller: ['layout-dashboard', '3D glass remote, multi-cam, AI & live alerts'],
   highlights: ['scissors', '30s clips, reel & stream export'],
+  analytics: ['bar-chart-2', 'Viewer growth & super chat activity over time'],
 };
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/icons.svg#i-${n}"/></svg>`;
 

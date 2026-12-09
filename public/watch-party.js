@@ -5,7 +5,8 @@ import { replaceKids } from './ui.js';
 export function createWatchParty(app) {
   const {
     $, $$, code, ACCT, W, store, api, creds, toast, updateStageStatus, money, MODE_CFG, renderInteractive,
-    scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, awardXp, settleWagers, renderArena
+    scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, renderLookbook, renderShopQa, renderGamerDeck,
+    dispose3dStage, awardXp, settleWagers, renderArena
   } = app;
   // ---------------------------------------------------------------- the watch party: top fans, your XP, watch-time badges
   const BADGES = [[0, '👀', 'Just arrived'], [5, '📺', 'Tuned in'], [15, '⭐', 'Regular'], [30, '💎', 'Superfan'], [60, '👑', 'Legend']];
@@ -190,9 +191,23 @@ export function createWatchParty(app) {
     box.hidden = !type;
     if (W.modeType !== type) {
       W.modeType = type;
+      if (type !== 'shopping') {
+        dispose3dStage?.();
+        if ($('#wShopLookbookShelf')) $('#wShopLookbookShelf').hidden = true;
+        if ($('#wTopBagBtn')) $('#wTopBagBtn').hidden = true;
+        if ($('#wShopChatSub')) $('#wShopChatSub').hidden = true;
+        if ($('#wShopQaPane')) $('#wShopQaPane').hidden = true;
+        if ($('#wMsgs')) $('#wMsgs').hidden = false;
+      }
+      if (type !== 'gamer') {
+        if ($('#wGamerBar')) $('#wGamerBar').hidden = true;
+        if ($('#wGamerDeck')) $('#wGamerDeck').hidden = true;
+        if ($('#wGameStrip')) $('#wGameStrip').hidden = true;
+        if ($('#wTimeline')) $('#wTimeline').hidden = true;
+      }
       const body = $('#wModeBody'); body.dataset.k = ''; replaceKids(body);
       if (type) { $('#wModeIcon').setAttribute('href', '/icons.svg#' + MODE_CFG[type].icon); $('#wModeTitle').textContent = MODE_CFG[type].title; }
-      $('#wModeTabs').hidden = true; $('#wBagBtn').hidden = true; W.shopTab = 'drop';
+      $('#wModeTabs').hidden = true; $('#wBagBtn').hidden = true; W.shopTab = 'drop'; W.shopChatSub = 'chat';
       $('#wXpBadge').hidden = type !== 'gamer'; $('#wXpBadge').textContent = `${W.xp.toLocaleString()} XP`;
       $('#wTabShop').classList.toggle('mode-hidden', type === 'shopping');
       if (type === 'gamer') {
@@ -203,13 +218,18 @@ export function createWatchParty(app) {
       }
       app.applyModeTheater?.(type);
     }
-    if (type === 'shopping') renderShopDrop(info);
+    if (type === 'shopping') {
+      renderShopDrop(info);
+      renderLookbook(info);
+      renderShopQa(info);
+    } else if (type === 'gamer') {
+      renderGamerDeck(info);
+    }
   }
   $('#wModeMin')?.addEventListener('click', () => {
     const min = !$('#wMode').classList.toggle('min');
     $('#wModeMin').setAttribute('aria-expanded', String(min)); $('#wModeMin').setAttribute('aria-label', min ? 'Collapse panel' : 'Expand panel');
   });
-  $('#wBagBtn')?.addEventListener('click', () => { W.shopTab = W.shopTab === 'bag' ? 'drop' : 'bag'; $('#wMode').classList.remove('min'); renderShopDrop(W.info, true); });
 
   // On the video: the one thing worth acting on right now (the featured product, or the open line / prediction).
   function renderHotspot(info) {

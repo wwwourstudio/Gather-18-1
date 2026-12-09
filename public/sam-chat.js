@@ -42,16 +42,43 @@ export function createSamChat(app) {
     t.value = `@${name()} ${prefix}`; autoGrow(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
 
-  // ---------------------------------------------------------------- starters + the Sam button
+  // ---------------------------------------------------------------- quick actions + starters + the Sam button
   const STARTERS = [
-    ['Show intro', 'Write a 20-second intro I can read to open the show.'],
+    ['Match hype', 'Give me a punchy 10-second shoutcast hype call I can read right now.'],
+    ['Pin drop idea', 'Suggest an irresistible limited-time drop pitch for the item on stage.'],
     ['Poll idea', 'Suggest one quick poll for the audience with 3 short options.'],
     ['Recap chat', 'Recap what the chat has been saying in 3 short bullets.'],
-    ['Guest questions', 'Give me 3 good questions to ask my guest.'],
     ['Fact-check', null, 'Fact-check: '],
     ['Banner', 'Show a banner: Welcome to the show!'],
     ['5-min countdown', 'Start a 5 minute countdown'],
   ];
+  const QUICK_ACTIONS = [
+    { label: '+1 Score', tip: 'Add 1 point to Team A scoreboard', run: () => {
+      const b = $('#scoreAdd');
+      if (b && !b.dataset.on) b.click();
+      setTimeout(() => ($('[data-sq="a:1"]') || $('#scorePanel [data-sq]'))?.click(), 40);
+    }},
+    { label: '+1 Win', tip: 'Increment live Wins counter', run: () => {
+      const btn = $('[data-stat="wins"] [data-delta="1"]');
+      if (btn) btn.click(); else setTab?.('gaming');
+    }},
+    { label: 'Clip 30s', tip: 'Capture a 30-second highlight clip', run: () => $('#hlCapture30Btn')?.click() },
+    { label: 'Replay', tip: 'Trigger instant 30s replay on stage', run: () => ($('[data-gm="replay"]') || $('[data-present="replay"]'))?.click() },
+    { label: 'Pin item', tip: 'Pin or open Shop product drop', run: () => {
+      const pin = $('.prod-row [data-pin]') || $('[data-drop-pin]');
+      if (pin) pin.click(); else setTab?.('shop');
+    }},
+    { label: 'Poll', tip: 'Jump to live Poll launcher', run: () => { setTab?.('show'); setTimeout(() => $('#pollQ')?.focus(), 80); } },
+  ];
+  function renderQuickBar() {
+    const bar = $('#chatQuickBar'); if (!bar) return;
+    bar.replaceChildren(...QUICK_ACTIONS.map(({ label, tip, run }) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cq-btn';
+      b.textContent = label; if (tip) b.dataset.tip = tip;
+      b.onclick = run;
+      return b;
+    }));
+  }
   function renderStarters() {
     const row = $('#samStarters'); if (!row) return;
     row.replaceChildren(...STARTERS.map(([label, q, prefix]) => {
@@ -61,6 +88,7 @@ export function createSamChat(app) {
       return b;
     }));
   }
+  renderQuickBar();
   renderStarters();
   $('#samBtn')?.addEventListener('click', () => draft());
 

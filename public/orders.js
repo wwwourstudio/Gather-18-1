@@ -26,7 +26,7 @@ export function buildOrders(a) {
   d.className = 'psec'; d.dataset.sec = 'shop-orders';
   d.innerHTML = `<summary><b>Orders</b><span class="hint">every sale you have ever made, kept for good</span></summary>
     <div class="psec-body form">
-      <div class="seg block sm" id="ordFilter" role="tablist" aria-label="Order status"></div>
+      <div class="ord-filter" id="ordFilter" role="tablist" aria-label="Order status"></div>
       <p class="hint" id="ordProblem" hidden></p>
       <ol class="le-bids" id="ordList"></ol>
       <p class="hint" id="ordEmpty">No orders yet. A sale, a bag checkout or an auction win lands here and stays.</p>

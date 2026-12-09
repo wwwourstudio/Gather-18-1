@@ -65,13 +65,16 @@ export function createAccount(app) {
     if (token) { acct.token = token; rawSet('acctToken', token); }
     if (u) {
       if (u.name) { S.name = u.name; rawSet('name', u.name); if (document.activeElement !== $('#nameInput')) $('#nameInput').value = u.name; if (document.activeElement !== $('#enterName')) $('#enterName').value = u.name; }
+      if (u.email) rawSet('lastAccountEmail', u.email);
       if (u.avatar) rawSet('avatar', u.avatar);
     }
     renderUser(); renderPreview(); renderStreamPanel(); renderWatchSec();
+    try { window.dispatchEvent(new CustomEvent('gather:user-change', { detail: { user: u || null } })); } catch {}
   }
   function signedOut(msg) {
     acct.user = null; acct.token = ''; rawSet('acctToken', '');
     renderUser(); renderPreview(); renderStreamPanel();
+    try { window.dispatchEvent(new CustomEvent('gather:user-change', { detail: { user: null } })); } catch {}
     if (msg) toast(msg);
   }
   function closeUserMenu() {

@@ -1,6 +1,6 @@
 // Client-side Gemini Live API controller for Gather Studio:
-// - Real-time Voice & 1 FPS Stage Video Co-Host (gemini-3.8-live)
-// - Real-time Speech-to-Speech Translation (gemini-3.5-live-translate-preview)
+// - Real-time Voice & 1 FPS Stage Video Co-Host (gemini-4-live)
+// - Real-time Speech-to-Speech Translation (gemini-4-live-translate)
 // - Real-time Streaming Live Captions (gemini-3.5-transcribe-live)
 
 function float32ToBase64Pcm16(float32) {
@@ -36,8 +36,10 @@ export function createGeminiLiveClient({ getCanvas, onStatus, onTranscript, onEr
   let micStream = null;
   let inputCtx = null;
   let outputCtx = null;
+  let workletNode = null;
   let processor = null;
   let sourceNode = null;
+  let silentGain = null;
   let videoTimer = 0;
   let nextStartTime = 0;
   const activeNodes = new Set();
@@ -87,7 +89,42 @@ export function createGeminiLiveClient({ getCanvas, onStatus, onTranscript, onEr
     }
   }
 
-  async function start({ mode = 'cohost', voice = 'Zephyr', lang = 'es', name = 'Sam', title = 'Live Studio', shareVideo = true } = {}) {
+  function sendPcmFloat32(samples) {
+    if (!running || !ws || ws.readyState !== WebSocket.OPEN || !samples?.length) return;
+    const pcm = float32ToBase64Pcm16(samples);
+    ws.send(JSON.stringify({ audio: pcm }));
+  }
+
+  async function setupMicCapture() {
+    if (!inputCtx || !micStream || !running) return;
+    sourceNode = inputCtx.createMediaStreamSource(micStream);
+    silentGain = inputCtx.createGain();
+    silentGain.gain.value = 0;
+    silentGain.connect(inputCtx.destination);
+
+    if (inputCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+      try {
+        await inputCtx.audioWorklet.addModule('/pcm-worklet.js');
+        if (!running) return;
+        workletNode = new AudioWorkletNode(inputCtx, 'gather-pcm-capture');
+        workletNode.port.onmessage = (ev) => sendPcmFloat32(ev.data);
+        sourceNode.connect(workletNode);
+        workletNode.connect(silentGain);
+        return;
+      } catch {
+        try { workletNode?.disconnect(); } catch {}
+        workletNode = null;
+      }
+    }
+
+    // Legacy fallback when AudioWorklet is unavailable
+    processor = inputCtx.createScriptProcessor(4096, 1, 1);
+    sourceNode.connect(processor);
+    processor.connect(silentGain);
+    processor.onaudioprocess = (ev) => sendPcmFloat32(ev.inputBuffer.getChannelData(0));
+  }
+
+  async function start({ mode = 'cohost', voice = 'Zephyr', lang = 'es', name = 'Sam', title = 'Live Studio', shareVideo = true, creds = {} } = {}) {
     stop();
     currentMode = mode;
     running = true;
@@ -105,6 +142,10 @@ export function createGeminiLiveClient({ getCanvas, onStatus, onTranscript, onEr
 
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const qs = new URLSearchParams({ mode, voice, lang, name, title });
+    if (creds?.studio) qs.set('studio', creds.studio);
+    if (creds?.wsToken) qs.set('wsToken', creds.wsToken);
+    if (creds?.id) qs.set('id', creds.id);
+    if (creds?.tok) qs.set('tok', creds.tok);
     const url = `${proto}//${location.host}/ws/gemini-live?${qs.toString()}`;
 
     outputCtx = new AudioContext({ sampleRate: 24000 });
@@ -113,19 +154,11 @@ export function createGeminiLiveClient({ getCanvas, onStatus, onTranscript, onEr
 
     ws = new WebSocket(url);
 
-    ws.onopen = () => {
+    ws.onopen = async () => {
       if (!running) return;
-      sourceNode = inputCtx.createMediaStreamSource(micStream);
-      processor = inputCtx.createScriptProcessor(4096, 1, 1);
-      sourceNode.connect(processor);
-      processor.connect(inputCtx.destination);
-      processor.onaudioprocess = (ev) => {
-        if (!running || !ws || ws.readyState !== WebSocket.OPEN) return;
-        const pcm = float32ToBase64Pcm16(ev.inputBuffer.getChannelData(0));
-        ws.send(JSON.stringify({ audio: pcm }));
-      };
+      await setupMicCapture();
 
-      if (mode === 'cohost' && shareVideo) {
+      if (running && mode === 'cohost' && shareVideo) {
         // Strictly <= 1 FPS JPEG frames per Gemini Live API guidelines
         videoTimer = window.setInterval(() => {
           if (!running || !ws || ws.readyState !== WebSocket.OPEN) return;
@@ -177,10 +210,15 @@ export function createGeminiLiveClient({ getCanvas, onStatus, onTranscript, onEr
     running = false;
     if (videoTimer) { clearInterval(videoTimer); videoTimer = 0; }
     stopAudioPlayback();
+    try { workletNode?.port?.close(); } catch {}
+    try { workletNode?.disconnect(); } catch {}
     try { processor?.disconnect(); } catch {}
     try { sourceNode?.disconnect(); } catch {}
+    try { silentGain?.disconnect(); } catch {}
+    workletNode = null;
     processor = null;
     sourceNode = null;
+    silentGain = null;
     try { micStream?.getTracks().forEach((t) => t.stop()); } catch {}
     micStream = null;
     try { inputCtx?.close(); } catch {}

@@ -343,7 +343,7 @@ export function createGoLive(app) {
     const opts = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4'];
     return opts.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || '';
   }
-  function toggleRecord() {
+  async function toggleRecord() {
     if (S.rec) return S.rec.recorder.stop();
     if (!window.MediaRecorder || !canvas.captureStream) return toast('Recording is not supported in this browser.', { err: true });
     audioCtx();
@@ -355,12 +355,18 @@ export function createGoLive(app) {
     catch (e) { return toast('Could not start recording: ' + e.message, { err: true }); }
     const chunks = [];
     const t0 = Date.now();
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    recorder.onstop = () => {
+    await app.opfsIso?.beginSession?.({ studio: S.studio, mimeType: recorder.mimeType || mimeType || 'video/webm' }).catch(() => {});
+    recorder.ondataavailable = (e) => {
+      if (!e.data.size) return;
+      chunks.push(e.data);
+      app.opfsIso?.appendChunk?.(e.data);
+    };
+    recorder.onstop = async () => {
       clearInterval(S.rec.timer);
       vs.getTracks().forEach((t) => t.stop());
       const dur = Date.now() - t0;
       const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+      await app.opfsIso?.finishSession?.().catch(() => {});
       S.rec = null;
       wsSend({ type: 'recording', on: false });
       if (isHost()) setStage({ rec: null });
@@ -371,7 +377,7 @@ export function createGoLive(app) {
     S.rec = { recorder, t0, timer: setInterval(renderDock, 500) };
     wsSend({ type: 'recording', on: true });
     if (isHost()) setStage({ rec: { on: true, since: t0 } }); // everyone sees the REC badge for as long as it runs
-    toast('Recording the stage. Everything you see is captured.');
+    toast('Crash-safe OPFS recording active. Everything on stage is captured.');
     renderDock();
   }
   let lastRecUrl = null, lastRec = null, driveBusy = false;

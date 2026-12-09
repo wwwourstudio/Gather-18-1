@@ -1727,13 +1727,12 @@ function initShowPowerTools(api) {
   window.__gatherExportMoment = (m, aspect) => exportMoment(m, aspect);
   { const sw = $('#autoClipsSw', clipSec); if (sw) { sw.checked = store.get('autoClips', true); sw.onchange = () => store.set('autoClips', sw.checked); } }
 
-  // On the stage (host only, shows on hover): mark a clip without leaving the chat. A DOM control over the stage,
-  // never drawn into the program, so it isn't recorded or streamed.
-  const stageClip = document.getElementById('stageClipBtn');
-  if (stageClip) stageClip.onclick = () => {
-    window.__gatherAddMoment(`Highlight #${moments.length + 1}`, 'stage');
-    stageClip.classList.remove('done'); void stageClip.offsetWidth; stageClip.classList.add('done');
+  // Expose programmatic clip trigger for shortcuts, Stream Controller, and Gaming actions (no hover buttons over video).
+  window.__gatherMarkClip = () => {
+    if (!api.isHost?.()) return null;
+    const m = window.__gatherAddMoment(`Highlight #${moments.length + 1}`, 'stage');
     api.toast('30s clip marked — saving to Cloud Clips & Google Drive.', { ms: 2800 });
+    return m;
   };
   $('#markMomentBtn', clipSec).onclick = () => {
     window.__gatherAddMoment(`Highlight #${moments.length + 1}`, 'manual');
@@ -1746,8 +1745,6 @@ function initShowPowerTools(api) {
     api.toast('Capturing now. Your short will save in a few seconds.');
     const wait = setInterval(() => { if (m.state !== 'capturing') { clearInterval(wait); if (m.state === 'ready') exportMoment(m, '9:16'); } }, 1000);
   };
-  const replayBtn = document.getElementById('stageReplayBtn');
-  if (replayBtn) replayBtn.onclick = () => window.__gatherReplay?.();
   // I: instant replay of the last 30 s (when not typing)
   document.addEventListener('keydown', (e) => {
     if (String(e.key || '').toLowerCase() !== 'i' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -2051,15 +2048,22 @@ function initGamingPanel(api) {
    * instead of the studio pushing state ten times a second.
    */
   let lastPublished = '';
+  const parseSquadStr = (raw) => String(raw || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 6).map((entry) => {
+    const m = entry.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    return { name: (m ? m[1] : entry).trim().slice(0, 28), role: (m ? m[2] : 'Squad').trim().slice(0, 20), status: 'live' };
+  }).filter((x) => x.name);
+  const fmtSquadStr = (arr) => Array.isArray(arr) ? arr.map((x) => x.role && x.role !== 'Squad' ? `${x.name} (${x.role})` : x.name).join(', ') : '';
   const publishHud = (force = false) => {
     if (!api.isHost?.() || (api.getState?.()?.streamType || 'live') !== 'gamer') return;
     const ms = running ? elapsed + (performance.now() - startedAt) : elapsed;
     const called = (api.getWatchRoom?.()?.queue || []).find((x) => x.status === 'called');
+    const squadArr = Array.isArray(hud.squad) ? hud.squad : parseSquadStr(hud.squadStr || '');
     const out = {
       on: !!hud.on, game: hud.game || '', mode: hud.mode || '',
       wins: hud.wins | 0, losses: hud.losses | 0, kills: hud.kills | 0, deaths: hud.deaths | 0,
       running, elapsedMs: Math.round(ms),
       playing: called?.name || api.getMyName?.() || '',
+      ...(squadArr.length ? { squad: squadArr } : {}),
     };
     const key = JSON.stringify({ ...out, elapsedMs: 0 });
     if (!force && key === lastPublished) return; // the clock alone re-publishes on its own slow timer
@@ -2069,11 +2073,12 @@ function initGamingPanel(api) {
   // While the clock runs, refresh it every few seconds so a viewer's extrapolation never drifts far.
   setInterval(() => { if (running) publishHud(true); }, 5000);
   const syncHud = () => {
-    store.set('gamerHud', { on: hud.on, game: hud.game, mode: hud.mode, wins: hud.wins, losses: hud.losses, kills: hud.kills, deaths: hud.deaths });
+    store.set('gamerHud', { on: hud.on, game: hud.game, mode: hud.mode, wins: hud.wins, losses: hud.losses, kills: hud.kills, deaths: hud.deaths, squadStr: hud.squadStr || '' });
     publishHud();
     if ($('#gmHudOn')) $('#gmHudOn').checked = !!hud.on;
     if ($('#gmGameTitle') && document.activeElement !== $('#gmGameTitle')) $('#gmGameTitle').value = hud.game || '';
     if ($('#gmGameMode') && document.activeElement !== $('#gmGameMode')) $('#gmGameMode').value = hud.mode || '';
+    if ($('#gmSquad') && document.activeElement !== $('#gmSquad')) $('#gmSquad').value = hud.squadStr || fmtSquadStr(hud.squad);
     if ($('#gmStatWins')) $('#gmStatWins').textContent = String(hud.wins);
     if ($('#gmStatLosses')) $('#gmStatLosses').textContent = String(hud.losses);
     if ($('#gmStatKills')) $('#gmStatKills').textContent = String(hud.kills);
@@ -2093,6 +2098,7 @@ function initGamingPanel(api) {
   $('#gmHudOn')?.addEventListener('change', (e) => { hud.on = e.target.checked; syncHud(); });
   $('#gmGameTitle')?.addEventListener('input', (e) => { hud.game = e.target.value.trim(); syncHud(); });
   $('#gmGameMode')?.addEventListener('input', (e) => { hud.mode = e.target.value.trim(); syncHud(); });
+  $('#gmSquad')?.addEventListener('input', (e) => { hud.squadStr = e.target.value; hud.squad = parseSquadStr(e.target.value); syncHud(); });
   $('#gmCounters')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-delta]'); if (!btn) return;
     const stat = btn.closest('[data-stat]')?.dataset.stat;
@@ -2379,7 +2385,8 @@ function initGreenRoomChecklist(api) {
   }
 
   function evaluate() {
-    if (!/^\/[sc]\//.test(location.pathname)) {
+    const enterOpen = !!document.getElementById('enterDlg')?.open;
+    if (!enterOpen && !/^\/[sc]\//.test(location.pathname)) {
       if (goBtn && !goBtn.classList.contains('busy')) { goBtn.disabled = false; goBtn.title = ''; }
       return;
     }
@@ -2678,6 +2685,8 @@ function initAiScoreboardVision(api) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: 'vision',
+          ...(api.getCreds?.() || {}),
           prompt: `Read the live match scoreboard numbers visible on this game stream screenshot for "${sb.a || 'Team A'}" vs "${sb.b || 'Team B'}". Reply ONLY with strict JSON {"sa":number,"sb":number} or {"none":true} if no on-screen score is visible.`,
           image: snap,
         }),
@@ -2871,9 +2880,15 @@ function initAiRecap(api) {
   syncCount();
   syncParticipantChips();
 
-  btn.addEventListener('click', async () => {
+  let running = false;
+
+  async function runAiRecap({ respectExisting = false, quiet = false, timeoutMs = 15000 } = {}) {
+    if (running) return null;
+    running = true;
+
+    const stageCtx = api.getStageContext?.() || {};
     const peers = (api.getPeers?.() || []).map((p) => p.name).filter(Boolean);
-    const myName = String(api.getMyName?.() || '').trim();
+    const myName = String(stageCtx.myName || api.getMyName?.() || '').trim();
     const transcript = (api.getTranscript?.() || []).slice(-40).map((t) => ({
       speaker: String(t?.speaker || '').trim(),
       text: String(t?.text || '').trim(),
@@ -2886,10 +2901,24 @@ function initAiRecap(api) {
       transcript.push({ speaker: myName || 'Host', text: liveCap, source: 'caption' });
     }
 
-    const speakers = [...new Set([myName, ...peers, ...transcript.map((t) => t.speaker)].filter(Boolean))].slice(0, 12);
-    const activeScene = (api.getSceneList?.() || []).find((s) => s.id === api.activeSceneId?.())?.name || 'Studio';
-    const presenting = !!api.isPresenting?.();
-    const showTitle = String($('#studioTitle')?.textContent || '').trim();
+    const stageParticipants = Array.isArray(stageCtx.stageParticipants) && stageCtx.stageParticipants.length
+      ? stageCtx.stageParticipants
+      : (myName ? [{ name: myName, isHost: true, mic: true, cam: true, sharing: false }] : []);
+    const backstageParticipants = Array.isArray(stageCtx.backstageParticipants) ? stageCtx.backstageParticipants : [];
+    const stageNames = stageParticipants.map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
+
+    const speakers = [...new Set([
+      ...stageNames,
+      myName,
+      ...peers,
+      ...transcript.map((t) => t.speaker),
+    ].filter(Boolean))].slice(0, 12);
+
+    const activeScene = stageCtx.activeScene
+      || (api.getSceneList?.() || []).find((s) => s.id === api.activeSceneId?.())?.name
+      || 'Studio';
+    const presenting = stageCtx.presenting ?? !!api.isPresenting?.();
+    const showTitle = String(stageCtx.showTitle || $('#studioTitle')?.textContent || '').trim();
 
     const lblSpan = btn.querySelector('span');
     const origText = lblSpan ? lblSpan.textContent : btn.textContent;
@@ -2897,16 +2926,29 @@ function initAiRecap(api) {
     btn.classList.add('is-loading');
     if (lblSpan) lblSpan.textContent = 'Recapping…';
     else btn.textContent = 'Recapping…';
-    setStatus('Analyzing transcript with Gemini…', 'info');
+    setStatus('Analyzing stage context with Gemini…', 'info');
+
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl && timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
 
     try {
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        ...(ctrl ? { signal: ctrl.signal } : {}),
         body: JSON.stringify({
           mode: 'recap',
+          ...(api.getCreds?.() || {}),
           activeScene,
+          layout: stageCtx.layout || '',
           presenting,
+          mediaTitle: stageCtx.mediaTitle || '',
+          banner: stageCtx.banner || '',
+          featured: stageCtx.featured || '',
+          poll: stageCtx.poll || '',
+          stageParticipants,
+          backstageParticipants,
+          recentChat: stageCtx.recentChat || api.getRecentMessages?.() || [],
           showTitle,
           speakers,
           transcript,
@@ -2923,16 +2965,26 @@ function initAiRecap(api) {
       }
 
       const participants = parseParticipants(
-        Array.isArray(parsed.participants) ? parsed.participants.join(', ') : '',
+        Array.isArray(parsed.participants) && parsed.participants.length
+          ? parsed.participants.join(', ')
+          : stageNames.join(', '),
       );
       const suggestedTitle = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 40) : '';
 
-      descEl.value = summary;
-      syncCount();
-      flashInput(descEl);
+      const hadDesc = respectExisting && !!descEl.value.trim();
+      const hadPart = respectExisting && !!(partEl?.value || '').trim();
 
-      if (partEl) {
-        partEl.value = participants.join(', ');
+      const finalSummary = hadDesc ? clamp50(descEl.value) : summary;
+      const finalParticipants = hadPart ? parseParticipants(partEl.value) : participants;
+
+      if (!hadDesc) {
+        descEl.value = finalSummary;
+        syncCount();
+        flashInput(descEl);
+      }
+
+      if (partEl && !hadPart) {
+        partEl.value = finalParticipants.join(', ');
         syncParticipantChips();
         flashInput(partEl);
       }
@@ -2942,21 +2994,50 @@ function initAiRecap(api) {
         flashInput(nameEl);
       }
 
-      const pSummary = participants.length
-        ? ` · ${participants.length} ${participants.length === 1 ? 'participant' : 'participants'}`
+      const pSummary = finalParticipants.length
+        ? ` · ${finalParticipants.length} ${finalParticipants.length === 1 ? 'participant' : 'participants'}`
         : '';
-      setStatus(`Gemini recap ready · ${descEl.value.length}/50 chars${pSummary}`, 'ok');
-      api.toast?.(`AI Recap ready (${descEl.value.length}/50 chars${pSummary}).`);
+      if (!quiet) {
+        setStatus(`Gemini recap ready · ${descEl.value.length}/50 chars${pSummary}`, 'ok');
+        api.toast?.(`AI Recap ready (${descEl.value.length}/50 chars${pSummary}).`);
+      }
+
+      return {
+        ok: true,
+        summary: finalSummary,
+        participants: finalParticipants,
+        title: suggestedTitle,
+        setStatus,
+      };
     } catch (err) {
-      const msg = err?.message || 'Could not generate AI Recap right now.';
+      const msg = err?.name === 'AbortError'
+        ? 'AI Recap timed out — saved using active stage participants.'
+        : (err?.message || 'Could not generate AI Recap right now.');
       setStatus(msg, 'err');
-      api.toast?.(msg, { err: true });
+      if (!quiet) api.toast?.(msg, { err: true });
+      return {
+        ok: false,
+        error: msg,
+        summary: clamp50(descEl.value || ''),
+        participants: parseParticipants(partEl?.value || stageNames.join(', ')),
+        title: '',
+        setStatus,
+      };
     } finally {
+      if (timer) clearTimeout(timer);
+      running = false;
       btn.disabled = false;
       btn.classList.remove('is-loading');
       if (lblSpan) lblSpan.textContent = origText;
       else btn.textContent = origText;
     }
+  }
+
+  window.__gatherRunAiRecap = runAiRecap;
+  window.__gatherSyncRecapStatus = setStatus;
+
+  btn.addEventListener('click', () => {
+    void runAiRecap({ respectExisting: false, quiet: false });
   });
 }
 
@@ -4945,6 +5026,7 @@ function initSmartHighlightsAndTriggers(api) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'highlight-eval',
+          ...(api.getCreds?.() || {}),
           transitions: recentTransitions.length
             ? recentTransitions
             : [{ from: peers[0]?.name || api.getMyName?.() || 'Host', to: peers[1]?.name || 'Stage', gapMs: 400, overlap: false, energy: Math.max(0.25, peers[0]?.level || 0.3) }],
@@ -6001,8 +6083,9 @@ function initGeminiLive(api) {
     const shareVideo = videoSw ? videoSw.checked : true;
     const name = api.getAiName?.() || 'Sam';
     const title = api.getState?.()?.title || 'Live Studio';
+    const creds = api.getCreds?.() || {};
     try {
-      await client.start({ mode: activeMode, voice, lang, name, title, shareVideo });
+      await client.start({ mode: activeMode, voice, lang, name, title, shareVideo, creds });
     } catch (err) {
       api.toast?.(err?.message || 'Could not start Gemini Live.', { err: true });
     }

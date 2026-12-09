@@ -188,7 +188,7 @@ service cloud.firestore {
         && (!('driveWebViewLink' in data) || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500))
         && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 128))
         && data.aspect is string && data.aspect in ['16:9', '9:16']
-        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 300
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 28800
         && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 536870912
         && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 64
         && data.syncStatus is string && data.syncStatus in ['local', 'syncing', 'synced', 'error']
@@ -212,6 +212,41 @@ service cloud.firestore {
         && (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 128))
         && (!('driveWebViewLink' in data) || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500))
         && data.added is number && data.added >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShowcasePublic(data, code) {
+      return data.keys().hasAll(['code', 'ownerId', 'title', 'preset', 'accentColor', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'ownerId', 'title', 'preset', 'accentColor', 'active', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code == code && code.size() >= 1 && code.size() <= 32 && isValidId(data.code)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() <= 100
+        && data.preset is string && data.preset.size() >= 1 && data.preset.size() <= 24
+        && data.accentColor is string && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaceCredential(data, uid) {
+      return data.keys().hasAll([
+          'ownerId', 'algo', 'version', 'ciphertextB64', 'ivB64', 'saltB64',
+          'templateHash', 'livenessScore', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'algo', 'version', 'ciphertextB64', 'ivB64', 'saltB64',
+          'templateHash', 'livenessScore', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.algo is string && data.algo == 'AES-GCM-256-WGSL-128D'
+        && data.version is number && data.version == 1
+        && data.ciphertextB64 is string && data.ciphertextB64.size() >= 16 && data.ciphertextB64.size() <= 4096
+        && data.ivB64 is string && data.ivB64.size() >= 12 && data.ivB64.size() <= 64
+        && data.saltB64 is string && data.saltB64.size() >= 16 && data.saltB64.size() <= 64
+        && data.templateHash is string && data.templateHash.size() == 64 && data.templateHash.matches('^[0-9a-f]{64}$')
+        && data.livenessScore is number && data.livenessScore >= 0 && data.livenessScore <= 1
+        && data.enabled is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -422,6 +457,53 @@ service cloud.firestore {
           && userParentExists(uid);
         allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(itemId) && userParentExists(uid);
       }
+
+      // ---- Encrypted Face Verification Credential Subcollection ----
+      match /faceCredential/{docId} {
+        allow get: if isOwner(uid) && isValidId(uid) && docId == 'default';
+        allow list: if false;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidFaceCredential(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidFaceCredential(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ciphertextB64', 'ivB64', 'saltB64', 'templateHash', 'livenessScore', 'enabled', 'updatedAt'
+          ])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'default' && userParentExists(uid);
+      }
+    }
+
+    // ---- Public 3D Showcase Metadata (no PII; owner-only writes, direct get by studio code) ----
+    match /showcases/{code} {
+      allow get: if isValidId(code) && code.size() <= 32;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(code)
+        && code.size() <= 32
+        && isValidShowcasePublic(incoming(), code)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(code)
+        && code.size() <= 32
+        && isValidShowcasePublic(incoming(), code)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preset', 'accentColor', 'active', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(code) && code.size() <= 32 && existing().ownerId == request.auth.uid;
     }
   }
 }

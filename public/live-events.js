@@ -21,6 +21,31 @@ function section(key, title, hint, html) {
   return d;
 }
 
+function armConfirm(btn, promptLabel, fn) {
+  if (!btn) return;
+  const orig = btn.dataset.origLabel || btn.textContent;
+  btn.dataset.origLabel = orig;
+  btn.onclick = () => {
+    if (btn.dataset.armed === '1') {
+      clearTimeout(Number(btn.dataset.armT || 0));
+      delete btn.dataset.armed;
+      btn.textContent = orig;
+      btn.classList.remove('danger');
+      fn();
+      return;
+    }
+    btn.dataset.armed = '1';
+    btn.textContent = promptLabel;
+    btn.classList.add('danger');
+    clearTimeout(Number(btn.dataset.armT || 0));
+    btn.dataset.armT = String(setTimeout(() => {
+      delete btn.dataset.armed;
+      btn.textContent = orig;
+      btn.classList.remove('danger');
+    }, 3500));
+  };
+}
+
 // ---------------------------------------------------------------- studio panels
 function buildAuction(api) {
   const sec = section('shop-auction', 'Live auction', 'viewers bid on the watch page', `
@@ -142,7 +167,7 @@ function buildAuction(api) {
     auButtons.onchange = () => { api.setShop?.({ auctionButtons: auButtons.checked }); api.requestStageRender?.(); };
   }
   $('#auEnd', sec).onclick = () => api.send({ type: 'auction', act: 'end' });
-  $('#auCancel', sec).onclick = () => { if (confirm('Cancel this auction? Nobody wins.')) api.send({ type: 'auction', act: 'cancel' }); };
+  armConfirm($('#auCancel', sec), 'Tap again to cancel', () => api.send({ type: 'auction', act: 'cancel' }));
   $('#auClear', sec).onclick = () => api.send({ type: 'auction', act: 'clear' });
   return sec;
 }
@@ -191,8 +216,8 @@ function buildGroupBuy(api) {
       tiers, minQty: Number($('#gbMin', sec).value) || 1, mins: Number($('#gbMins', sec).value),
     });
   };
-  $('#gbClose', sec).onclick = () => { if (confirm('Close the group buy and charge everyone the unlocked price?')) api.send({ type: 'groupbuy', act: 'close' }); };
-  $('#gbCancel', sec).onclick = () => { if (confirm('Cancel? Nobody is charged and every hold is released.')) api.send({ type: 'groupbuy', act: 'cancel' }); };
+  armConfirm($('#gbClose', sec), 'Confirm close & charge', () => api.send({ type: 'groupbuy', act: 'close' }));
+  armConfirm($('#gbCancel', sec), 'Tap again to cancel', () => api.send({ type: 'groupbuy', act: 'cancel' }));
   $('#gbClear', sec).onclick = () => api.send({ type: 'groupbuy', act: 'clear' });
   return sec;
 }
@@ -276,7 +301,7 @@ function buildDrop(api) {
     if (it?.price) $('#drPrice', sec).value = String(it.price);
   };
   $('#drRelease', sec).onclick = () => api.send({ type: 'drop', act: 'release', qty: 1 });
-  $('#drClose', sec).onclick = () => { if (confirm('Close the drop? The waitlist closes with it.')) api.send({ type: 'drop', act: 'close' }); };
+  armConfirm($('#drClose', sec), 'Tap again to close', () => api.send({ type: 'drop', act: 'close' }));
   $('#drClear', sec).onclick = () => api.send({ type: 'drop', act: 'clear' });
   return sec;
 }
@@ -300,7 +325,7 @@ function buildGiveaway(api) {
     api.send({ type: 'giveaway', act: 'start', prize, sec: Number($('#gwSec', sec).value) });
   };
   $('#gwDraw', sec).onclick = () => api.send({ type: 'giveaway', act: 'draw' });
-  $('#gwCancel', sec).onclick = () => { if (confirm('Cancel this giveaway?')) api.send({ type: 'giveaway', act: 'cancel' }); };
+  armConfirm($('#gwCancel', sec), 'Tap again to cancel', () => api.send({ type: 'giveaway', act: 'cancel' }));
   $('#gwClear', sec).onclick = () => api.send({ type: 'giveaway', act: 'clear' });
   return sec;
 }
@@ -604,7 +629,7 @@ function drawGiveaway(g, W, H, gv, c, font, now, y) {
 
 function drawShoutout(g, W, H, so, c, font, now) {
   const age = now - (so.ts || 0); if (age < 0 || age > 20_000) return;
-  const w = Math.min(560, Math.round(W * 0.48)), h = 84, x = Math.round((W - w) / 2), y = Math.round(H * 0.06);
+  const w = Math.min(560, Math.round(W * 0.48)), h = 84, x = Math.round((W - w) / 2), y = Math.round(H * 0.11);
   g.globalAlpha = Math.min(1, age / 300, (20_000 - age) / 400);
   card(g, x, y, w, h, c);
   g.textAlign = 'left';
@@ -648,12 +673,15 @@ export function draw(g, W, H, brand, font, now = Date.now(), mode = 'live') {
 /** Is anything actually on the program canvas right now? The stage asks so it knows whether to offer a drag handle. */
 export function anyLive() {
   const now = Date.now();
+  const st = L.api?.getState?.() || {};
   return !!(
     (L.auction && (L.auction.status === 'live' || now - (L.auction.endedAt || 0) < 15_000))
     || (L.groupbuy && L.groupbuy.status === 'open')
     || (L.drop && !L.drop.ended)
     || (L.pricegame && (L.pricegame.status === 'open' || now - (L.pricegame.endsAt || 0) < 20_000))
     || (L.giveaway && L.giveaway.status !== 'cancelled')
+    || (st.shoutout && now - (st.shoutout.ts || 0) < 20_000)
+    || (st.raid && st.raid.at - now > -4000)
   );
 }
 

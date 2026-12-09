@@ -1,117 +1,96 @@
 {
   "samples": 20000,
+  "seed": 20261115,
   "rows": [
     {
+      "id": "rt-ws-sse",
+      "group": "Signaling & Sync",
+      "service": "Node ws /ws/room + /api/events SSE hub",
+      "wins": 0.40795,
+      "inPlan": 0.4062,
+      "meanScore": 3.136308968281332,
+      "order": 1.480305268340719
+    },
+    {
+      "id": "rt-polling",
+      "group": "Signaling & Sync",
+      "service": "HTTP inbox polling baseline",
+      "wins": 0.59205,
+      "inPlan": 0.5919,
+      "meanScore": 3.5251369502664187,
+      "order": 1.2747930393647575
+    },
+    {
+      "id": "sfu-str0m-whip",
+      "group": "Scalable WebRTC Delivery",
+      "service": "Rust str0m WHIP/WHEP SFU + ctrl DataChannel",
+      "wins": 0.09705,
+      "inPlan": 0.01305,
+      "meanScore": 1.064005277520529,
+      "order": 4.432950191570881
+    },
+    {
       "id": "turn-cloudflare",
+      "group": "Scalable WebRTC Delivery",
       "service": "Cloudflare Realtime TURN",
-      "wins": 0.79145,
-      "inPlan": 0.78455,
-      "meanScore": 1.1838582025444124,
-      "order": 3.688738767446307
+      "wins": 0.90295,
+      "inPlan": 0.77705,
+      "meanScore": 2.124052391677654,
+      "order": 3.796988610771508
     },
     {
-      "id": "turn-metered",
-      "service": "Metered.ca TURN",
-      "wins": 0.1943,
-      "inPlan": 0.19155,
-      "meanScore": 0.5402307418010057,
-      "order": 3.813625685199687
+      "id": "opfs-wgpu",
+      "group": "Recording & Stage Pipeline",
+      "service": "Browser OPFS + WGSL compute LUT/tonemap/sharpen",
+      "wins": 0.9366,
+      "inPlan": 0.78375,
+      "meanScore": 2.1986365755238726,
+      "order": 3.6290271132376395
     },
     {
-      "id": "turn-self",
-      "service": "Self-hosted coturn (VM)",
-      "wins": 0.01425,
-      "inPlan": 0.0087,
-      "meanScore": 0.20945622495981514,
-      "order": 4.517241379310345
+      "id": "wgpu-native",
+      "group": "Recording & Stage Pipeline",
+      "service": "Rust wgpu-node + Protocol 1 f16in/int8 check",
+      "wins": 0.0634,
+      "inPlan": 0.00215,
+      "meanScore": 0.4018169481038903,
+      "order": 4.790697674418604
     },
     {
-      "id": "live-ws-ffmpeg",
-      "service": "gather relay: WebSocket + FFmpeg on Fly.io",
-      "wins": 0.7239,
-      "inPlan": 0.71945,
-      "meanScore": 1.7366325008347143,
-      "order": 2.5022586698172216
+      "id": "ai-gemini4-suite",
+      "group": "AI Broadcast Suite",
+      "service": "@google/genai unified server proxy + Doc RAG",
+      "wins": 0.2575,
+      "inPlan": 0.21415,
+      "meanScore": 1.911030878967882,
+      "order": 3.305626897034789
     },
     {
-      "id": "live-mediamtx",
-      "service": "MediaMTX (WHIP in, RTMP out) on Fly.io",
-      "wins": 0.1925,
-      "inPlan": 0.1915,
-      "meanScore": 1.047875266953872,
-      "order": 2.784595300261097
+      "id": "ai-basic",
+      "group": "AI Broadcast Suite",
+      "service": "Single-turn text generation",
+      "wins": 0.7425,
+      "inPlan": 0.7278,
+      "meanScore": 2.571465806104886,
+      "order": 2.779472382522671
     },
     {
-      "id": "live-livekit",
-      "service": "LiveKit Cloud (egress to RTMP)",
-      "wins": 0.03905,
-      "inPlan": 0.0029,
-      "meanScore": 0.3727149099743352,
-      "order": 3.293103448275862
-    },
-    {
-      "id": "live-cf-stream",
-      "service": "Cloudflare Stream (WHIP in, simulcast out)",
-      "wins": 0.04455,
-      "inPlan": 0.0437,
-      "meanScore": 0.20089822725905582,
-      "order": 2.305491990846682
-    },
-    {
-      "id": "sfu-cloudflare",
-      "service": "Cloudflare Realtime SFU",
-      "wins": 0.6864,
-      "inPlan": 0.0006,
-      "meanScore": 0.14550350186413177,
-      "order": 3.8333333333333335
-    },
-    {
-      "id": "sfu-livekit",
-      "service": "LiveKit Cloud SFU",
-      "wins": 0.3136,
-      "inPlan": 0.0004,
-      "meanScore": 0.059858866271768126,
-      "order": 4
-    },
-    {
-      "id": "onboarding",
-      "service": "In-app",
+      "id": "watch-3d-theater",
+      "group": "Theater & 3D Experience",
+      "service": "Three.js procedural rigs + modular Watch deck",
       "wins": 1,
-      "inPlan": 0.9849,
-      "meanScore": 3.788299564826791,
-      "order": 1.355721393034826
+      "inPlan": 0.92295,
+      "meanScore": 2.6741530492251417,
+      "order": 2.849233436264153
     },
     {
-      "id": "ai-house",
-      "service": "House key on the server (Gemini or Claude), rate-limited",
+      "id": "hybrid-db-verify",
+      "group": "Persistence & Verification",
+      "service": "Firebase Rules + Lean 4 AbcConjecture + WASM verifier",
       "wins": 1,
-      "inPlan": 0.87315,
-      "meanScore": 2.0024563886348017,
-      "order": 2.3808051308480787
-    },
-    {
-      "id": "iso-tracks",
-      "service": "In-browser recording + Google Drive",
-      "wins": 1,
-      "inPlan": 0.06215,
-      "meanScore": 0.29021652689563304,
-      "order": 4.631536604987932
-    },
-    {
-      "id": "realtime-signal",
-      "service": "Cloudflare Durable Objects WebSockets",
-      "wins": 1,
-      "inPlan": 0.12905,
-      "meanScore": 0.4076652544076569,
-      "order": 4.401007361487795
-    },
-    {
-      "id": "watch-page",
-      "service": "Embed of the YouTube/Twitch stream",
-      "wins": 1,
-      "inPlan": 0.8384,
-      "meanScore": 0.824840793665922,
-      "order": 4.522900763358779
+      "inPlan": 0.49065,
+      "meanScore": 1.7106947103279793,
+      "order": 4.42219504738612
     }
   ]
 }

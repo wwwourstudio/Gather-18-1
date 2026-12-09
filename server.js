@@ -27,13 +27,17 @@ for (const envName of ['.env.local', '.env']) {
   } catch {}
 }
 
-const { handle, useBuiltInRelay } = require('./lib/studio');
-const { handleAI } = require('./lib/ai');
+const { handle, useBuiltInRelay, verifyStudioAuth, handleStripeWebhook } = require('./lib/studio');
+const { handleAI, handleUploadDoc, handleDocsRoute } = require('./lib/ai');
 const { importBrandFromUrl } = require('./lib/brand-import');
 const accountHandler = require('./api/account');
 const { translate } = require('./lib/translate');
 const { enforceUsGeo } = require('./lib/geo');
 const { createGeminiLiveBridge, redactSecrets } = require('./lib/gemini');
+const realtime = require('./lib/realtime');
+const pay = require('./lib/pay');
+const verifyMod = require('./lib/verify');
+const db = require('./lib/db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -53,8 +57,9 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.wgsl': 'text/plain; charset=utf-8',
 };
-const COMPRESSIBLE_EXT = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.wasm']);
+const COMPRESSIBLE_EXT = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.wasm', '.wgsl']);
 const STATIC_CACHE_MAX = 96;
 const staticCache = new Map();
 
@@ -134,9 +139,9 @@ function serveStaticFile(req, res, u, relPath) {
       ? 'no-cache'
       : 'public, max-age=86400';
 
-  const isStudioPath = u.pathname.startsWith('/s/') || u.pathname.startsWith('/c/');
+  const isStudioPath = u.pathname === '/' || u.pathname === '/index.html' || u.pathname.startsWith('/s/') || u.pathname.startsWith('/c/');
   // The watch page records voice questions and voice messages on super chats, so it needs the microphone -- but
-  // never the camera: a viewer is never on video from here. Everywhere else both stay off.
+  // never the camera: a viewer is never on video from here. Entry & studio routes allow camera for Step into the studio.
   const isWatchPath = u.pathname.startsWith('/w/') || u.pathname === '/watch.html';
   const permissionsPolicy = isStudioPath
     ? 'camera=(self), microphone=(self), display-capture=(self)'
@@ -150,6 +155,19 @@ function serveStaticFile(req, res, u, relPath) {
     ETag: entry.etag,
     Vary: 'Accept-Encoding',
     'Permissions-Policy': permissionsPolicy,
+    'Content-Security-Policy': [
+      "default-src 'self' https: data: blob:",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://accounts.google.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' data: blob: https:",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "connect-src 'self' ws: wss: https:",
+      "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://*.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+    ].join('; '),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
@@ -218,9 +236,34 @@ function readJsonBody(req, res, limitBytes, onReady) {
   });
 }
 
+function readRawBody(req, res, limitBytes, onReady) {
+  const chunks = [];
+  let len = 0;
+  let tooLarge = false;
+  req.on('data', (c) => {
+    if (tooLarge) return;
+    const buf = Buffer.isBuffer(c) ? c : Buffer.from(c);
+    len += buf.length;
+    if (len > limitBytes) {
+      tooLarge = true;
+      json(res, 413, { error: 'Request payload too large.' });
+      req.resume();
+      return;
+    }
+    chunks.push(buf);
+  });
+  req.on('end', () => {
+    if (tooLarge || res.writableEnded) return;
+    Promise.resolve(onReady(Buffer.concat(chunks))).catch((e) => {
+      if (!e?.status) console.error(redactSecrets(e?.message || e));
+      json(res, e?.status || 500, { error: redactSecrets(e?.status ? e.message : 'The server hit an unexpected error.') });
+    });
+  });
+}
+
 const ROBOTS_TXT = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /s/\nDisallow: /c/\nDisallow: /controller\n';
 
-const gatherServer = http.createServer((req, res) => {
+const gatherServer = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if ((u.pathname === '/health' || u.pathname === '/api/health') && (req.method === 'GET' || req.method === 'HEAD')) {
     return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), relay: !!builtInRelay });
@@ -249,12 +292,135 @@ const gatherServer = http.createServer((req, res) => {
   if (u.pathname === '/api/ai' && req.method === 'POST') {
     return readJsonBody(req, res, 3 * 1024 * 1024, (body) => handleAI(req, res, body));
   }
+  if (u.pathname === '/api/research' && (req.method === 'POST' || req.method === 'GET')) {
+    if (req.method === 'GET') {
+      return handleAI(req, res, {
+        mode: 'research-poll',
+        interactionId: u.searchParams.get('interactionId') || u.searchParams.get('id'),
+        studio: u.searchParams.get('studio'),
+        wsToken: u.searchParams.get('wsToken'),
+        id: u.searchParams.get('uid'),
+        tok: u.searchParams.get('tok'),
+      });
+    }
+    return readJsonBody(req, res, 64 * 1024, (body) => handleAI(req, res, { ...body, mode: body?.interactionId && !body?.prompt ? 'research-poll' : 'research-start' }));
+  }
+  if (u.pathname === '/api/music' && req.method === 'POST') {
+    return readJsonBody(req, res, 3 * 1024 * 1024, (body) => handleAI(req, res, { ...body, mode: 'music' }));
+  }
+  if (u.pathname === '/api/video' && req.method === 'POST') {
+    return readJsonBody(req, res, 4 * 1024 * 1024, (body) => handleAI(req, res, { ...body, mode: 'video' }));
+  }
+  if (u.pathname === '/api/upload-doc' && req.method === 'POST') {
+    return readJsonBody(req, res, 9 * 1024 * 1024, (body) => handleUploadDoc(req, res, body));
+  }
+  if (u.pathname === '/api/docs' && (req.method === 'GET' || req.method === 'DELETE')) {
+    if (req.method === 'GET') return handleDocsRoute(req, res, u);
+    return readJsonBody(req, res, 32 * 1024, (body) => handleDocsRoute(req, res, u, body));
+  }
+  if (u.pathname === '/api/verify' && (req.method === 'GET' || req.method === 'POST')) {
+    if (req.method === 'GET') {
+      const studio = String(u.searchParams.get('studio') || '').trim();
+      const receipts = studio ? await db.listComputeReceipts(studio, 15) : [];
+      const curated = verifyMod.abcWitness.CURATED_ABC_WITNESSES.map((w) => ({
+        name: w.name,
+        ...verifyMod.analyzeAbcTriple(w),
+      }));
+      return json(res, 200, { proto: verifyMod.PROTO, curated, receipts });
+    }
+    return readJsonBody(req, res, 64 * 1024, async (body) => {
+      const studio = String(body?.studio || '').trim();
+      if (studio) {
+        const ctx = await verifyStudioAuth({
+          studio,
+          wsToken: body?.wsToken,
+          id: body?.id,
+          tok: body?.tok,
+        });
+        if (!ctx) return json(res, 401, { error: 'Unauthorized compute verification request.' });
+      }
+      try {
+        const receipt = await verifyMod.createAbcComputeReceipt({
+          studio: studio || 'global',
+          a: body?.a,
+          b: body?.b,
+          c: body?.c,
+          persist: !!studio,
+        });
+        return json(res, 200, { ok: true, receipt });
+      } catch (e) {
+        return json(res, 400, { error: e?.message || 'Invalid ABC witness parameters.' });
+      }
+    });
+  }
+  if (u.pathname.startsWith('/api/sfu/')) {
+    const sfuBase = String(process.env.SFU_HTTP_URL || 'http://127.0.0.1:4100').replace(/\/$/, '');
+    const subPath = u.pathname.slice('/api/sfu'.length);
+    if (subPath === '/health' && req.method === 'GET') {
+      try {
+        const up = await fetch(`${sfuBase}/health`, { signal: AbortSignal.timeout(1500) });
+        const body = await up.json().catch(() => ({}));
+        return json(res, up.ok ? 200 : 503, { available: !!up.ok, ...body });
+      } catch {
+        return json(res, 200, { available: false, mode: 'p2p-mesh-fallback' });
+      }
+    }
+    if (req.method === 'POST' && (subPath.startsWith('/whip/') || subPath.startsWith('/whep/'))) {
+      return readRawBody(req, res, 256 * 1024, async (rawBuf) => {
+        try {
+          const up = await fetch(`${sfuBase}${subPath}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/sdp' },
+            body: rawBuf.toString('utf8'),
+            signal: AbortSignal.timeout(4000),
+          });
+          const txt = await up.text();
+          res.writeHead(up.status, {
+            'Content-Type': up.headers.get('content-type') || 'application/sdp',
+            'Cache-Control': 'no-store',
+          });
+          return res.end(txt);
+        } catch {
+          return json(res, 503, { error: 'Rust str0m SFU daemon is not reachable on this host; using built-in studio mesh.' });
+        }
+      });
+    }
+    return json(res, 404, { error: 'Unknown SFU route.' });
+  }
   if (u.pathname === '/api/account' && req.method === 'POST') {
     return readJsonBody(req, res, 2 * 1024 * 1024, (body) => {
       req.body = body;
       req.query = Object.fromEntries(u.searchParams);
       return accountHandler(req, res);
     });
+  }
+  if (u.pathname === '/api/stripe/webhook' && req.method === 'POST') {
+    return readRawBody(req, res, 512 * 1024, async (rawBuf) => {
+      const sig = req.headers['stripe-signature'];
+      let event = null;
+      try {
+        event = pay.verifyWebhookSignature(rawBuf, sig);
+      } catch (e) {
+        return json(res, 400, { error: e?.message || 'Invalid Stripe webhook signature.' });
+      }
+      const out = await handleStripeWebhook(event);
+      return json(res, 200, { received: true, ...out });
+    });
+  }
+  if (u.pathname === '/api/events' && req.method === 'GET') {
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const ctx = await verifyStudioAuth({
+      studio: u.searchParams.get('studio'),
+      wsToken: u.searchParams.get('wsToken') || u.searchParams.get('token') || bearer,
+      id: u.searchParams.get('id'),
+      tok: u.searchParams.get('tok'),
+      vid: u.searchParams.get('vid'),
+      vtok: u.searchParams.get('vtok'),
+    });
+    if (!ctx) return json(res, 401, { error: 'Unauthorized event stream.' });
+    const lastSeq = Number(u.searchParams.get('lastSeq') || req.headers['last-event-id'] || 0);
+    return realtime.handleSse(req, res, ctx, lastSeq);
   }
   if (u.pathname === '/api/studio') {
     return readJsonBody(req, res, 4 * 1024 * 1024, async (body) => {
@@ -281,20 +447,40 @@ const gatherServer = http.createServer((req, res) => {
 process.on('uncaughtException', (e) => console.error('Uncaught error (server kept running):', redactSecrets(e?.message || e)));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection (server kept running):', redactSecrets(e?.message || e)));
 
+const geminiLive = createGeminiLiveBridge();
+const roomBridge = realtime.createRoomWebSocketBridge({ authenticate: verifyStudioAuth });
+let builtInRelay = null;
+
 function shutdown(sig) {
   console.log(`[server] ${sig} received, shutting down gracefully`);
+  try { roomBridge.closeAll(); } catch {}
+  try { realtime.closeAllSse(); } catch {}
+  try { geminiLive.closeAll?.(); } catch {}
   gatherServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-const geminiLive = createGeminiLiveBridge();
-let builtInRelay = null;
-
-gatherServer.on('upgrade', (req, socket, head) => {
-  const p = new URL(req.url, 'http://x').pathname;
-  if (p === '/ws/gemini-live') {
+gatherServer.on('upgrade', async (req, socket, head) => {
+  const u = new URL(req.url || '/', 'http://x');
+  const p = u.pathname;
+  if (p === '/ws/room') {
+    roomBridge.handleUpgrade(req, socket, head);
+  } else if (p === '/ws/gemini-live') {
+    const ctx = await verifyStudioAuth({
+      studio: u.searchParams.get('studio'),
+      wsToken: u.searchParams.get('wsToken') || u.searchParams.get('token'),
+      id: u.searchParams.get('id'),
+      tok: u.searchParams.get('tok'),
+      vid: u.searchParams.get('vid'),
+      vtok: u.searchParams.get('vtok'),
+    }).catch(() => null);
+    if (!ctx && process.env.ALLOW_WS_UNAUTH !== '1') {
+      try { socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); } catch {}
+      socket.destroy();
+      return;
+    }
     geminiLive.handleUpgrade(req, socket, head);
   } else if (p.startsWith('/relay/') && builtInRelay) {
     builtInRelay.handleUpgrade(req, socket, head, p.slice('/relay'.length));

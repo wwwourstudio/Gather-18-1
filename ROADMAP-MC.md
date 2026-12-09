@@ -1,63 +1,49 @@
-# Roadmap Monte Carlo
+# Roadmap Monte Carlo (Waves 1–4)
 
-20,000 simulated futures, seed 20261115, 10-day build budget. Re-run with `node scripts/roadmap-mc.ts`.
+20,000 simulated futures, seed 20261115, 10-day build budget. Re-run with `node scripts/roadmap-mc.ts 20000`.
 
-## Which service wins each job
+## Which architecture wins each capability
 
-| Job | Option | Wins its job | Mean value per build day |
+| Capability Group | Option | Wins group | Mean value per build day |
 |---|---|---|---|
-| Connectivity (TURN relay) | Cloudflare Realtime TURN | 79% | 1.18 |
-| Connectivity (TURN relay) | Metered.ca TURN | 19% | 0.54 |
-| Connectivity (TURN relay) | Self-hosted coturn (VM) | 1% | 0.21 |
-| Go live (RTMP relay) | gather relay: WebSocket + FFmpeg on Fly.io | 72% | 1.74 |
-| Go live (RTMP relay) | MediaMTX (WHIP in, RTMP out) on Fly.io | 19% | 1.05 |
-| Go live (RTMP relay) | Cloudflare Stream (WHIP in, simulcast out) | 4% | 0.20 |
-| Go live (RTMP relay) | LiveKit Cloud (egress to RTMP) | 4% | 0.37 |
-| Bigger studios (SFU) | Cloudflare Realtime SFU | 69% | 0.15 |
-| Bigger studios (SFU) | LiveKit Cloud SFU | 31% | 0.06 |
-| First run | In-app | 100% | 3.79 |
-| AI without a key | House key on the server (Gemini or Claude), rate-limited | 100% | 2.00 |
-| Recording | In-browser recording + Google Drive | 100% | 0.29 |
-| Signaling | Cloudflare Durable Objects WebSockets | 100% | 0.41 |
-| Audience | Embed of the YouTube/Twitch stream | 100% | 0.82 |
+| Signaling & Sync | HTTP inbox polling baseline | 59% | 3.53 |
+| Signaling & Sync | Node ws /ws/room + /api/events SSE hub | 41% | 3.14 |
+| Scalable WebRTC Delivery | Cloudflare Realtime TURN | 90% | 2.12 |
+| Scalable WebRTC Delivery | Rust str0m WHIP/WHEP SFU + ctrl DataChannel | 10% | 1.06 |
+| Recording & Stage Pipeline | Browser OPFS + WGSL compute LUT/tonemap/sharpen | 94% | 2.20 |
+| Recording & Stage Pipeline | Rust wgpu-node + Protocol 1 f16in/int8 check | 6% | 0.40 |
+| AI Broadcast Suite | Single-turn text generation | 74% | 2.57 |
+| AI Broadcast Suite | @google/genai unified server proxy + Doc RAG | 26% | 1.91 |
+| Theater & 3D Experience | Three.js procedural rigs + modular Watch deck | 100% | 2.67 |
+| Persistence & Verification | Firebase Rules + Lean 4 AbcConjecture + WASM verifier | 100% | 1.71 |
 
-## What makes a 10-day plan
+## Optimal 10-day delivery plan
 
-| Step | Service | In the plan | Usual order | Needs |
+| Milestone | Implementation | In plan | Usual order | Needs |
 |---|---|---|---|---|
-| First-run guide (name, camera check, invite, go live) | In-app | 98% | 1.4 | Nothing |
-| AI works without your own key (daily allowance) | House key on the server (Gemini or Claude), rate-limited | 87% | 2.4 | A provider key in Vercel (owner pays or uses a free tier) |
-| Public watch page | Embed of the YouTube/Twitch stream | 84% | 4.5 | Go live first |
-| Built-in TURN | Cloudflare Realtime TURN | 78% | 3.7 | Free Cloudflare account; TURN key ID + API token in Vercel |
-| Go live to platforms | gather relay: WebSocket + FFmpeg on Fly.io | 72% | 2.5 | Fly.io account (or any Docker host); RELAY_URL + RELAY_SECRET in Vercel |
-| Built-in TURN | Metered.ca TURN | 19% | 3.8 | Metered account + API key |
-| Go live to platforms | MediaMTX (WHIP in, RTMP out) on Fly.io | 19% | 2.8 | Fly.io account + dedicated IPv4 + UDP |
-| Real-time signaling instead of polling | Cloudflare Durable Objects WebSockets | 13% | 4.4 | Cloudflare Workers paid plan ($5) |
-| Separate high-quality track per guest (to Drive) | In-browser recording + Google Drive | 6% | 4.6 | GOOGLE_CLIENT_ID (already supported) |
+| Theater Watch UI + Three.js Hero & 3D Shop | Three.js procedural rigs + modular Watch deck | 92% | 2.8 | three ESM bundle (esbuild) |
+| OPFS crash-safe ISO + WebGPU WGSL grade | Browser OPFS + WGSL compute LUT/tonemap/sharpen | 78% | 3.6 | Origin Private File System + WebGPU |
+| Full-mesh + Cloudflare Realtime TURN | Cloudflare Realtime TURN | 78% | 3.8 | TURN key ID + token |
+| Text-only producer notes | Single-turn text generation | 73% | 2.8 | API key |
+| Adaptive HTTP polling only | HTTP inbox polling baseline | 59% | 1.3 | None |
+| Firestore + Durable Store + Protocol 1 ABC/Lean | Firebase Rules + Lean 4 AbcConjecture + WASM verifier | 49% | 4.4 | Firebase project + lean/rust toolchains |
+| WebSocket + SSE monotonic push | Node ws /ws/room + /api/events SSE hub | 41% | 1.5 | WS upgrade + scoped HMAC wsToken |
+| Gemini 4 Flash/Pro + Live API + Lyria/Omni | @google/genai unified server proxy + Doc RAG | 21% | 3.3 | GEMINI_API_KEY server-side |
 
 ## Assumptions
 
-- **Cloudflare Realtime TURN** (Built-in TURN): reach 0.06–0.12–0.22, impact 8–9.5–10, works 0.88–0.95–0.99, 0.5–1–1.5 days, $0–0–2/month. $0.05/GB after 1,000 GB/month free (shared with the SFU).
-- **Metered.ca TURN** (Built-in TURN): reach 0.06–0.12–0.22, impact 8–9.5–10, works 0.8–0.9–0.97, 0.5–1–1.5 days, $0–5–30/month. Small free allowance, then paid per GB; price not verified here.
-- **Self-hosted coturn (VM)** (Built-in TURN): reach 0.06–0.12–0.22, impact 8–9.5–10, works 0.6–0.75–0.9, 1.5–2.5–4 days, $4–6–15/month. You run and patch a server.
-- **gather relay: WebSocket + FFmpeg on Fly.io** (Go live to platforms): reach 0.55–0.75–0.92, impact 8–9–10, works 0.72–0.85–0.93, 2–3–4.5 days, $2–5–12/month. Browser sends the finished program (H.264 where the browser can) over WSS; FFmpeg copies video and pushes to every destination at once.
-- **MediaMTX (WHIP in, RTMP out) on Fly.io** (Go live to platforms): reach 0.55–0.75–0.92, impact 8–9–10, works 0.5–0.68–0.82, 2.5–4–6 days, $4–7–14/month. Lower latency, but WebRTC on a PaaS needs UDP/ICE work; per-destination FFmpeg still needed for multistreaming.
-- **LiveKit Cloud (egress to RTMP)** (Go live to platforms): reach 0.55–0.75–0.92, impact 8–9–10, works 0.65–0.78–0.88, 6–9–13 days, $0–25–90/month. Also brings an SFU and TURN, but means rewriting the call layer; egress beyond the free allowance is paid.
-- **Cloudflare Stream (WHIP in, simulcast out)** (Go live to platforms): reach 0.55–0.75–0.92, impact 8–9–10, works 0.02–0.05–0.12, 1.5–2.5–4 days, $3–8–20/month. Cloudflare documents that WHIP (browser) inputs cannot be restreamed, so this fails without a relay anyway.
-- **Cloudflare Realtime SFU** (Scale to 6–10 people): reach 0.15–0.3–0.45, impact 4–6–8, works 0.55–0.7–0.85, 6–8–12 days, $0–0–5/month. Free within the shared 1,000 GB; low-level sessions/tracks API, so a large client rewrite.
-- **LiveKit Cloud SFU** (Scale to 6–10 people): reach 0.15–0.3–0.45, impact 4–6–8, works 0.65–0.78–0.9, 5–7–10 days, $0–10–50/month. Mature SDK; usage beyond the free plan is paid.
-- **In-app** (First-run guide (name, camera check, invite, go live)): reach 0.7–0.9–1, impact 3–4.5–6, works 0.85–0.93–0.98, 0.5–1–1.5 days, $0–0–0/month. Cuts the dense first screen down to the next step.
-- **House key on the server (Gemini or Claude), rate-limited** (AI works without your own key (daily allowance)): reach 0.5–0.7–0.85, impact 3–4.5–6, works 0.75–0.85–0.95, 0.5–1–1.5 days, $0–5–40/month. Costs whoever owns the key; capped per studio per day.
-- **In-browser recording + Google Drive** (Separate high-quality track per guest (to Drive)): reach 0.15–0.3–0.45, impact 3–5–7, works 0.7–0.8–0.9, 3–4–6 days, $0–0–0/month. Paid on StreamYard.
-- **Cloudflare Durable Objects WebSockets** (Real-time signaling instead of polling): reach 0.8–1–1, impact 1.5–2.5–4, works 0.6–0.75–0.88, 3–4–6 days, $0–5–5/month. Faster joins and fewer Vercel invocations.
-- **Embed of the YouTube/Twitch stream** (Public watch page): reach 0.25–0.45–0.6, impact 2–3.5–5, works 0.75–0.88–0.95, 1–1.5–2.5 days, $0–0–0/month. Only useful once going live works.
+- **Node ws /ws/room + /api/events SSE hub** (WebSocket + SSE monotonic push): reach 0.85–0.96–1, impact 6.5–8–9.2, works 0.9–0.96–0.99, 1.5–2.2–3.2 days, $0–0–2/month. Eliminates 1s blind polling while keeping automatic SSE fallback.
+- **HTTP inbox polling baseline** (Adaptive HTTP polling only): reach 0.85–0.96–1, impact 2.5–4–5.5, works 0.92–0.97–0.99, 0.5–1–1.5 days, $0–3–12/month. Higher tail latency and serverless invocation volume.
+- **Rust str0m WHIP/WHEP SFU + ctrl DataChannel** (3-layer simulcast + str0m SFU companion): reach 0.35–0.55–0.78, impact 7.5–8.8–9.8, works 0.8–0.9–0.96, 2.5–3.8–5.2 days, $3–6–14/month. Scales studios past full-mesh limits with bandwidth-adaptive l/m/h layers.
+- **Cloudflare Realtime TURN** (Full-mesh + Cloudflare Realtime TURN): reach 0.18–0.32–0.52, impact 7.5–8.8–9.8, works 0.88–0.95–0.99, 0.8–1.2–2 days, $0–0–4/month. Solves strict NAT traversal with 1,000 GB free allowance.
+- **Browser OPFS + WGSL compute LUT/tonemap/sharpen** (OPFS crash-safe ISO + WebGPU WGSL grade): reach 0.45–0.68–0.88, impact 7.2–8.6–9.6, works 0.86–0.94–0.98, 1.5–2.4–3.5 days, $0–0–0/month. Zero-drop 35s instant replay buffer plus non-blocking GPU color pass.
+- **Rust wgpu-node + Protocol 1 f16in/int8 check** (Headless Rust wgpu compositor node): reach 0.22–0.38–0.58, impact 6–7.6–9, works 0.74–0.85–0.93, 3–4.5–6.5 days, $5–12–25/month. Offloads heavy server-side scene grading and verified compute.
+- **@google/genai unified server proxy + Doc RAG** (Gemini 4 Flash/Pro + Live API + Lyria/Omni): reach 0.6–0.8–0.94, impact 6.5–8.2–9.4, works 0.85–0.92–0.97, 1.8–2.6–3.8 days, $2–10–28/month. Pre-show Deep Research & Docs, On-air strict moderation & Live producer, Post-show semantic search.
+- **Single-turn text generation** (Text-only producer notes): reach 0.5–0.68–0.82, impact 3.2–4.6–6, works 0.9–0.96–0.99, 0.6–1–1.6 days, $1–4–12/month. Misses Live Audio Producer, B-roll, and music cues.
+- **Three.js procedural rigs + modular Watch deck** (Theater Watch UI + Three.js Hero & 3D Shop): reach 0.55–0.76–0.92, impact 6.8–8.4–9.5, works 0.88–0.95–0.99, 1.4–2.1–3.2 days, $0–0–0/month. DM Sans studio typography, software-GL fallback, zero backdrop-filter blur traps.
+- **Firebase Rules + Lean 4 AbcConjecture + WASM verifier** (Firestore + Durable Store + Protocol 1 ABC/Lean): reach 0.4–0.62–0.85, impact 6.2–7.8–9.2, works 0.84–0.92–0.97, 1.6–2.5–3.6 days, $0–2–8/month. Cryptographic Merkle commitments paired with verified squarefree radical witnesses.
 
-## Sources
+## Companion Toolchains & Formal Verification
 
-- Cloudflare TURN pricing and free allowance: https://developers.cloudflare.com/realtime/turn/faq/ and https://developers.cloudflare.com/realtime/sfu/pricing
-- Cloudflare Stream WebRTC limits (no restreaming for WHIP inputs): https://developers.cloudflare.com/stream/webrtc/ and https://developers.cloudflare.com/changelog/post/2026-10-15-stream-live-webrtc-ga/
-- Cloudflare Stream simulcasting: https://developers.cloudflare.com/stream/stream-live/simulcasting
-- Cloudflare Stream pricing: https://developers.cloudflare.com/stream/pricing
-- LiveKit Cloud pricing and quotas: https://livekit.io/pricing and https://docs.livekit.io/deploy/admin/quotas-and-limits/
-- YouTube/Twitch ingest is RTMP(S)/HLS only, so a browser needs a relay: https://www.forasoft.com/blog/article/whip-whep-replace-rtmp-live-streaming-2026
-- Fly.io, Metered and Durable Objects costs are estimates (not verified in this session); their ranges are wide.
+- Rust Companion Workspace (`rust/Cargo.toml`): `gather-verify-wasm`, `gather-wgpu-node`, `gather-str0m-sfu`. Install toolchains cleanly in user-space with `./scripts/bootstrap-toolchains.sh`.
+- Lean 4 Witness Library (`lean/AbcConjecture.lean`): standalone zero-`sorry` formalization of coprime ABC triples, squarefree radicals, and quality witnesses bridged into `lib/verify.js` & `lib/abc-witness.js`.

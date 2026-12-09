@@ -10,6 +10,7 @@ import { createWatchParty } from './watch-party.js';
 import { createStreamDeck } from './watch-deck.js';
 import { createSuperChat } from './watch-superchat.js';
 import { createStatsHud } from './watch-stats.js';
+import { createRealtimeClient } from './realtime-client.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -178,10 +179,36 @@ function renderMoodMeter(info) {
   syncMoodUI(r.idle ? 'idle' : r.state, r.label, r.pct, moodMeta(r.label, r.pct, r.parts));
 }
 
-// ---------------------------------------------------------------- feed (adaptive fast polling for crisp live chat)
+// ---------------------------------------------------------------- feed (WebSocket/SSE push + adaptive safety-net polling)
 let lastActivityAt = Date.now();
+let pollTimer = 0;
+let pollInFlight = false;
+let realtimeState = 'connecting';
+let realtimeClient = null;
 for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, () => { lastActivityAt = Date.now(); }, { passive: true });
+
+function syncConnBanner() {
+  const b = $('#wConnBanner');
+  if (!b) return;
+  b.hidden = !(W.booted && realtimeState === 'offline' && navigator.onLine === false);
+}
+addEventListener('offline', syncConnBanner);
+addEventListener('online', () => { syncConnBanner(); realtimeClient?.reconnect?.(); pollSoon(60); });
+
+function scheduleNextPoll() {
+  clearTimeout(pollTimer);
+  const active = !document.hidden && (Date.now() - lastActivityAt < 45000);
+  const gap = realtimeClient?.isConnected?.() ? (document.hidden ? 15000 : 8000) : (document.hidden ? 8000 : active ? 750 : 2000);
+  pollTimer = setTimeout(poll, gap);
+}
+function pollSoon(ms = 80) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, ms);
+}
+
 async function poll() {
+  if (pollInFlight) { scheduleNextPoll(); return; }
+  pollInFlight = true;
   try {
     const r = await fetch(`/api/studio?action=wfeed&studio=${encodeURIComponent(code)}`);
     render(r.ok ? await r.json() : { found: false });
@@ -189,9 +216,30 @@ async function poll() {
     $('#wv').classList.remove('sk-wait');
     window.gatherBoot?.done();
     $('#wEmptyH').textContent = 'Can’t reach gather right now. Retrying…';
+  } finally {
+    pollInFlight = false;
+    scheduleNextPoll();
   }
-  const active = !document.hidden && (Date.now() - lastActivityAt < 45000);
-  setTimeout(poll, document.hidden ? 8000 : active ? 750 : 2000);
+}
+
+function startRealtime() {
+  if (realtimeClient || !code) return;
+  realtimeClient = createRealtimeClient({
+    code,
+    getCreds: () => ({ wsToken: sess?.wsToken, vid: sess?.vid, vtok: sess?.vtok }),
+    onStatus(st) {
+      realtimeState = st;
+      syncConnBanner();
+      if (st === 'ws' || st === 'sse') scheduleNextPoll();
+    },
+    onEvent(ev) {
+      if (!ev || !ev.type) return;
+      if (ev.type === 'ctrl') handle3dCtrl(ev.payload || ev);
+      if (['wchat', 'state', 'auction', 'shop', 'poll', 'queue', 'super', 'caps', 'react', 'clip'].includes(ev.type)) {
+        pollSoon(70);
+      }
+    },
+  });
 }
 
 /**
@@ -441,6 +489,7 @@ function msgEl(m) {
   if (m.ai) { const hp = document.createElement('span'); hp.className = 'wv-host-pill ai'; hp.textContent = 'AI'; head.append(hp); b.style.color = ''; }
   head.append(t);
   if (m.q) { const q = document.createElement('span'); q.className = 'wv-qb'; q.innerHTML = '<svg class="i" aria-hidden="true"><use href="/icons.svg#i-hand"/></svg>Question'; head.append(q); }
+  if (m.q && m.itemTitle) { const sk = document.createElement('span'); sk.className = 'wv-qa-sku'; sk.textContent = m.itemTitle; head.append(sk); }
 
   const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'wv-like'; lk.dataset.likeFor = m.id;
   lk.setAttribute('aria-label', 'Like'); lk.setAttribute('aria-pressed', String(W.liked?.has(m.id) || false));
@@ -700,6 +749,18 @@ async function startDirect() {
   if (r.full) { D.state = r.reason === 'off' ? 'off' : 'full'; render(W.info); return setTimeout(() => gen === D.gen && startDirect(), 30000); }
   const pc = new RTCPeerConnection({ iceServers: r.iceServers || [] });
   D.pc = pc;
+  pc.ondatachannel = (ev) => {
+    const ch = ev.channel;
+    if (!ch || ch.label !== 'ctrl') return;
+    ch.onmessage = (m) => {
+      let d = null;
+      try { d = JSON.parse(m.data); } catch { return; }
+      if (!d || typeof d !== 'object') return;
+      if (d.type === '3d') handle3dCtrl(d);
+      else if (d.type === 'react' && d.emoji) floatOne(d.emoji);
+      else if (d.type === 'scene' || d.type === 'banner' || d.type === 'poll') pollSoon(50);
+    };
+  };
   const video = document.createElement('video'); video.autoplay = true; video.playsInline = true; video.muted = true; video.id = 'wDirect';
   const stream = new MediaStream(); video.srcObject = stream;
   pc.ontrack = (e) => { stream.addTrack(e.track); video.play().catch(() => {}); };
@@ -796,8 +857,12 @@ addEventListener('keydown', (e) => {
   }
 });
 
+const wNarrow = matchMedia('(max-width: 900px)');
 function setAmbient(stream) {
   const a = $('#wAmbientVid'); if (!a) return;
+  if (wNarrow.matches || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    a.srcObject = null; $('#wv').classList.remove('glow'); return;
+  }
   a.srcObject = stream || null; $('#wv').classList.toggle('glow', !!stream);
   if (stream) a.play().catch(() => {});
 }
@@ -1009,21 +1074,68 @@ $('#wCompose').addEventListener('submit', async (e) => {
     if (W.reward) return spendReward(text);
     const asking = $('#wAsk').getAttribute('aria-pressed') === 'true';
     const re = W.reply ? { n: W.reply.name, t: String(W.reply.text || '').slice(0, 80) } : undefined;
-    const r = await api('wsend', { ...creds(), type: asking ? 'question' : 'chat', text, re });
+    const qaItem = asking && W.modeType === 'shopping' ? W.activeItem : null;
+    const r = await api('wsend', {
+      ...creds(),
+      type: asking ? 'question' : 'chat',
+      text,
+      re,
+      ...(qaItem ? { itemId: qaItem.id || '', itemTitle: qaItem.title || '' } : {}),
+    });
     setReply(null);
     if (asking) { setAsk(false); toast('Question sent. The host sees it highlighted.'); }
     $('#wText').value = '';
     W.shown.add(r.id + ':');
-    const item = { id: r.id, name: sess.name, text, ts: Date.now(), q: asking, av: ACCT.av, re };
+    const item = {
+      id: r.id, name: sess.name, text, ts: Date.now(), q: asking, av: ACCT.av, re,
+      ...(qaItem ? { itemId: qaItem.id || '', itemTitle: qaItem.title || '' } : {}),
+    };
     W.recentChat = [...W.recentChat, item].slice(-80);
     awardXp(2);
     $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     renderMoodMeter(W.info);
+    if (W.modeType === 'shopping') renderShopQa(W.info);
   } catch (err) {
     if (err.status === 401) { await renew().catch(() => {}); return showErr('#wErr', 'Your chat session ended. Send again.'); }
     showErr('#wErr', err.message);
   }
 });
+
+async function submitQuestion(text, product) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return false;
+  if (!ACCT.user && !sess?.named) {
+    ACCT.then = () => submitQuestion(cleanText, product);
+    openSignIn();
+    return false;
+  }
+  try {
+    if (ACCT.user && !sess?.signed) await joinSigned();
+    await ensureSession(); renderMe();
+    const r = await api('wsend', {
+      ...creds(),
+      type: 'question',
+      text: cleanText,
+      ...(product ? { itemId: product.id || '', itemTitle: product.title || '' } : {}),
+    });
+    W.shown.add(r.id + ':');
+    const item = {
+      id: r.id, name: sess.name, text: cleanText, ts: Date.now(), q: true, av: ACCT.av,
+      ...(product ? { itemId: product.id || '', itemTitle: product.title || '' } : {}),
+    };
+    W.recentChat = [...W.recentChat, item].slice(-80);
+    awardXp(2);
+    $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
+    renderMoodMeter(W.info);
+    renderShopQa(W.info, true);
+    toast('Question sent to the host.');
+    return true;
+  } catch (err) {
+    if (err.status === 401) { await renew().catch(() => {}); toast('Chat session refreshed — tap Ask host again.', true); }
+    else toast(err.message || 'Could not send question.', true);
+    return false;
+  }
+}
 
 // ---------------------------------------------------------------- Spend XP: a highlighted message or a song request
 const REWARD_UI = { highlight: { label: '✨ Highlighted message · 100 XP', hint: 'Your message, highlighted for everyone' }, song: { label: '🎵 Song request · 250 XP', hint: 'Artist and song' } };
@@ -1135,11 +1247,12 @@ function openTipDock(...args) { return superChat.openTipDock(...args); }
 function closeTipDock(...args) { return superChat.closeTipDock(...args); }
 function loadStripe(...args) { return superChat.loadStripe(...args); }
 
-// Start: the room, the direct video, and the live clock.
+// Start: the room, the direct video, real-time push, and the live clock.
 renderMe();
 if (code) {
   poll();
   startDirect();
+  ensureSession().then(() => startRealtime()).catch(() => startRealtime());
   setInterval(() => {
     if (W.info?.live?.on) $('#wLiveText').textContent = 'Live · ' + clockText(W.info.live.since);
     updateHudUptime();
@@ -1170,9 +1283,11 @@ if (code) {
 function openHostDrawer(on) {
   const wrap = $('#wDrawerWrap');
   if (!wrap) return;
+  const wasOpen = !wrap.hidden;
   wrap.hidden = !on;
   $('#wInfoBtn')?.setAttribute('aria-expanded', String(!!on));
   if (on) $('#wDrawerClose')?.focus();
+  else if (wasOpen) $('#wInfoBtn')?.focus();
 }
 $('#wInfoBtn').onclick = () => openHostDrawer($('#wDrawerWrap').hidden);
 $('#wDrawerClose').onclick = () => openHostDrawer(false);
@@ -1556,8 +1671,16 @@ function renderPollCard(info, box = $('#wCards')) {
     if (mine === i) b.classList.add('mine'); if (p.answer === i) b.classList.add('right');
     const pct = total ? Math.round(p.counts[i] / total * 100) : 0;
     const bar = document.createElement('i'); bar.style.width = show ? pct + '%' : '0';
-    const a = document.createElement('span'); a.textContent = (p.answer === i ? '✓ ' : mine === i ? '• ' : '') + o; const c = document.createElement('b'); c.textContent = show ? pct + '%' : '';
-    b.append(bar, a, c);
+    const a = document.createElement('span'); a.textContent = (p.answer === i ? '✓ ' : mine === i ? '• ' : '') + o;
+    if (p.kind === 'predict') {
+      const oddsNum = total > 0 ? (p.counts[i] > 0 ? Math.min(9.9, Math.max(1.1, total / p.counts[i])).toFixed(1) : '5.0') : '2.0';
+      const odds = document.createElement('em'); odds.className = 'wv-pred-odds'; odds.textContent = `${oddsNum}x`;
+      const c = document.createElement('b'); c.textContent = show ? pct + '%' : '';
+      b.append(bar, a, odds, c);
+    } else {
+      const c = document.createElement('b'); c.textContent = show ? pct + '%' : '';
+      b.append(bar, a, c);
+    }
     b.onclick = async () => { try { await ensureSession(); await api('wsend', { ...creds(), type: 'vote', poll: p.id, opt: i }); W.votes[p.id] = i; placeWager(p, i); store.set('votes:' + code, W.votes); renderInteractive(W.info); } catch (e) { toast(e.message, true); } };
     list.append(b);
   });
@@ -1689,10 +1812,22 @@ function renderQueueCard(info, box = $('#wCards')) {
   if (card) card.replaceWith(c); else box.append(c);
 }
 
+function openBountyDock() {
+  setTab('chat');
+  if ($('#wTipBtn')?.hidden || $('#wTipBtn')?.classList.contains('off')) {
+    toast('Bounties unlock when the host enables Super Chats.');
+    return;
+  }
+  openTipDock(true);
+  const cb = $('#wBounty');
+  if (cb) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+  setTimeout(() => $('#wTipMsg')?.focus(), 120);
+}
+
 // ---------------------------------------------------------------- Stream-type deck: the show's own tools under the video → ./watch-deck.js
 const deck = createStreamDeck({
-  $, code, W, store, toast, likeMsg, setAsk, money, renderPollCard, renderQueueCard, renderPartyMe,
-  renderPlayExtras, renderHotspot, buyProductInline, checkoutBag
+  $, $$, code, W, store, toast, likeMsg, setAsk, money, renderPollCard, renderQueueCard, renderPartyMe,
+  renderPlayExtras, renderHotspot, buyProductInline, checkoutBag, openBountyDock, submitQuestion
 });
 const { MODE_CFG, buyWithCode } = deck;
 function renderInteractive(...args) { return deck.renderInteractive(...args); }
@@ -1700,6 +1835,11 @@ function scrollToMode(...args) { return deck.scrollToMode(...args); }
 function skuThumb(...args) { return deck.skuThumb(...args); }
 function salePriceOf(...args) { return deck.salePriceOf(...args); }
 function renderShopDrop(...args) { return deck.renderShopDrop(...args); }
+function renderLookbook(...args) { return deck.renderLookbook(...args); }
+function renderShopQa(...args) { return deck.renderShopQa(...args); }
+function renderGamerDeck(...args) { return deck.renderGamerDeck(...args); }
+function handle3dCtrl(...args) { return deck.handle3dCtrl(...args); }
+function dispose3dStage(...args) { return deck.dispose3dStage(...args); }
 function awardXp(...args) { return deck.awardXp(...args); }
 function placeWager(...args) { return deck.placeWager(...args); }
 function wagerRow(...args) { return deck.wagerRow(...args); }
@@ -1708,7 +1848,8 @@ function renderArena(...args) { return deck.renderArena(...args); }
 // ---------------------------------------------------------------- the watch party: top fans, your XP, watch-time badges → ./watch-party.js
 const party = createWatchParty({
   $, $$, code, ACCT, W, store, get sess() { return sess; }, api, creds, toast, updateStageStatus, money,
-  MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, awardXp,
+  MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop,
+  renderLookbook, renderShopQa, renderGamerDeck, dispose3dStage, awardXp,
   settleWagers, renderArena, sendReact, handleSubClick, applyModeTheater
 });
 function renderPartyMe(...args) { return party.renderPartyMe(...args); }
@@ -2444,6 +2585,10 @@ setInterval(tickActs, 500);
 {
   const amb = $('#wAmbient'), ag = amb?.getContext('2d');
   if (ag) setInterval(() => {
+    if (wNarrow.matches || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (amb.classList.contains('on')) amb.classList.remove('on');
+      return;
+    }
     const v = W.direct?.video;
     const on = !document.hidden && W.source === 'direct' && W.direct?.state === 'live' && v && v.readyState >= 2;
     amb.classList.toggle('on', !!on);
@@ -2534,7 +2679,15 @@ $('#wSubForm').addEventListener('submit', async (e) => {
 })();
 
 $('#wHostMore').onclick = () => { const on = $('#wHostDesc').classList.toggle('open'); $('#wHostMore').textContent = on ? 'Show less' : 'Show more'; };
-new ResizeObserver(() => { const p = $('#wHostAbout'); $('#wHostMore').hidden = !$('#wHostDesc').classList.contains('open') && p.scrollHeight <= p.clientHeight + 2; }).observe($('#wHostAbout'));
+let hostAboutRoRaf = 0;
+new ResizeObserver(() => {
+  if (hostAboutRoRaf) return;
+  hostAboutRoRaf = requestAnimationFrame(() => {
+    hostAboutRoRaf = 0;
+    const p = $('#wHostAbout');
+    if (p) $('#wHostMore').hidden = !$('#wHostDesc').classList.contains('open') && p.scrollHeight <= p.clientHeight + 2;
+  });
+}).observe($('#wHostAbout'));
 
 // ---------------------------------------------------------------- room: who's here, pin, goal, reply, countdown
 function renderRoom(info) {

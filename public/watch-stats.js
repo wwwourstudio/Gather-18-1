@@ -21,10 +21,12 @@ export function createStatsHud(app) {
     if (el) el.textContent = since ? clockText(since) : '—';
   }
 
+  const diagEnabled = new URLSearchParams(location.search).get('diag') === '1';
+
   function syncHudShell() {
     const wrap = $('#wHudWrap'), btn = $('#wStatsHud');
     if (!wrap || !btn) return;
-    if (!W.info?.found) { wrap.hidden = true; return; }
+    if (!diagEnabled || !W.info?.found) { wrap.hidden = true; return; }
     wrap.hidden = false;
     updateHudUptime();
     if (W.source === 'direct' && (!W.direct.pc || W.direct.state !== 'live')) {
@@ -36,7 +38,7 @@ export function createStatsHud(app) {
 
   setInterval(async () => {
     const wrap = $('#wHudWrap'), btn = $('#wStatsHud');
-    if (!W.info?.found) { wrap.hidden = true; return; }
+    if (!diagEnabled || !W.info?.found) { if (wrap) wrap.hidden = true; return; }
     wrap.hidden = false;
     updateHudUptime();
 

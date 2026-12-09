@@ -1,0 +1,11 @@
+[package]
+name = "gather-str0m-sfu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sans-IO str0m WebRTC WHIP/WHEP Selective Forwarding Unit and unreliable ctrl DataChannel relay"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+str0m = "0.6"

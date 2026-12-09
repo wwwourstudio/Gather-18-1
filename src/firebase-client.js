@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   signOut as fbSignOut,
   onAuthStateChanged,
+  deleteUser,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -15,7 +16,9 @@ import {
   collection,
   query,
   where,
+  limit,
   getDoc,
+  getDocs,
   getDocFromServer,
   setDoc,
   updateDoc,
@@ -46,6 +49,21 @@ const OperationType = {
   GET: 'get',
   WRITE: 'write',
 };
+
+function recordListenerError(error, operationType, path) {
+  const code = String(error?.code || '');
+  const message = error instanceof Error ? error.message : String(error);
+  state.lastError = {
+    code,
+    quotaExceeded: code === 'resource-exhausted' || /quota|resource-exhausted/i.test(message),
+    permissionDenied: code === 'permission-denied' || /permission-denied/i.test(message),
+    message,
+    operationType,
+    path,
+    at: Date.now(),
+  };
+  notify('error');
+}
 
 function handleFirestoreError(error, operationType, path) {
   const user = auth.currentUser;
@@ -126,12 +144,14 @@ const state = {
   user: null,
   profile: null,
   paymentSettings: null,
+  faceCredential: null,
   scenes: [],
   mediaLibrary: [],
   triggers: [],
   highlights: [],
   cloudClips: [],
   syncingCount: 0,
+  lastError: null,
 };
 
 const listeners = new Set();
@@ -168,12 +188,14 @@ function getSnapshot() {
     driveFolderId: cachedDriveFolderId,
     profile: state.profile,
     paymentSettings: state.paymentSettings,
+    faceCredential: state.faceCredential,
     scenes: state.scenes,
     mediaLibrary: state.mediaLibrary,
     triggers: state.triggers,
     highlights: state.highlights,
     cloudClips: state.cloudClips,
     syncingCount: state.syncingCount,
+    lastError: state.lastError,
   };
 }
 
@@ -204,6 +226,7 @@ function clearSubscriptions() {
   knownIds.cloudClips.clear();
   state.profile = null;
   state.paymentSettings = null;
+  state.faceCredential = null;
   state.scenes = [];
   state.mediaLibrary = [];
   state.triggers = [];
@@ -286,12 +309,14 @@ function attachUserListeners(user) {
     onSnapshot(
       doc(db, 'users', uid),
       (snap) => {
+        state.lastError = null;
         if (snap.exists()) {
           state.profile = snap.data();
           notify('profile');
         }
       },
       (err) => {
+        recordListenerError(err, OperationType.GET, profilePath);
         try { handleFirestoreError(err, OperationType.GET, profilePath); } catch {}
       },
     ),
@@ -303,11 +328,30 @@ function attachUserListeners(user) {
     onSnapshot(
       doc(db, 'users', uid, 'paymentSettings', 'default'),
       (snap) => {
+        state.lastError = null;
         state.paymentSettings = snap.exists() ? snap.data() : null;
         notify('paymentSettings');
       },
       (err) => {
+        recordListenerError(err, OperationType.GET, payPath);
         try { handleFirestoreError(err, OperationType.GET, payPath); } catch {}
+      },
+    ),
+  );
+
+  // Encrypted Face Verification Credential listener (users/{uid}/faceCredential/default)
+  const facePath = `users/${uid}/faceCredential/default`;
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'users', uid, 'faceCredential', 'default'),
+      (snap) => {
+        state.lastError = null;
+        state.faceCredential = snap.exists() ? snap.data() : null;
+        notify('faceCredential');
+      },
+      (err) => {
+        recordListenerError(err, OperationType.GET, facePath);
+        try { handleFirestoreError(err, OperationType.GET, facePath); } catch {}
       },
     ),
   );
@@ -316,8 +360,9 @@ function attachUserListeners(user) {
   const scenesPath = `users/${uid}/scenes`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', uid, 'scenes'), where('ownerId', '==', uid)),
+      query(collection(db, 'users', uid, 'scenes'), where('ownerId', '==', uid), limit(100)),
       (snap) => {
+        state.lastError = null;
         knownIds.scenes.clear();
         const rows = [];
         snap.forEach((d) => {
@@ -329,6 +374,7 @@ function attachUserListeners(user) {
         notify('scenes');
       },
       (err) => {
+        recordListenerError(err, OperationType.LIST, scenesPath);
         try { handleFirestoreError(err, OperationType.LIST, scenesPath); } catch {}
       },
     ),
@@ -338,8 +384,9 @@ function attachUserListeners(user) {
   const mediaPath = `users/${uid}/mediaLibrary`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', uid, 'mediaLibrary'), where('ownerId', '==', uid)),
+      query(collection(db, 'users', uid, 'mediaLibrary'), where('ownerId', '==', uid), limit(100)),
       (snap) => {
+        state.lastError = null;
         knownIds.mediaLibrary.clear();
         const rows = [];
         snap.forEach((d) => {
@@ -351,6 +398,7 @@ function attachUserListeners(user) {
         notify('mediaLibrary');
       },
       (err) => {
+        recordListenerError(err, OperationType.LIST, mediaPath);
         try { handleFirestoreError(err, OperationType.LIST, mediaPath); } catch {}
       },
     ),
@@ -360,8 +408,9 @@ function attachUserListeners(user) {
   const triggersPath = `users/${uid}/triggers`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', uid, 'triggers'), where('ownerId', '==', uid)),
+      query(collection(db, 'users', uid, 'triggers'), where('ownerId', '==', uid), limit(100)),
       (snap) => {
+        state.lastError = null;
         knownIds.triggers.clear();
         const rows = [];
         snap.forEach((d) => {
@@ -372,6 +421,7 @@ function attachUserListeners(user) {
         notify('triggers');
       },
       (err) => {
+        recordListenerError(err, OperationType.LIST, triggersPath);
         try { handleFirestoreError(err, OperationType.LIST, triggersPath); } catch {}
       },
     ),
@@ -381,8 +431,9 @@ function attachUserListeners(user) {
   const highlightsPath = `users/${uid}/highlights`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', uid, 'highlights'), where('ownerId', '==', uid)),
+      query(collection(db, 'users', uid, 'highlights'), where('ownerId', '==', uid), limit(100)),
       (snap) => {
+        state.lastError = null;
         knownIds.highlights.clear();
         const rows = [];
         snap.forEach((d) => {
@@ -393,6 +444,7 @@ function attachUserListeners(user) {
         notify('highlights');
       },
       (err) => {
+        recordListenerError(err, OperationType.LIST, highlightsPath);
         try { handleFirestoreError(err, OperationType.LIST, highlightsPath); } catch {}
       },
     ),
@@ -402,8 +454,9 @@ function attachUserListeners(user) {
   const clipsPath = `users/${uid}/cloudClips`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', uid, 'cloudClips'), where('ownerId', '==', uid)),
+      query(collection(db, 'users', uid, 'cloudClips'), where('ownerId', '==', uid), limit(100)),
       (snap) => {
+        state.lastError = null;
         knownIds.cloudClips.clear();
         const rows = [];
         snap.forEach((d) => {
@@ -415,6 +468,7 @@ function attachUserListeners(user) {
         notify('cloudClips');
       },
       (err) => {
+        recordListenerError(err, OperationType.LIST, clipsPath);
         try { handleFirestoreError(err, OperationType.LIST, clipsPath); } catch {}
       },
     ),
@@ -815,7 +869,7 @@ async function saveCloudClipRecord(clip) {
         label: String(clip.label || '30s Clip').trim().slice(0, 80),
         fileName: String(clip.fileName || `${id}.webm`).trim().slice(0, 120),
         aspect,
-        durationSec: Math.max(0, Math.min(300, Math.round(Number(clip.durationSec) || 30))),
+        durationSec: Math.max(0, Math.min(28800, Math.round(Number(clip.durationSec) || 30))),
         sizeBytes: Math.max(0, Math.min(536870912, Number(clip.sizeBytes) || 0)),
         mimeType: String(clip.mimeType || 'video/webm').slice(0, 64),
         syncStatus,
@@ -849,6 +903,102 @@ async function deleteCloudClipRecord(clipId) {
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
+}
+
+async function syncPublicShowcase({ code, title = '', preset = 'cube', accentColor = '#3b82f6', active = true } = {}) {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified || !code) return false;
+  const cleanCode = sanitizeId(code, 'show').slice(0, 32);
+  const path = `showcases/${cleanCode}`;
+  const ref = doc(db, 'showcases', cleanCode);
+  const color = /^#[0-9a-fA-F]{6}$/.test(String(accentColor || '')) ? String(accentColor) : '#3b82f6';
+  const cleanPreset = String(preset || 'cube').slice(0, 24) || 'cube';
+  const cleanTitle = String(title || 'Live Showcase').slice(0, 100);
+  let existed = false;
+  try {
+    existed = (await getDoc(ref)).exists();
+    if (existed) {
+      await updateDoc(ref, {
+        title: cleanTitle,
+        preset: cleanPreset,
+        accentColor: color,
+        active: !!active,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        code: cleanCode,
+        ownerId: user.uid,
+        title: cleanTitle,
+        preset: cleanPreset,
+        accentColor: color,
+        active: !!active,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, existsSafe(existed), path);
+  }
+}
+
+async function clearPublicShowcase(code) {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified || !code) return false;
+  const cleanCode = sanitizeId(code, 'show').slice(0, 32);
+  const path = `showcases/${cleanCode}`;
+  try {
+    await deleteDoc(doc(db, 'showcases', cleanCode));
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+/**
+ * Recursive child-first account deletion matching security_spec.md §3:
+ * 1) Delete all documents in subcollections (scenes, mediaLibrary, triggers, highlights, cloudClips, private, paymentSettings)
+ *    plus any optional showcase docs while /users/{uid} still exists (userParentExists gate).
+ * 2) Delete /users/{uid} LAST.
+ * 3) Delete Firebase Auth user record.
+ */
+async function deleteAccount({ showcaseCodes = [] } = {}) {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Sign in with a verified account before deleting it.');
+  }
+  const uid = user.uid;
+  const childCols = ['scenes', 'mediaLibrary', 'triggers', 'highlights', 'cloudClips'];
+  for (const colName of childCols) {
+    const snap = await getDocs(query(collection(db, 'users', uid, colName), where('ownerId', '==', uid), limit(500)));
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  }
+  for (const code of showcaseCodes) {
+    const cleanCode = sanitizeId(code, 'show').slice(0, 32);
+    if (!cleanCode) continue;
+    try { await deleteDoc(doc(db, 'showcases', cleanCode)); } catch {}
+  }
+  try { await deleteDoc(doc(db, 'users', uid, 'private', 'info')); } catch {}
+  try { await deleteDoc(doc(db, 'users', uid, 'paymentSettings', 'default')); } catch {}
+  try { await deleteDoc(doc(db, 'users', uid, 'faceCredential', 'default')); } catch {}
+
+  await deleteDoc(doc(db, 'users', uid));
+  clearSubscriptions();
+  cachedDriveToken = '';
+  cachedDriveExp = 0;
+  try {
+    await deleteUser(user);
+  } catch (e) {
+    if (e?.code === 'auth/requires-recent-login') {
+      throw new Error('Your Firestore data has been removed. Please re-authenticate and confirm again to complete Firebase Auth deletion.');
+    }
+    throw e;
+  }
+  notify('deleted');
+  return true;
 }
 
 // ---- Google Drive 'Cloud Clips' Folder API ----
@@ -1029,6 +1179,84 @@ async function deleteDriveFile(fileId) {
   return true;
 }
 
+async function saveFaceCredential(payload = {}) {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Sign in with a verified Google account to save face credentials.');
+  }
+  await ensureUserProfile(user);
+  const path = `users/${user.uid}/faceCredential/default`;
+  const ref = doc(db, 'users', user.uid, 'faceCredential', 'default');
+  const hash = String(payload.templateHash || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 64);
+  if (hash.length !== 64) throw new Error('Invalid face credential digest.');
+  const ct = String(payload.ciphertextB64 || '').slice(0, 4096);
+  const iv = String(payload.ivB64 || '').slice(0, 64);
+  const salt = String(payload.saltB64 || '').slice(0, 64);
+  const score = Math.max(0, Math.min(1, Number(payload.livenessScore) || 0.9));
+  let existed = false;
+  try {
+    const snap = await getDoc(ref);
+    existed = snap.exists();
+    if (existed) {
+      await updateDoc(ref, {
+        ciphertextB64: ct,
+        ivB64: iv,
+        saltB64: salt,
+        templateHash: hash,
+        livenessScore: score,
+        enabled: payload.enabled !== false,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: user.uid,
+        algo: 'AES-GCM-256-WGSL-128D',
+        version: 1,
+        ciphertextB64: ct,
+        ivB64: iv,
+        saltB64: salt,
+        templateHash: hash,
+        livenessScore: score,
+        enabled: payload.enabled !== false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, existed ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+async function loadFaceCredential() {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const path = `users/${user.uid}/faceCredential/default`;
+  try {
+    const snap = await getDoc(doc(db, 'users', user.uid, 'faceCredential', 'default'));
+    const data = snap.exists() ? snap.data() : null;
+    state.faceCredential = data;
+    notify('faceCredential');
+    return data;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+async function removeFaceCredential() {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return false;
+  const path = `users/${user.uid}/faceCredential/default`;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'faceCredential', 'default'));
+    state.faceCredential = null;
+    notify('faceCredential');
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 function subscribe(fn) {
   if (typeof fn !== 'function') return () => {};
   listeners.add(fn);
@@ -1052,6 +1280,9 @@ window.gatherCloud = {
   ensureUserProfile,
   updateProfilePrefs,
   savePaymentSettings,
+  saveFaceCredential,
+  loadFaceCredential,
+  removeFaceCredential,
   saveScene,
   deleteScene,
   saveMediaItem,
@@ -1062,6 +1293,9 @@ window.gatherCloud = {
   deleteHighlight,
   saveCloudClipRecord,
   deleteCloudClipRecord,
+  syncPublicShowcase,
+  clearPublicShowcase,
+  deleteAccount,
   ensureCloudClipsFolder,
   uploadCloudClipToDrive,
   deleteDriveFile,

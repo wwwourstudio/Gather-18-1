@@ -5,3 +5,9 @@ node_modules
 tests/out
 audit
 .aistudio
+public/assets/aistudio
+rust/target
+lean/.lake
+playwright-report
+test-results
+
