@@ -4928,22 +4928,89 @@ html.studio-chat #wMe { display: none !important; }
     flex: none;
   }
   .wv-user-btn {
-    height: 36px;
-    min-height: 36px;
+    animation: none !important;
+    height: 38px;
+    min-height: 38px;
     padding: 0 10px 0 4px;
     gap: 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line) !important;
+    background: var(--fill) !important;
+    box-shadow: none !important;
+    color: var(--ink) !important;
+  }
+  .wv-user-btn.signed {
+    width: 38px;
+    padding: 0;
+    background-image: none !important;
+    justify-content: center;
+    gap: 0;
+    overflow: visible;
+  }
+  .wv-user-btn.signed .wv-user-ic-orb,
+  .wv-user-btn.signed #wAcctIcon {
+    display: none !important;
+  }
+  .wv-user-btn:not(.signed) .wv-user-av {
+    display: none !important;
   }
   .wv-user-btn::before {
     display: none !important;
+    animation: none !important;
+  }
+  .wv-user-av {
+    width: 30px;
+    height: 30px;
+  }
+  .wv-user-ic-orb {
+    width: 26px;
+    height: 26px;
+  }
+  .wv-user-btn.signed .wv-user-label {
+    display: none;
   }
   .wv-user-label {
-    max-width: 78px;
+    max-width: 72px;
     font-size: 12px;
+    color: var(--ink) !important;
+  }
+  :root[data-theme="light"] .wv-user-btn {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    color: #0f172a !important;
+  }
+  :root[data-theme="light"] .wv-user-label {
+    color: #0f172a !important;
+  }
+  .wv-user-pop,
+  #wAcctPop.wv-user-pop {
+    position: fixed !important;
+    top: 54px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: 340px !important;
+    margin-left: auto !important;
+    padding: 8px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65) !important;
+    z-index: 960 !important;
+    animation: none !important;
+  }
+  .wv-up-head {
+    padding: 8px 10px 10px;
+  }
+  .wv-up-item {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13.5px;
+    border-radius: 10px;
   }
   .wv-top-bag {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 9px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
     font-size: 12px;
   }
   .wv-info-ic,
@@ -4991,6 +5058,29 @@ html.studio-chat #wMe { display: none !important; }
   .wv-main,
   .wv-stagecol {
     display: contents !important;
+  }
+
+  /* Ensure desktop theater class never breaks portrait phone layout */
+  .wv.theater .wv-top,
+  .wv.theater .wv-opts,
+  .wv.theater .wv-below-v2 {
+    display: inherit;
+  }
+  .wv.theater .wv-top {
+    display: flex !important;
+  }
+  .wv.theater .wv-opts {
+    display: flex !important;
+  }
+  .wv.theater .wv-below-v2 {
+    display: grid !important;
+  }
+  .wv.theater .wv-chat {
+    position: relative !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    border-radius: 0 !important;
   }
 
   /* Row 3: Sticky flush 16:9 Stage Box + Uncluttered Tap-to-Show Controls */
@@ -5093,7 +5183,7 @@ html.studio-chat #wMe { display: none !important; }
   }
   .wv-gm-act {
     flex: 1 1 auto;
-    min-height: 40px;
+    min-height: 42px;
     justify-content: center;
     padding: 0 10px;
     font-size: 12.5px;
@@ -5164,8 +5254,17 @@ html.studio-chat #wMe { display: none !important; }
     max-height: none !important;
     overflow: visible !important;
   }
+  .wv-3d-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wv-3d-stage,
   .wv-3d-host {
     height: 176px !important;
+  }
+  .wv-3d-dock {
+    padding: 6px 8px;
+    gap: 6px;
   }
   .wv-3d-btn {
     min-height: 32px;
@@ -5180,8 +5279,15 @@ html.studio-chat #wMe { display: none !important; }
     width: 16px;
     height: 16px;
   }
+  .wv-drop-acts {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
   .wv-drop-buy,
   .wv-drop-add {
+    min-height: 44px;
+  }
+  .wv-drop-chip {
     min-height: 44px;
   }
 
@@ -5190,7 +5296,7 @@ html.studio-chat #wMe { display: none !important; }
     padding: 4px 10px;
   }
   .wv-chat-subtabs button {
-    min-height: 38px;
+    min-height: 42px;
   }
 
   /* Guarantee chat messages and console tabs ALWAYS stay spacious regardless of #wMode height */
@@ -5283,7 +5389,7 @@ html.studio-chat #wMe { display: none !important; }
   .wv-tipmethod,
   .wv-tippay,
   .wv-tipconfirm {
-    min-height: 42px;
+    min-height: 44px;
   }
   .wv-handmenu {
     width: min(296px, calc(100vw - 20px));
@@ -5310,11 +5416,18 @@ html.studio-chat #wMe { display: none !important; }
     margin: 10px 10px 0 !important;
     padding: 12px !important;
   }
+  .wv-lb-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .wv-lb-acts .btn.sm {
+    min-height: 36px;
+  }
   .wv-lb-track {
     grid-auto-columns: 76% !important;
   }
   .wv-lb-btns .btn.sm {
-    min-height: 38px;
+    min-height: 40px;
     font-size: 12.5px;
   }
 
@@ -5333,7 +5446,7 @@ html.studio-chat #wMe { display: none !important; }
   }
   .wv-show-acts .btn,
   .wv-show-acts .icon-btn {
-    min-height: 40px;
+    min-height: 42px;
   }
   .wv-dock-nav .wv-sc-tab {
     min-height: 44px;
@@ -5354,7 +5467,7 @@ html.studio-chat #wMe { display: none !important; }
     display: flex;
   }
 
-  /* Slide-over Drawers & Bottom-Sheet Dialogs */
+  /* Slide-over Drawers & 100vw Bottom-Sheet Dialogs (#wClipDlg, #wSubDlg, #wMomentDlg, #wVoiceDlg, #wSignDlg) */
   #wHostDrawer,
   .wv-bag-drawer {
     width: 100vw !important;
@@ -5372,15 +5485,174 @@ html.studio-chat #wMe { display: none !important; }
     height: 44px;
   }
   dialog.modal {
-    padding: 0;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    margin: auto 0 0 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
   }
   dialog.modal > .modal-card.wv-sheet {
+    position: relative;
     width: 100% !important;
     max-width: 100vw !important;
     max-height: 92dvh !important;
     margin: auto 0 0 !important;
-    border-radius: 18px 18px 0 0 !important;
-    padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-bottom: 0 !important;
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom, 0px)) !important;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55) !important;
+    gap: 12px;
+  }
+  :root[data-theme="light"] dialog.modal > .modal-card.wv-sheet {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    color: #0f172a !important;
+    box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.18) !important;
+  }
+  dialog.modal > .modal-card.wv-sheet .modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    z-index: 4;
+  }
+  dialog.modal > .modal-card.wv-sheet > h2 {
+    padding-right: 46px;
+    font-size: 19px;
+    line-height: 1.25;
+  }
+  dialog.modal > .modal-card.wv-sheet .input,
+  dialog.modal > .modal-card.wv-sheet .btn.block,
+  dialog.modal > .modal-card.wv-sheet .g-btn {
+    min-height: 44px;
+  }
+
+  /* 1. Instant 30s Clip Studio */
+  .wv-sheet.wv-clipdlg {
+    width: 100% !important;
+  }
+  .wv-clip-head {
+    padding-right: 46px;
+  }
+  .wv-clip-controls {
+    gap: 8px;
+  }
+  .wv-clip-controls .wv-sp {
+    display: none;
+  }
+  #wClipPlay {
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+  .wv-clip-presets {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .wv-clip-presets .btn.sm {
+    min-height: 38px;
+    justify-content: center;
+  }
+  .wv-trim-track {
+    height: 44px;
+  }
+  .wv-trim-range::-webkit-slider-thumb {
+    width: 22px;
+    height: 42px;
+  }
+  .wv-trim-range::-moz-range-thumb {
+    width: 22px;
+    height: 42px;
+  }
+  .wv-clip-acts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .wv-clip-acts .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* 2. Subscribe & Moment Share Dialogs */
+  .wv-sheet.wv-subdlg {
+    max-width: 100vw !important;
+    text-align: left;
+  }
+  .wv-subdlg .wv-sub-badge {
+    justify-self: start;
+    width: 46px;
+    height: 46px;
+  }
+  .wv-subdlg h2 {
+    padding-right: 46px;
+  }
+  .wv-momentdlg .row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px !important;
+  }
+  .wv-momentdlg .row .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* 3. Voice Question Dialog */
+  .wv-rec {
+    padding: 12px;
+    gap: 12px;
+  }
+  .wv-recbtn {
+    width: 56px;
+    height: 56px;
+  }
+  #wVoiceForm .row {
+    display: flex;
+    gap: 8px;
+  }
+  #wVoiceForm .row .btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* 4. Viewer Sign-in Dialog */
+  .wv-sheet.wv-sign {
+    max-width: 100vw !important;
+    text-align: left;
+    gap: 12px;
+  }
+  .wv-sign .wv-sign-badge {
+    justify-self: start;
+    width: 44px;
+    height: 44px;
+  }
+  .wv-sign-form {
+    gap: 10px;
+  }
+  .wv-agree {
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .wv-agree input {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .wv-sign-switch .btn.link,
+  .wv-guest .btn.link {
+    min-height: 40px;
   }
 }
 

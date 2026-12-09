@@ -458,7 +458,7 @@ export function initStudioLifecycle(ctx) {
 
   async function bootWebGpu() {
     if (!gpuStage.isSupported()) { syncWebGpuUi(); return; }
-    const want = store.get('wgpuEnabled', true);
+    const want = store.get('wgpuEnabledV2', false);
     if (!want) {
       gpuStage.setOptions({ enabled: false });
       syncWebGpuUi();
@@ -471,12 +471,12 @@ export function initStudioLifecycle(ctx) {
 
   $('#wgpuEnable')?.addEventListener('change', async (e) => {
     const on = !!e.target.checked;
-    store.set('wgpuEnabled', on);
+    store.set('wgpuEnabledV2', on);
     if (on && !gpuStage.isReady()) {
       const ok = await gpuStage.init();
       if (!ok) {
         e.target.checked = false;
-        store.set('wgpuEnabled', false);
+        store.set('wgpuEnabledV2', false);
         gpuStage.setOptions({ enabled: false });
         syncWebGpuUi();
         return toast('WebGPU adapter not available on this browser.', { err: true });

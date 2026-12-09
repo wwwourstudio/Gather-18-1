@@ -34,9 +34,9 @@ function makeStyledLut(preset = 'studio') {
       b = b * 0.72 + s(b) * 0.28;
     } else {
       const avg = (r + g + b) / 3;
-      r = Math.min(1, Math.max(0, avg + (r - avg) * 1.12));
-      g = Math.min(1, Math.max(0, avg + (g - avg) * 1.12));
-      b = Math.min(1, Math.max(0, avg + (b - avg) * 1.12));
+      r = Math.min(1, Math.max(0, avg + (r - avg) * 1.04));
+      g = Math.min(1, Math.max(0, avg + (g - avg) * 1.04));
+      b = Math.min(1, Math.max(0, avg + (b - avg) * 1.04));
     }
     out[i] = r;
     out[i + 1] = g;
@@ -96,13 +96,13 @@ export function createWebGpuStageProcessor() {
   let canvasFormat = 'bgra8unorm';
   let opts = {
     enabled: false,
-    tonemap: true,
+    tonemap: false,
     lut: true,
     sharpen: false,
     keyBlurMode: 'none',
     lutPreset: 'studio',
-    exposure: 1.05,
-    lutStrength: 0.72,
+    exposure: 1.0,
+    lutStrength: 0.4,
     sharpenStrength: 0.35,
   };
 
@@ -250,7 +250,7 @@ export function createWebGpuStageProcessor() {
       }
 
       if (opts.lut && lutPipe && lutTex) {
-        const ubo = writeUniform(device, 'stage-lut3d', packLutParams(16, opts.lutStrength ?? 0.72));
+        const ubo = writeUniform(device, 'stage-lut3d', packLutParams(16, opts.lutStrength ?? 0.4));
         encodeFullscreen(encoder, lutPipe, curOut.createView(), [
           { binding: 0, resource: curIn.createView() },
           { binding: 1, resource: samp },

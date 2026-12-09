@@ -72,25 +72,26 @@ export function createSamChat(app) {
   ];
   function renderQuickBar() {
     const bar = $('#chatQuickBar'); if (!bar) return;
-    bar.replaceChildren(...QUICK_ACTIONS.map(({ label, tip, run }) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'cq-btn';
-      b.textContent = label; if (tip) b.dataset.tip = tip;
-      b.onclick = run;
-      return b;
-    }));
+    bar.hidden = true;
+    bar.replaceChildren();
   }
   function renderStarters() {
     const row = $('#samStarters'); if (!row) return;
+    row.hidden = true;
     row.replaceChildren(...STARTERS.map(([label, q, prefix]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sam-chip';
       b.textContent = label;
-      b.onclick = () => (q ? askProducer(q) : draft(prefix));
+      b.onclick = () => { row.hidden = true; q ? askProducer(q) : draft(prefix); };
       return b;
     }));
   }
   renderQuickBar();
   renderStarters();
-  $('#samBtn')?.addEventListener('click', () => draft());
+  $('#samBtn')?.addEventListener('click', () => {
+    const row = $('#samStarters');
+    if (row) row.hidden = !row.hidden;
+    if (!row || !row.hidden) draft();
+  });
 
   // ---------------------------------------------------------------- moments Sam speaks up
   function seedAdminSuggestions() {

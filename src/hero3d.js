@@ -132,6 +132,7 @@ function createGlassPaneMaterial({
  * glass panes floating gently in 3D space with optical depth-of-field edge softness.
  */
 export function startHero3D(opts = {}) {
+  if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)')?.matches) return null;
   const backdrop = opts.container || document.querySelector('.backdrop');
   if (!backdrop) return null;
   if (backdrop.querySelector('canvas.hero3d')) return null;

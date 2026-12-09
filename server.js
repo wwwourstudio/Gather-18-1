@@ -437,7 +437,7 @@ const gatherServer = http.createServer(async (req, res) => {
   let p;
   try { p = decodeURIComponent(u.pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
   if (p === '/' || p.startsWith('/s/') || p.startsWith('/c/')) p = '/index.html';
-  else if (p.startsWith('/w/')) p = '/watch.html';
+  else if (p === '/watch' || p === '/watch/' || p.startsWith('/w/')) p = '/watch.html';
   else if (p === '/controller' || p.startsWith('/controller/')) p = '/controller.html';
   else if (p === '/privacy' || p === '/terms') p += '.html';
   else if (p === '/favicon.ico') p = '/icon.png';

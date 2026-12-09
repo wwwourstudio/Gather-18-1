@@ -64,9 +64,9 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <!-- Stage brand fonts (used in Typography preview cards and drawn into the program canvas). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@600;700&family=JetBrains+Mono:wght@600;800&family=Playfair+Display:wght@700;800&family=Bebas+Neue&family=DM+Serif+Display&display=swap">
-<link rel="stylesheet" href="/tokens.css?v=20261206m">
-<link rel="stylesheet" href="/ui.css?v=20261206m">
-<link rel="stylesheet" href="/style.css?v=20261206m">
+<link rel="stylesheet" href="/tokens.css?v=20261209a">
+<link rel="stylesheet" href="/ui.css?v=20261209a">
+<link rel="stylesheet" href="/style.css?v=20261209a">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -472,8 +472,8 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <ol class="sk-stack" id="chatSk" aria-hidden="true"><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:38%"></span><span class="sk sk-line sm" style="--w:82%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:30%"></span><span class="sk sk-line sm" style="--w:64%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:44%"></span><span class="sk sk-line sm" style="--w:90%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:26%"></span><span class="sk sk-line sm" style="--w:52%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:36%"></span><span class="sk sk-line sm" style="--w:74%"></span></li><li class="sk-row" aria-hidden="true"><span class="sk sk-circle"></span><span class="sk sk-line" style="--w:32%"></span><span class="sk sk-line sm" style="--w:60%"></span></li></ol>
           <ol class="msgs" id="msgs" aria-live="polite"></ol>
         </div>
-        <div class="chat-quick-bar host-only" id="chatQuickBar" role="group" aria-label="Quick stream actions"></div>
-        <div class="sam-starters host-only" id="samStarters" role="group" aria-label="Ask Sam"></div>
+        <div class="chat-quick-bar host-only" id="chatQuickBar" role="group" aria-label="Quick stream actions" hidden></div>
+        <div class="sam-starters host-only" id="samStarters" role="group" aria-label="Ask Sam" hidden></div>
         <form class="composer" id="chatForm" autocomplete="off">
           <div class="chat-composer-top" id="chatComposerTop" hidden>
             <div class="seg sm chat-scope host-only" id="chatScopeSeg" role="radiogroup" aria-label="Message audience">
@@ -496,7 +496,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div>
           <div class="composer-box composer-stacked">
-            <textarea id="chatInput" rows="2" maxlength="1000" placeholder="Message the studio…" aria-label="Message everyone in the studio"></textarea>
+            <textarea id="chatInput" rows="1" maxlength="1000" placeholder="Message the studio…" aria-label="Message everyone in the studio"></textarea>
             <div class="composer-actions">
               <div class="composer-tools">
                 <button type="button" class="icon-btn sm comp-file" id="chatFileBtn" aria-label="Attach a file for the studio" data-tip="Attach studio file"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-paperclip"/></svg></button>
@@ -984,7 +984,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <details class="psec" data-sec="stage-render">
             <summary><b>WebGPU Grade &amp; Omni Video</b><span class="hint" id="wgpuStatus">Standby</span></summary>
             <div class="psec-body form">
-              <label class="toggle-row"><span><b>WebGPU stage color grade</b><small>Real-time WGSL ACES tonemap, 3D LUT &amp; sharpen overlay.</small></span><input type="checkbox" class="toggle sm" id="wgpuEnable" role="switch"></label>
+              <label class="toggle-row"><span><b>WebGPU stage color grade</b><small>Real-time WGSL 3D LUT, HDR PQ tonemap &amp; sharpen overlay.</small></span><input type="checkbox" class="toggle sm" id="wgpuEnable" role="switch"></label>
               <div class="row2">
                 <label class="fld"><span>LUT look</span>
                   <select class="input sm" id="wgpuLutSel">
@@ -996,7 +996,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 </label>
                 <div class="fld"><span>Passes</span>
                   <div class="row" style="gap:10px;padding-top:4px">
-                    <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="wgpuTonemap" checked><span>ACES</span></label>
+                    <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="wgpuTonemap"><span>HDR PQ</span></label>
                     <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="wgpuSharpen"><span>Sharpen</span></label>
                   </div>
                 </div>
@@ -3259,7 +3259,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
-<script src="/app.js?v=20261206m" type="module"></script>
-<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261206m'; tiltPreview(); startLandingPreview(); startHero3D();</script>
+<script src="/app.js?v=20261209a" type="module"></script>
+<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209a'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>
 </html>

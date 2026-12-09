@@ -11438,7 +11438,10 @@ body.pre .app {
   color: #ffffff;
 }
 #userBtn .user-ic-orb[hidden],
-#userBtn.signed .user-ic-orb {
+#userBtn.signed .user-ic-orb,
+#userBtn.signed #userIcon,
+body.signed-in #userBtn .user-ic-orb,
+body.signed-in #userBtn #userIcon {
   display: none !important;
 }
 #userBtn .user-ic-orb .i {
@@ -11492,9 +11495,16 @@ body.pre .app {
   transform: rotate(180deg);
 }
 
-/* Tablet / compact icon-only mode (721px–900px, and compact studio header):
-   Replace boxy navy square with a 40x40 luminous circular jewel */
+/* Tablet / compact icon-only mode (<= 900px): clean circle without overlapping orb/avatar */
 @media (max-width: 900px) {
+  #userBtn.user-btn,
+  #userBtn.user-btn::before,
+  .um-av-ring {
+    animation: none !important;
+  }
+  #userBtn.user-btn::before {
+    display: none !important;
+  }
   #userBtn.user-btn,
   #userBtn.user-btn.signed,
   body:not(.pre) #userBtn.user-btn {
@@ -11511,16 +11521,20 @@ body.pre .app {
   #userBtn.user-btn .user-chev {
     display: none !important;
   }
-  #userBtn.user-btn .user-ic-orb {
+  #userBtn.user-btn:not(.signed) .user-ic-orb {
     display: grid !important;
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
-  #userBtn.user-btn .user-ic-orb .i {
-    width: 16px;
-    height: 16px;
+  #userBtn.user-btn:not(.signed) .user-ic-orb .i {
+    width: 15px;
+    height: 15px;
+  }
+  #userBtn.user-btn.signed .user-ic-orb {
+    display: none !important;
   }
   #userBtn.user-btn.signed .user-av {
+    display: grid !important;
     width: 32px;
     height: 32px;
   }
@@ -14554,19 +14568,132 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
 }
 
 /* ================================================================
+   CALM STUDIO LIVE CHAT (Desktop & Mobile)
+   Removes stacked search bar, pill boxes, quick-bar & starter clutter;
+   keeps search & Sam starters 1-tap expandable from clean icon triggers.
+   ================================================================ */
+[data-panel="chat"] .panel-head.ph2.chat-head {
+  min-height: 46px;
+  padding: 8px 12px !important;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+[data-panel="chat"] .panel-head.ph2.chat-head .ph-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+[data-panel="chat"] .panel-head.ph2.chat-head .ph-title {
+  margin-right: auto;
+}
+[data-panel="chat"] .panel-head.ph2.chat-head .chat-search-btn.on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 18%, var(--fill));
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+[data-panel="chat"] .ph-tools {
+  gap: 6px !important;
+  padding: 0 12px !important;
+  background: transparent !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+[data-panel="chat"] .ph-tools .ph-find[hidden],
+#chatQuickBar[hidden],
+#samStarters[hidden] {
+  display: none !important;
+}
+[data-panel="chat"] .ph-tools .ph-find:not([hidden]) {
+  margin-top: 8px;
+}
+[data-panel="chat"] .ph-tools #chatFilter {
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 14px !important;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+}
+[data-panel="chat"] .ph-tools #chatFilter > [role="tab"] {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-3) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+[data-panel="chat"] .ph-tools #chatFilter > [role="tab"]:hover {
+  color: var(--ink) !important;
+  background: transparent !important;
+}
+[data-panel="chat"] .ph-tools #chatFilter > [role="tab"].on,
+[data-panel="chat"] .ph-tools #chatFilter > [role="tab"][aria-selected="true"] {
+  color: var(--ink) !important;
+  border-bottom-color: var(--accent) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-panel="chat"] .chat-composer-top {
+  margin: 0 0 4px;
+  padding: 0;
+}
+[data-panel="chat"] .chat-scope {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  gap: 4px;
+}
+[data-panel="chat"] .chat-scope button {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+[data-panel="chat"] .chat-scope button.on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  box-shadow: none !important;
+}
+[data-panel="chat"] .composer-box.composer-stacked {
+  gap: 5px;
+  padding: 8px 9px 6px 11px;
+  border-radius: 12px;
+}
+[data-panel="chat"] .composer-box.composer-stacked textarea {
+  min-height: 24px;
+  padding: 0 !important;
+}
+[data-panel="chat"] .composer-box.composer-stacked .composer-actions {
+  padding-top: 5px;
+  border-top-color: color-mix(in srgb, var(--glass-border) 45%, transparent);
+}
+
+/* ================================================================
    MOBILE & TABLET STUDIO REFACTOR (<= 900px)
-   Single authoritative cascade: zero blur jank, zero overlays over stage,
-   single-row dock, scrollable 44px rail, non-clipping deck & dialogs,
-   16px inputs, and full Light + Dark contrast parity.
+   Single authoritative cascade: zero blur jank, clean header login,
+   responsive home hero, single-row dock, scrollable 44px rail,
+   non-clipping deck, 100vw mobile sheet lightboxes & Light/Dark parity.
    ================================================================ */
 @media (max-width: 900px) {
-  /* 1. GPU & main-thread performance: disable expensive blur/aurora layers */
+  /* 1. GPU & main-thread performance: disable expensive blur/aurora/spin layers */
+  .backdrop::before,
   .backdrop .aur,
   .backdrop .aur-panes,
   .stage-card > .stage-ambient,
   .land-halo,
   .land-h1-grad::after,
-  #enterStage::before {
+  #enterStage::before,
+  #userBtn.user-btn::before,
+  .ac-mark-wrap::before {
     display: none !important;
     animation: none !important;
     filter: none !important;
@@ -14574,6 +14701,24 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
 
   .backdrop {
     background: var(--bg) !important;
+  }
+
+  #userBtn.user-btn,
+  .um-av-ring,
+  #userMenuPop.user-menu-pop,
+  #acctDlg .ac-card.signed,
+  #acctDlg #acSaveProfile,
+  #enterDlg .modal-card.enter-card,
+  #wizDlg .modal-card.wiz-card,
+  #inviteDlg .modal-card.inv-card,
+  #liveDlg .modal-card,
+  #liveDlg #liveBtn,
+  .land-h1-grad,
+  #enterStage,
+  .land-art,
+  .land-art .hz-win,
+  .land-art .hz-win::after {
+    animation: none !important;
   }
 
   .app > .top,
@@ -14585,7 +14730,15 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
   .modal-card,
   .popover,
   #userMenuPop,
-  .ctrl-float-win {
+  .ctrl-float-win,
+  .land-eyebrow,
+  .land-join,
+  .land-art .hz-win,
+  .hz-name,
+  #inviteDlg .inv-url,
+  #inviteDlg .modal-close,
+  #acctDlg .ac-hub-foot,
+  #liveDlg .live-go {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -14631,7 +14784,104 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     font-size: 16px !important;
   }
 
-  /* 3. Landing page (body.pre): clean vertical flow, zero clipped/nowrap text */
+  /* 2b. Authoritative Header Login (#userBtn + #mobSignUpBtn + #userMenuPop) */
+  .app > .top .top-actions {
+    gap: 8px;
+    margin-left: auto;
+    min-width: 0;
+  }
+
+  /* Signed-in circular avatar button (Home & Studio): NEVER show .user-ic-orb alongside .user-av */
+  #userBtn.user-btn.signed,
+  body.signed-in #userBtn.user-btn {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, 0.22)) !important;
+    background: rgba(18, 22, 34, 0.96) !important;
+    background-image: none !important;
+    box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.7) !important;
+    justify-content: center;
+    gap: 0 !important;
+    overflow: visible;
+  }
+  :root[data-theme="light"] #userBtn.user-btn.signed,
+  :root[data-theme="light"] body.signed-in #userBtn.user-btn {
+    background: #ffffff !important;
+    background-image: none !important;
+    border-color: color-mix(in srgb, var(--accent) 45%, rgba(15, 23, 42, 0.16)) !important;
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.18) !important;
+  }
+  #userBtn.user-btn.signed .user-ic-orb,
+  #userBtn.user-btn.signed #userIcon,
+  #userBtn.user-btn.signed .user-label,
+  #userBtn.user-btn.signed .user-chev,
+  body.signed-in #userBtn.user-btn .user-ic-orb,
+  body.signed-in #userBtn.user-btn #userIcon,
+  body.signed-in #userBtn.user-btn .user-label,
+  body.signed-in #userBtn.user-btn .user-chev {
+    display: none !important;
+  }
+  #userBtn.user-btn.signed .user-av,
+  body.signed-in #userBtn.user-btn .user-av {
+    display: grid !important;
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50%;
+    box-shadow: none;
+  }
+  #userBtn.user-btn.signed .user-av::after {
+    right: -1px;
+    bottom: -1px;
+    width: 9px;
+    height: 9px;
+  }
+  body.signed-in .mob-signup-btn,
+  body:not(.pre) .mob-signup-btn {
+    display: none !important;
+  }
+
+  /* Account dropdown popover on mobile: crisp fixed sheet below header */
+  #userMenuPop.user-menu-pop {
+    position: fixed !important;
+    top: 58px !important;
+    right: 12px !important;
+    left: 12px !important;
+    width: auto !important;
+    max-width: 360px !important;
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-left: auto;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(15, 18, 28, 0.98) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 22px 52px -12px rgba(0, 0, 0, 0.85);
+  }
+  :root[data-theme="light"] #userMenuPop.user-menu-pop {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.13) !important;
+    box-shadow: 0 20px 48px -14px rgba(15, 23, 42, 0.24);
+  }
+  #userMenuPop .um-item {
+    min-height: 44px;
+  }
+  #userMenuPop .um-theme-row {
+    min-height: 44px;
+  }
+  #userMenuPop .um-theme-seg button {
+    min-height: 28px;
+  }
+  .um-cta-primary,
+  .um-cta-ghost {
+    min-height: 42px;
+  }
+
+  /* 3. Mobile Home Page (body.pre): clean vertical flow, crisp CTAs, zero overflow */
   body.pre {
     height: auto !important;
     min-height: 100dvh;
@@ -14643,7 +14893,7 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     min-height: 100dvh;
     overflow: visible !important;
     grid-template-rows: auto auto minmax(0, 1fr);
-    padding: 0 0 max(20px, env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 0 max(24px, env(safe-area-inset-bottom, 0px)) !important;
   }
   body.pre .main,
   body.pre .studio {
@@ -14658,28 +14908,46 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     height: 54px;
     padding: 0 12px 0 14px !important;
     gap: 8px;
+    border-bottom: 1px solid var(--line);
   }
   body.pre .app > .top .logo-word {
-    font-size: 23px;
+    font-size: 22px;
+  }
+
+  /* Signed-out Home header pills: crisp Sign in + Sign up */
+  body.pre:not(.signed-in) #helpTop,
+  body.pre:not(.signed-in) #settingsTop {
+    display: none !important;
   }
   body.pre:not(.signed-in) #userBtn.user-btn {
     width: auto !important;
     min-width: 44px !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    padding: 0 12px 0 8px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 12px 0 7px !important;
     border-radius: 999px !important;
-    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    box-shadow: none !important;
+    gap: 7px !important;
   }
-  body.pre:not(.signed-in) #userBtn.user-btn .user-ic-orb {
+  body.pre:not(.signed-in) #userBtn.user-btn .user-av,
+  body.pre:not(.signed-in) #userBtn.user-btn .user-chev {
+    display: none !important;
+  }
+  body.pre:not(.signed-in) #userBtn.user-btn #userIcon.user-ic-orb {
     display: grid !important;
-    width: 24px;
-    height: 24px;
+    width: 24px !important;
+    height: 24px !important;
+  }
+  body.pre:not(.signed-in) #userBtn.user-btn #userIcon.user-ic-orb .i {
+    width: 13px !important;
+    height: 13px !important;
   }
   body.pre:not(.signed-in) #userBtn.user-btn .user-label {
     display: inline !important;
     font: 600 13px/1 var(--font-ui);
-    color: var(--ink);
+    color: var(--ink) !important;
   }
   :root[data-theme="light"] body.pre:not(.signed-in) #userBtn.user-btn {
     background: rgba(15, 23, 42, 0.05) !important;
@@ -14692,39 +14960,47 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
-    height: 40px;
-    min-height: 40px;
+    height: 38px;
+    min-height: 38px;
     padding: 0 15px;
     border-radius: 999px;
     font: 700 13px/1 var(--font-ui);
     white-space: nowrap;
+    box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 75%, transparent);
   }
 
   body.pre .landing {
     height: auto !important;
     min-height: 0;
     overflow: visible !important;
-    gap: 20px;
-    padding: 20px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)) !important;
+    gap: 18px;
+    padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px)) !important;
   }
   body.pre .land-copy {
     width: 100%;
     max-width: 560px;
-    gap: 14px;
+    gap: 13px;
     text-align: left;
     align-items: stretch;
-  }
-  body.pre .land-copy h1 {
-    font-size: clamp(30px, 8.6vw, 48px) !important;
-    line-height: 1.06 !important;
-    white-space: normal !important;
-    letter-spacing: -0.04em;
   }
   body.pre .land-eyebrow {
     align-self: flex-start;
     max-width: 100%;
+    height: auto;
+    min-height: 30px;
+    padding: 5px 12px;
     white-space: normal;
     line-height: 1.3;
+    background: var(--fill);
+    border-color: var(--line-2);
+    box-shadow: none;
+  }
+  body.pre .land-copy h1 {
+    font-size: clamp(29px, 8.2vw, 46px) !important;
+    line-height: 1.06 !important;
+    white-space: normal !important;
+    letter-spacing: -0.04em;
+    max-width: 100%;
   }
   body.pre .land-sub {
     padding-inline: 0;
@@ -14736,33 +15012,85 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     white-space: normal !important;
   }
   body.pre .land-cta {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+    max-width: none;
+    margin-top: 2px;
   }
   body.pre .land-cta #enterStage {
     width: 100%;
+    height: 48px;
     min-height: 48px;
+    border-radius: 13px;
   }
   body.pre .land-join {
     width: 100%;
+    min-width: 0;
+    flex: none;
+    height: auto !important;
+    min-height: 52px;
+    padding: 5px;
+    border-radius: 13px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+    background: rgba(18, 22, 34, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+  }
+  :root[data-theme="light"] body.pre .land-join {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.15);
+    box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.16);
   }
   body.pre .land-join-box {
-    min-height: 48px;
+    min-height: 42px;
+    height: 42px;
   }
   body.pre .land-join #landJoinGo {
-    min-height: 48px;
+    min-height: 42px;
+    height: 42px;
     padding: 0 18px;
+  }
+  body.pre #heroSchedule {
+    justify-self: flex-start;
+    min-height: 44px;
+    padding: 8px 0;
   }
   body.pre .land-art {
     flex: none !important;
     width: min(560px, 100%);
-    max-height: 360px;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(#000 72%, transparent);
-    mask-image: linear-gradient(#000 72%, transparent);
+    max-height: none;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  body.pre .land-art .hz-win {
+    padding: 10px;
+    border-radius: 16px;
+    box-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.65);
+  }
+  body.pre .land-art .hz-win::after {
+    display: none;
+  }
+  body.pre .land-art .hz-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  body.pre .land-art .hz-chat {
+    display: none;
+  }
+  body.pre .land-art .land-callout {
+    display: none !important;
+  }
+  body.pre .land-art .hz-plats {
+    display: none;
+  }
+  :root[data-theme="light"] body.pre .land-art .hz-win {
+    background: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 16px 36px -18px rgba(15, 23, 42, 0.2);
   }
 
   /* 4. Studio workspace (body:not(.pre)) */
@@ -14792,8 +15120,7 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
   body:not(.pre) .top-actions > #helpTop,
   body:not(.pre) .top-actions > #settingsTop,
   body:not(.pre) #watchTop > span,
-  body:not(.pre) #enterTop > span,
-  body:not(.pre) .mob-signup-btn {
+  body:not(.pre) #enterTop > span {
     display: none !important;
   }
   body:not(.pre) .app > .top .top-actions {
@@ -14801,8 +15128,7 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     margin-left: auto;
   }
   body:not(.pre) #watchTop,
-  body:not(.pre) #enterTop,
-  body:not(.pre) #userBtn.user-btn {
+  body:not(.pre) #enterTop {
     width: 40px !important;
     min-width: 40px !important;
     height: 40px !important;
@@ -14811,8 +15137,14 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     border-radius: 10px !important;
     justify-content: center;
   }
-  body:not(.pre) #userBtn.user-btn {
+  body:not(.pre) #userBtn.user-btn:not(.signed) {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 !important;
     border-radius: 999px !important;
+    justify-content: center;
   }
   body:not(.pre) #liveTop {
     height: 38px !important;
@@ -14856,7 +15188,6 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
   :root[data-theme="light"] body:not(.pre) .stage-card {
     background: #f1f5f9 !important;
   }
-  /* Static utility row ABOVE stage canvas — never covers faces or stage overlays */
   body:not(.pre) .stage-card > .stage-topbar {
     position: static !important;
     inset: auto !important;
@@ -15222,56 +15553,35 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     padding: 10px 12px max(16px, env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* Restore slim Chat Filter row (All | Viewers | Q&A | Super chats | AI) + Chat options button */
+  /* Clean Chat Header + Underline Filter Row + Search/Options Icons */
   body:not(.pre) [data-panel="chat"] .chat-head {
     display: flex !important;
     align-items: center;
     flex-wrap: nowrap;
-    gap: 6px;
-    min-height: 40px;
-    padding: 4px 10px !important;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px !important;
     border-bottom: 1px solid var(--line);
   }
-  body:not(.pre) [data-panel="chat"] .chat-head h2,
-  body:not(.pre) [data-panel="chat"] .chat-head .panel-ic,
+  body:not(.pre) [data-panel="chat"] .chat-head .ph-ic,
   body:not(.pre) [data-panel="chat"] .chat-head .chat-mood,
   body:not(.pre) #popChatBtn {
     display: none !important;
   }
-  body:not(.pre) [data-panel="chat"] .chat-head .chat-filter {
-    order: 1;
-    display: flex !important;
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    flex-wrap: nowrap;
-    gap: 4px;
+  body:not(.pre) [data-panel="chat"] .chat-head .ph-title {
+    display: block !important;
+    margin-right: auto;
   }
-  body:not(.pre) [data-panel="chat"] .chat-head .chat-filter::-webkit-scrollbar {
-    display: none;
+  body:not(.pre) [data-panel="chat"] .chat-head .ph-title h2 {
+    font-size: 14px;
+    margin: 0;
   }
-  body:not(.pre) [data-panel="chat"] .chat-head .chat-filter button {
-    flex: none;
-    height: 30px;
-    padding: 0 10px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
+  body:not(.pre) [data-panel="chat"] .chat-head .chat-search-btn,
   body:not(.pre) [data-panel="chat"] .chat-head .chat-opts-btn {
-    order: 2;
     flex: none;
     display: inline-grid !important;
     width: 34px;
     height: 34px;
-  }
-  body:not(.pre) .chat-quick-bar {
-    padding: 6px 10px 2px;
-  }
-  body:not(.pre) .cq-btn {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 11.5px;
   }
 
   body:not(.pre) .main > .side .composer {
@@ -15296,7 +15606,7 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     border-radius: 10px !important;
   }
 
-  /* 7. Mobile Pop-out Floating Controller (#ctrlFloatWin) & Dialog Sheets */
+  /* 7. Mobile Pop-out Floating Controller (#ctrlFloatWin) */
   .ctrl-float-win {
     top: auto !important;
     left: 8px !important;
@@ -15307,43 +15617,568 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     border-radius: 16px !important;
   }
 
-  dialog.modal {
-    padding: 0;
+  /* ================================================================
+     8. ALL STUDIO LIGHTBOXES -> EDGE-TO-EDGE 100VW MOBILE BOTTOM SHEETS
+     ================================================================ */
+  dialog.modal,
+  #enterDlg,
+  #wizDlg,
+  #acctDlg,
+  #settingsDlg,
+  #inviteDlg,
+  #liveDlg,
+  #aidDlg,
+  #helpDlg,
+  #logoCropDlg,
+  #guestBriefDlg,
+  #recDlg,
+  #leaveDlg,
+  #driveDelDlg {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    margin: auto 0 0 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
   }
+
+  dialog.modal::backdrop {
+    background: rgba(3, 6, 14, 0.72) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
   dialog.modal > .modal-card,
   #enterDlg .modal-card,
+  #enterDlg.home-code-only .modal-card.enter-card,
   #wizDlg .modal-card.wiz-card,
-  #liveDlg .modal-card,
-  #inviteDlg .modal-card,
   #acctDlg .ac-card,
-  #settingsDlg .modal-card.settings-card {
+  #acctDlg .ac-card.signed,
+  #settingsDlg .modal-card.settings-card,
+  #inviteDlg .modal-card.inv-card,
+  #liveDlg .modal-card,
+  #aidDlg .modal-card.aid-card,
+  #helpDlg .modal-card.help-card,
+  #logoCropDlg .modal-card.logo-crop-card,
+  #guestBriefDlg .modal-card,
+  #recDlg .modal-card,
+  #leaveDlg .modal-card,
+  #driveDelDlg .modal-card {
     width: 100% !important;
     max-width: 100vw !important;
-    max-height: 94dvh !important;
-    margin: auto 0 0 !important;
-    border-radius: 18px 18px 0 0 !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    height: auto;
+    max-height: 92dvh !important;
+    margin: auto 0 0 0 !important;
+    border-radius: 20px 20px 0 0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-bottom: 0 !important;
+    background: #101420 !important;
+    box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.75) !important;
+  }
+
+  :root[data-theme="light"] dialog.modal > .modal-card,
+  :root[data-theme="light"] #enterDlg .modal-card,
+  :root[data-theme="light"] #wizDlg .modal-card.wiz-card,
+  :root[data-theme="light"] #acctDlg .ac-card,
+  :root[data-theme="light"] #acctDlg .ac-card.signed,
+  :root[data-theme="light"] #settingsDlg .modal-card.settings-card,
+  :root[data-theme="light"] #inviteDlg .modal-card.inv-card,
+  :root[data-theme="light"] #liveDlg .modal-card,
+  :root[data-theme="light"] #aidDlg .modal-card.aid-card,
+  :root[data-theme="light"] #helpDlg .modal-card.help-card,
+  :root[data-theme="light"] #logoCropDlg .modal-card.logo-crop-card,
+  :root[data-theme="light"] #guestBriefDlg .modal-card,
+  :root[data-theme="light"] #recDlg .modal-card,
+  :root[data-theme="light"] #leaveDlg .modal-card,
+  :root[data-theme="light"] #driveDelDlg .modal-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.22) !important;
+    color: #0f172a;
+  }
+
+  dialog.modal .modal-close {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border-radius: 11px !important;
+  }
+
+  /* 8a. Step into the studio (#enterDlg) */
+  #enterDlg .enter-head {
+    padding: 14px 14px 12px 16px !important;
+    gap: 10px;
+  }
+  #enterDlg .enter-head h2 {
+    font-size: 18px;
   }
   #enterDlg .green-room {
     grid-template-columns: 1fr !important;
-    gap: 14px;
-    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 14px !important;
+    padding: 14px 16px max(18px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #enterDlg .preview {
+    max-height: 210px;
+    border-radius: 12px;
+  }
+  #enterDlg .gr-fx {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    height: auto;
+    padding: 4px;
+  }
+  #enterDlg .gr-fx button {
+    min-height: 36px;
+  }
+  #enterDlg .gr-dev {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #enterDlg .gr-dev select {
+    min-height: 42px;
+  }
+  .face-auth-head {
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .face-auth-actions {
     grid-template-columns: 1fr !important;
+  }
+  .face-auth-actions .btn,
+  #enterDlg .enter-go {
+    min-height: 46px;
+  }
+
+  /* 8b. Start a broadcast (#wizDlg) */
+  #wizDlg .wiz-head {
+    padding: 12px 12px 12px 16px !important;
+    align-items: flex-start;
+  }
+  #wizDlg .wiz-head-l {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+  #wizDlg .wiz-head h2 {
+    font-size: 17px;
+  }
+  #wizDlg .wiz-mode-seg {
+    width: 100%;
+    height: 40px;
+  }
+  #wizDlg .wiz-scroll {
+    padding: 14px 16px 18px !important;
+  }
+  #wizDlg .wiz-canvas {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  #wizDlg .wiz-col-setup {
+    padding-right: 0 !important;
+    border-right: 0 !important;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  #wizDlg .wiz-types {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #wizDlg .wiz-type {
+    padding: 8px 6px;
+    gap: 5px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #wizDlg .wiz-opts-grid,
+  #wizDlg .wiz-row2,
+  #wizDlg .row3 {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+  #wizDlg .wiz-notifs {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #wizDlg .social-matrix {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #wizDlg .w-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    background: #0d1220 !important;
+    border-top: 1px solid var(--line);
+  }
+  :root[data-theme="light"] #wizDlg .w-nav {
+    background: #f8fafc !important;
+  }
+  #wizDlg .wiz-ready-note,
+  #wizDlg .w-nav .grow {
+    display: none;
+  }
+  #wizDlg #wSaveDefaults {
+    margin-right: auto;
+    min-height: 40px;
+  }
+  #wizDlg #wCancelBtn,
+  #wizDlg #wGo {
+    min-height: 44px;
+    flex: 1 1 110px;
+  }
+
+  /* 8c. Account Modal (#acctDlg — signed-out & signed-in hub) */
+  #acctDlg .ac-card {
+    grid-template-columns: 1fr !important;
+  }
+  #acctDlg .ac-side {
+    display: none !important;
+  }
+  #acctDlg .ac-main {
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom, 0px)) !important;
+    gap: 12px;
+  }
+  #acctDlg .ac-card:not(.signed) .ac-main > h2 {
+    font-size: 20px;
+    padding-right: 46px;
+  }
+  #acctDlg .ac-card.signed {
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden !important;
+  }
+  #acctDlg .ac-card.signed .ac-main {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 !important;
+    gap: 0;
+    overflow: hidden;
+  }
+  #acctDlg .ac-card.signed .ac-main > h2 {
+    flex: none;
+    min-height: 54px;
+    padding: 0 58px 0 16px !important;
+    font-size: 17px;
+  }
+  #acctDlg .ac-card.signed > form[method="dialog"] {
+    inset: 6px 8px auto auto !important;
+  }
+  #acctDlg .ac-hub {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #acctDlg .ac-nav {
+    flex: none;
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 8px 12px !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    scrollbar-width: none;
+  }
+  #acctDlg .ac-nav::-webkit-scrollbar {
+    display: none;
+  }
+  #acctDlg .ac-nav-id {
+    display: none !important;
+  }
+  #acctDlg .ac-nav-btn {
+    flex: none;
+    width: auto;
+    min-height: 36px;
+    padding: 0 12px !important;
+    white-space: nowrap;
+  }
+  #acctDlg .ac-panes {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  #acctDlg .ac-pane {
+    padding: 14px 16px 20px !important;
+  }
+  #acctDlg .ac-profile-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #acctDlg .ac-grid-2,
+  #acctDlg .ac-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+  #acctDlg .ac-info-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #acctDlg .ac-btn-row {
+    flex-wrap: wrap;
+  }
+  #acctDlg .ac-hub-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    background: #0d1220 !important;
+    border-top: 1px solid var(--line);
+  }
+  :root[data-theme="light"] #acctDlg .ac-hub-foot {
+    background: #f8fafc !important;
+  }
+  #acctDlg .ac-sync-msg {
+    display: none;
+  }
+  #acctDlg .ac-foot-acts {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  #acctDlg .ac-foot-acts .btn {
+    min-height: 44px;
+  }
+
+  /* 8d. Studio Settings (#settingsDlg) */
+  #settingsDlg .modal-card.settings-card {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    height: min(90dvh, 720px) !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  #settingsDlg .settings-card > form {
+    position: absolute;
+    top: 8px !important;
+    right: 8px !important;
+    z-index: 4;
+  }
+  #settingsDlg .set-nav {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 56px 10px 14px !important;
+    overflow-x: auto;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  #settingsDlg .set-nav::-webkit-scrollbar {
+    display: none;
+  }
+  #settingsDlg .set-nav h2 {
+    margin: 0 8px 0 0 !important;
+    font-size: 16px;
+    flex: none;
+    padding: 0;
+  }
+  #settingsDlg .set-nav-btn {
+    flex: none;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  #settingsDlg .settings-body {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    min-height: 0;
+    padding: 12px 12px max(18px, env(safe-area-inset-bottom, 0px)) !important;
+    gap: 12px;
+  }
+  #settingsDlg .set-sec {
+    padding: 14px !important;
+  }
+  #settingsDlg .row2 {
+    grid-template-columns: 1fr !important;
+  }
+  #settingsDlg .plat {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #settingsDlg .plat .btn {
+    min-height: 40px;
+  }
+
+  /* 8e. Invite & Share (#inviteDlg) */
+  #inviteDlg .inv-head {
+    padding: 12px 12px 12px 16px !important;
+  }
+  #inviteDlg .inv-seats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    padding: 12px 16px 0 !important;
+  }
+  #inviteDlg .inv-grid-2 {
+    grid-template-columns: 1fr !important;
+    gap: 14px;
+    padding: 14px 16px 16px !important;
+  }
+  #inviteDlg .inv-col:first-child {
+    padding-right: 0 !important;
+    border-right: 0 !important;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  #inviteDlg .inv-qr-stage {
+    gap: 12px;
+    padding: 10px;
+  }
+  #inviteDlg .inv-qr-mat {
+    width: 88px;
+    padding: 6px;
+  }
+  #inviteDlg .inv-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    padding: 10px 16px max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    background: #0d1220 !important;
+    border-top: 1px solid var(--line);
+  }
+  :root[data-theme="light"] #inviteDlg .inv-nav {
+    background: #f8fafc !important;
+  }
+  #inviteDlg #invDoneBtn {
+    min-height: 44px;
+  }
+
+  /* 8f. Go Live Dialog (#liveDlg) */
+  #liveDlg .modal-card > form[method="dialog"] {
+    top: 8px !important;
+    right: 8px !important;
+  }
+  #liveDlg h2#liveH {
+    min-height: 56px;
+    padding: 0 58px 0 16px !important;
+    font-size: 17px;
+  }
+  #liveDlg .live-body {
+    padding: 14px 16px 0 !important;
+    gap: 14px;
+  }
+  #liveDlg .live-row {
+    flex-wrap: wrap;
+    gap: 8px;
   }
   #liveDlg .live-go {
     position: sticky;
     bottom: 0;
     z-index: 5;
-    background: var(--surface-2);
+    margin: 4px -16px 0 !important;
+    background: #0d1220 !important;
     padding: 12px 16px max(14px, env(safe-area-inset-bottom, 0px)) !important;
   }
   :root[data-theme="light"] #liveDlg .live-go {
-    background: #ffffff;
+    background: #f8fafc !important;
+  }
+  #liveDlg #liveBtn {
+    min-height: 48px;
   }
 
-  /* Analytics KPIs on ultra-narrow viewports */
+  /* 8g. AI Designer Dialog (#aidDlg) */
+  #aidDlg .modal-card.aid-card {
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    gap: 12px;
+  }
+  #aidDlg .aid-head {
+    padding-right: 48px;
+  }
+  #aidDlg .aid-body {
+    grid-template-columns: 1fr !important;
+    gap: 12px;
+  }
+  #aidDlg .aid-preview {
+    max-height: 210px;
+  }
+  #aidDlg .aid-history {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #aidDlg .aid-go,
+  #aidDlg #aidUse {
+    min-height: 44px;
+  }
+  #aidDlg .aid-foot {
+    padding-top: 10px;
+  }
+  #aidDlg .aid-foot .hint,
+  #aidDlg .aid-foot .grow {
+    display: none;
+  }
+  #aidDlg #aidUse {
+    width: 100%;
+  }
+
+  /* 8h. Help, Logo Cropper, Recording, Guest Brief, Leave & Delete Cloud Clip Dialogs */
+  #helpDlg .modal-card.help-card {
+    padding: 16px 16px max(18px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #helpDlg .help-head {
+    padding-right: 44px;
+  }
+  #helpDlg .help-qcard {
+    min-height: 52px;
+  }
+
+  #logoCropDlg .modal-card.logo-crop-card {
+    padding: 16px 16px max(18px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #logoCropDlg .logo-crop-stage {
+    width: min(240px, 64vw);
+    height: min(240px, 64vw);
+  }
+  #logoCropDlg .btn {
+    min-height: 40px;
+  }
+
+  #guestBriefDlg .modal-card,
+  #recDlg .modal-card,
+  #leaveDlg .modal-card,
+  #driveDelDlg .modal-card {
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #recDlg .row2 {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+  #recDlg video#recVideo {
+    max-height: 220px;
+  }
+  #guestBriefDlg .row.between:last-child {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #leaveDlg .row,
+  #driveDelDlg .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #leaveDlg .row .btn,
+  #driveDelDlg .row .btn {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  /* Analytics KPIs */
   .an-kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -15352,6 +16187,37 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
   }
   .an-kpi-val {
     font-size: 15px;
+  }
+}
+
+/* Portrait tablet (680px - 900px) landing preview polish */
+@media (min-width: 680px) and (max-width: 900px) {
+  body.pre .land-copy {
+    max-width: 660px;
+    text-align: center;
+    align-items: center;
+  }
+  body.pre .land-eyebrow {
+    align-self: center;
+  }
+  body.pre #heroSchedule {
+    justify-self: center;
+  }
+  body.pre .land-cta {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  body.pre .land-cta #enterStage {
+    width: auto;
+    padding: 0 24px;
+  }
+  body.pre .land-art {
+    width: min(740px, 100%);
+  }
+  body.pre .land-art .hz-body {
+    grid-template-columns: minmax(0, 1fr) 210px;
+  }
+  body.pre .land-art .hz-chat {
+    display: flex;
   }
 }
 
@@ -15364,4 +16230,5 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     border-top: 1px solid var(--line);
   }
 }
+
 
