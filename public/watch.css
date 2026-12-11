@@ -5742,6 +5742,149 @@ html.studio-chat #wMe { display: none !important; }
   }
 }
 
+/* Universal Watch anti-overflow hardening across Desktop, iPad, and Mobile */
+html,
+body,
+.wv {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+.wv-top {
+  overflow: visible;
+}
+.wv-title {
+  min-width: 0;
+}
+.wv-top-acts {
+  flex: 0 0 auto;
+}
+
+/* Mobile & iPad Portrait (<= 900px): 44px touch target floor & narrow-screen grid guards */
+@media (max-width: 900px) {
+  .wv-top {
+    height: auto;
+    min-height: 54px;
+    padding: 5px 8px 5px 12px !important;
+  }
+  .wv-user-btn,
+  .wv-top-bag,
+  .wv-info-ic,
+  .wv-share-top {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  .wv-user-btn.signed,
+  .wv-info-ic,
+  .wv-share-top {
+    width: 44px !important;
+    min-width: 44px !important;
+  }
+  .wv-opt-btn {
+    min-height: 40px;
+  }
+  .wv-unmute {
+    height: 44px;
+    min-height: 44px;
+  }
+  .wv-gm-act,
+  .wv-chat-subtabs button,
+  .wv-lb-acts .btn.sm,
+  .wv-lb-btns .btn.sm,
+  .wv-show-acts .btn,
+  .wv-show-acts .icon-btn,
+  .wv-clip-presets .btn.sm,
+  .wv-sign-switch .btn.link,
+  .wv-guest .btn.link {
+    min-height: 44px;
+  }
+  .wv-chat-head {
+    height: 48px;
+  }
+  .wv-lang-sel {
+    height: 44px;
+    min-height: 44px;
+  }
+  .wv-3d-btn {
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .wv-3d-swatch {
+    width: 36px;
+    height: 36px;
+  }
+  .wv-composer-box .wv-tools .wv-tool,
+  .wv-composer-box .wv-tools .wv-tipbtn,
+  .wv-composer-box .wv-tools .wv-send {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .wv-composer-box .wv-tools .wv-me {
+    height: 44px;
+    min-height: 44px;
+  }
+  dialog.modal > .modal-card.wv-sheet .modal-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .wv-picker {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .wv-picker button {
+    min-height: 44px;
+  }
+}
+
+/* iPad Portrait (641px – 900px) centered tablet modals & touch target polish */
+@media (min-width: 641px) and (max-width: 900px) {
+  dialog.modal {
+    width: min(620px, calc(100vw - 32px)) !important;
+    max-width: min(620px, calc(100vw - 32px)) !important;
+    margin: auto !important;
+  }
+  dialog.modal > .modal-card.wv-sheet {
+    margin: 0 !important;
+    border-radius: 20px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6) !important;
+  }
+  :root[data-theme="light"] dialog.modal > .modal-card.wv-sheet {
+    border-bottom-color: rgba(15, 23, 42, 0.12) !important;
+  }
+}
+
+/* Coarse pointer touch floor across iPad Landscape & touch devices */
+@media (pointer: coarse) {
+  .wv-acts button,
+  .wv-composer-box .wv-tools .wv-tool,
+  .wv-composer-box .wv-tools .wv-tipbtn,
+  .wv-composer-box .wv-tools .wv-send,
+  .wv-tabs button,
+  .wv-lang-sel,
+  .wv-top-acts > button,
+  .wv-c,
+  .wv-opt-btn,
+  .wv-3d-btn,
+  .wv-pt-hypeit,
+  .wv-reward {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .wv-3d-swatch {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
+
+
 
 
 

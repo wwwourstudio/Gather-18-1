@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080c18">
   <title>3D Stream Remote — Gather</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -330,15 +331,17 @@
       gap: 6px;
     }
     .ctrl-wf-btn {
-      height: 34px;
-      padding: 0 6px;
+      min-height: 40px;
+      padding: 6px 8px;
       border-radius: 10px;
       border: 1px solid var(--pad-border);
       background: var(--pad-bg);
       box-shadow: var(--pad-shadow);
       color: var(--ink-2);
-      font: 600 11px/1 var(--font-ui);
+      font: 600 11.5px/1.15 var(--font-ui);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       cursor: pointer;
     }
     .ctrl-wf-btn:hover { color: var(--ink); border-color: rgba(129, 140, 248, 0.6); }
@@ -354,14 +357,14 @@
     .mc-ini { position: absolute; inset: 0; display: grid; place-items: center; background: #0f172a; }
     .mc-ini[hidden] { display: none; }
     .mc-ini span { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font: 700 13px/1 var(--font-ui); color: #e2e8f0; background: rgba(99, 102, 241, 0.3); border: 1px solid rgba(129, 140, 248, 0.5); }
-    .mc-state { position: absolute; top: 6px; left: 6px; z-index: 2147483000 !important; padding: 2px 6px; border-radius: 5px; font: 700 10px/1.2 var(--font-ui); background: rgba(9, 13, 26, 0.84); color: #cbd5e1; }
+    .mc-state { position: absolute; top: 6px; left: 6px; z-index: 2; padding: 2px 6px; border-radius: 5px; font: 700 10px/1.2 var(--font-ui); background: rgba(9, 13, 26, 0.84); color: #cbd5e1; }
     .mc-state.on { background: rgba(16, 185, 129, 0.92); color: #042f2e; }
     .mc-vu { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
     .mc-vu i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #facc15, #ef4444); transition: width 0.12s linear; }
     .mc-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-    .mc-name { position: relative; z-index: 2147483000 !important; font: 600 12px/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mc-name { position: relative; z-index: 2; font: 600 12px/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mc-btns { display: flex; gap: 4px; flex: none; }
-    .mc-btn { padding: 5px 9px; border-radius: 7px; border: 1px solid var(--pad-border); background: var(--pad-bg); color: var(--ink-2); font: 600 11px/1.1 var(--font-ui); cursor: pointer; }
+    .mc-btn { min-height: 34px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--pad-border); background: var(--pad-bg); color: var(--ink-2); font: 600 11.5px/1.1 var(--font-ui); cursor: pointer; }
     .mc-btn.on { border-color: rgba(244, 63, 94, 0.65); background: rgba(244, 63, 94, 0.22); color: #fff; }
 
     /* 3D Quick Scenes */
@@ -409,7 +412,60 @@
     .ctrl-super-top b { color: var(--gold); }
     .ctrl-super-item p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
     .ctrl-super-acts { display: flex; gap: 6px; }
-    .ctrl-super-acts .btn { height: 30px; padding: 0 10px; font-size: 11.5px; }
+    .ctrl-super-acts .btn { min-height: 36px; padding: 0 12px; font-size: 12px; }
+
+    /* Universal overflow guard for grid tracks */
+    html, body { max-width: 100vw; overflow-x: clip; }
+    .ctrl-remote-3d > *, .mc-tile, .ctrl-sec { min-width: 0; }
+
+    /* Responsive Mobile Touch (<= 767px closes 541–767px gap) & 2-Column iPad/Desktop Broadcast Deck */
+    @media (max-width: 767px) {
+      .ctrl-ai-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .ctrl-wf-btn { min-height: 44px; font-size: 12.5px; }
+      .ctrl-key, .ctrl-scene-btn, .btn, .input, .csb-btn, .ctk-stage-btn, .ctrl-ai-apply, .ctrl-pre-chip, .mc-btn { min-height: 44px; }
+      .ctk-ic { width: 44px; height: 44px; font-size: 15px; }
+    }
+    @media (max-width: 540px) {
+      .ctrl-page { padding: 10px 10px max(18px, env(safe-area-inset-bottom, 0px)); }
+      .ctrl-remote-3d { padding: 12px; border-radius: 18px; }
+      .ctrl-transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ctrl-banner-row { flex-wrap: wrap; }
+      .ctrl-banner-row .input { flex: 1 1 100%; }
+      .ctrl-banner-row .btn { flex: 1 1 0; }
+      .ctrl-super-bar { flex-wrap: wrap; }
+      .csb-acts { width: 100%; justify-content: flex-end; }
+    }
+    @media (max-width: 380px) {
+      .ctrl-deck-head { flex-wrap: wrap; }
+      .ctrl-scenes { grid-template-columns: 1fr; }
+    }
+    @media (min-width: 768px) {
+      .ctrl-page { max-width: 980px; padding: 20px; }
+      .ctrl-remote-3d {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 16px;
+        padding: 20px;
+      }
+      .ctrl-deck-head { grid-column: 1 / -1; }
+      .ctrl-super-bar { grid-column: 1; }
+      .ctrl-ticker { grid-column: 2; }
+      .ctrl-sec[aria-label="Live transport"],
+      .ctrl-sec[aria-label="Multi-cam switcher"],
+      .ctrl-sec[aria-label="Quick scenes"] { grid-column: 1; }
+      .ctrl-sec[aria-label="AI Director and Workflow"],
+      .ctrl-sec[aria-label="Quick banner"],
+      .ctrl-sec#ctrlSupersSec { grid-column: 2; }
+      /* Inside the 2-column deck, keep workflow buttons legible instead of 4 narrow clipped columns */
+      .ctrl-ai-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    }
+    @media (min-width: 1025px) {
+      .ctrl-ai-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (pointer: coarse) {
+      .ctk-ic { width: 44px; height: 44px; }
+      .csb-btn, .ctrl-pre-chip, .ctrl-wf-btn, .ctrl-scene-btn, .mc-btn, .ctrl-ai-apply, .ctk-stage-btn, .btn, .input { min-height: 44px; }
+    }
   </style>
 </head>
 <body>

@@ -16,6 +16,6 @@ module.exports = async (req, res) => {
     const status = e.status || 500;
     if (status === 500) console.error('[gather]', action, e);
     // Internal errors here never include secrets (store errors are sanitized), and the detail makes setup problems fixable.
-    res.status(status).json({ error: status === 500 ? `The studio server hit an error: ${e.message}` : e.message });
+    res.status(status).json({ error: status === 500 ? 'The studio server hit an unexpected error. Please try again.' : e.message });
   }
 };

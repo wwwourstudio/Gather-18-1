@@ -1151,7 +1151,13 @@ function setReward(r) {
 }
 async function refreshXp() {
   if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to keep your XP'; return; }
-  try { const r = await api('wxp', creds()); W.serverXp = r.xp; $('#wXpServer').textContent = `${r.xp.toLocaleString()} XP`; } catch {}
+  try {
+    const r = await api('wxp', creds());
+    W.serverXp = Number(r.xp) || 0;
+    const label = `${W.serverXp.toLocaleString()} XP`;
+    $('#wXpServer').textContent = label;
+    if ($('#wPtXp')) { $('#wPtXp').textContent = label; $('#wPtXp').title = 'Your banked show XP'; }
+  } catch {}
 }
 async function spendReward(text) {
   try {
@@ -1162,7 +1168,10 @@ async function spendReward(text) {
     $('#wMsgs').append(msgEl(r.msg)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     toast(W.reward === 'song' ? 'Song request sent to the host.' : 'Your message is highlighted.');
     setReward(null);
-    W.serverXp = r.xp; $('#wXpServer').textContent = `${r.xp.toLocaleString()} XP`;
+    W.serverXp = Number(r.xp) || 0;
+    const label = `${W.serverXp.toLocaleString()} XP`;
+    $('#wXpServer').textContent = label;
+    if ($('#wPtXp')) $('#wPtXp').textContent = label;
   } catch (err) { showErr('#wErr', err.message); }
 }
 $$('.wv-reward').forEach((b) => b.addEventListener('click', async () => {

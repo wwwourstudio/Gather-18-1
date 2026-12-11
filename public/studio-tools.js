@@ -1593,7 +1593,7 @@ function initShowPowerTools(api) {
     <summary><b>Clip &amp; post · Auto shorts</b><span class="hint">vertical 9:16 + captions</span></summary>
     <div class="psec-body form">
       <div class="row">
-        <button type="button" class="btn sm primary grow" id="markMomentBtn">🎬 Mark moment <kbd>M</kbd></button>
+        <button type="button" class="btn sm primary grow" id="markMomentBtn">🎬 Mark moment <kbd>H</kbd></button>
         <button type="button" class="btn sm" id="autoShortsBtn">✨ Auto shorts</button>
       </div>
       <label class="toggle-row"><span><b>Clip big moments for me</b><small>Chat spikes, reaction bursts and super chats mark themselves. Sam tells you in the chat.</small></span><input type="checkbox" class="toggle" id="autoClipsSw" role="switch"></label>
@@ -1745,20 +1745,22 @@ function initShowPowerTools(api) {
     api.toast('Capturing now. Your short will save in a few seconds.');
     const wait = setInterval(() => { if (m.state !== 'capturing') { clearInterval(wait); if (m.state === 'ready') exportMoment(m, '9:16'); } }, 1000);
   };
-  // I: instant replay of the last 30 s (when not typing)
+  // I: instant replay of the last 30 s (when not typing or inside a modal)
   document.addEventListener('keydown', (e) => {
     if (String(e.key || '').toLowerCase() !== 'i' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (document.querySelector('dialog[open]')) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
     if (!api.isHost?.()) return;
     window.__gatherReplay?.();
   });
-  // M marks a moment (when not typing)
+  // H marks a highlight moment (distinct from M which mutes the microphone)
   document.addEventListener('keydown', (e) => {
-    if (String(e.key || '').toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (String(e.key || '').toLowerCase() !== 'h' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (document.querySelector('dialog[open]')) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
     if (!api.isHost?.()) return;
-    window.__gatherAddMoment(`Highlight #${moments.length + 1}`, 'hotkey M');
-    api.toast('30s clip marked (M) — saving to Cloud Clips.');
+    window.__gatherAddMoment(`Highlight #${moments.length + 1}`, 'hotkey H');
+    api.toast('30s clip marked (H) — saving to Cloud Clips.');
   });
 
   // Green Room & Team Roles sync
@@ -3586,10 +3588,12 @@ function initMultiCamPreview(api) {
 
   function updateCompanionHref() {
     const code = api.getStudioCode?.() || '';
+    const tok = api.getWsToken?.() || '';
     if (code) {
       try { localStorage.setItem('gather:activeStudio', code); } catch {}
     }
-    const href = code ? `/controller.html?studio=${encodeURIComponent(code)}` : '/controller.html';
+    const base = code ? `/controller.html?studio=${encodeURIComponent(code)}` : '/controller.html';
+    const href = code && tok ? `${base}#t=${encodeURIComponent(tok)}` : base;
     if (popTabLink) popTabLink.href = href;
     if (floatTabLink) floatTabLink.href = href;
   }
@@ -3649,6 +3653,18 @@ function initMultiCamPreview(api) {
     api.toast?.('Hype burst fired on stream!');
   }
 
+  // Cross-device Phone/iPad remote command listener (delivered over authenticated studio WebSocket)
+  window.addEventListener('gather:remote-cmd', (ev) => {
+    const msg = ev?.detail;
+    if (!msg || typeof msg !== 'object') return;
+    externalPeerLastSeen = Date.now();
+    if (msg.action === 'hello' || msg.action === 'ping') {
+      broadcastSnapshot(true, true);
+      return;
+    }
+    handleCommand(msg.action, msg.payload);
+  });
+
   function handleCommand(action, payload) {
     if (!api.isHost?.()) return;
     switch (action) {
@@ -3680,10 +3696,13 @@ function initMultiCamPreview(api) {
         else if (payload?.kind === 'vision') api.triggerStageVision?.();
         else if (payload?.kind === 'poll') api.openQuickPoll?.();
         else if (payload?.kind === 'hype') fireHypeBurst();
+        else if (payload?.kind === 'replay30') api.triggerReplay?.();
+        else if (payload?.kind === 'translate') api.toggleTranslate?.();
+        else if (payload?.kind === 'spin3d') api.trigger3dShowcase?.();
         break;
       default: break;
     }
-    setTimeout(() => { renderController(); broadcastSnapshot(false); }, 60);
+    setTimeout(() => { renderController(); broadcastSnapshot(false, true); }, 60);
   }
 
   function grabThumb(videoEl) {
@@ -3777,7 +3796,8 @@ function initMultiCamPreview(api) {
 
   let lastThumbAt = 0;
   let lastStorageSnapAt = 0;
-  function broadcastSnapshot(forceThumbs = false) {
+  let lastRemoteSnapAt = 0;
+  function broadcastSnapshot(forceThumbs = false, forceRemote = false) {
     const code = api.getStudioCode?.() || '';
     if (!code) return;
     const now = Date.now();
@@ -3793,6 +3813,13 @@ function initMultiCamPreview(api) {
       try {
         localStorage.setItem('gather:activeStudio', code);
         localStorage.setItem(SNAP_KEY_PREFIX + code, JSON.stringify(snap));
+      } catch {}
+    }
+    if (api.isHost?.() && (forceRemote || (hasPeer && now - lastRemoteSnapAt > 1500))) {
+      lastRemoteSnapAt = now;
+      try {
+        const lightSnap = { ...snap, peers: (snap.peers || []).map((p) => ({ ...p, thumb: '' })) };
+        api.wsSend?.({ type: 'ctrlSnap', snapshot: lightSnap });
       } catch {}
     }
   }

@@ -351,14 +351,22 @@ export function createProducer(app) {
   }
 
   // ---------------------------------------------------------------- one speech recogniser for captions and the AI
-  const speechHub = { rec: null, lang: '', ptt: false, armed: 0, target: '#cmdInput' };
+  const speechHub = { rec: null, lang: '', ptt: false, armed: 0, target: '#cmdInput', permDenied: false, permWarned: false, timer: 0, retries: 0 };
+  function resetSpeechPermission() {
+    speechHub.permDenied = false;
+    speechHub.permWarned = false;
+    speechHub.retries = 0;
+  }
   function speechWanted() {
+    if (speechHub.permDenied) return { caps: false, ai: false, any: false, lang: 'en-US' };
     const c = S.state.captions || {};
     const caps = !!(S.studio && c.on && S.local.micOn && S.local.audio);
     const ai = !!S.studio && isHost() && (S.aiWake || speechHub.ptt); // never listen outside a studio
     return { caps, ai, any: caps || ai, lang: c.on ? (c.lang || 'en-US') : 'en-US' };
   }
   function syncCaptions() {
+    // If the user just granted live mic audio, clear any earlier permission block so captions/wake can recover.
+    if (speechHub.permDenied && S.local.audio && S.local.micOn) resetSpeechPermission();
     const w = speechWanted();
     cap.want = w.caps;
     if (!w.any) { stopSpeech(); return; }
@@ -366,11 +374,14 @@ export function createProducer(app) {
     stopSpeech(); startSpeech(w.lang);
   }
   function startSpeech(lang) {
+    if (speechHub.permDenied) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { if (!cap.warned && cap.want) { cap.warned = true; toast('Your browser can’t transcribe speech, so your captions won’t show. Chrome and Edge can.'); } return; }
     const r = new SR();
     r.continuous = true; r.interimResults = true; r.lang = lang; speechHub.lang = lang;
+    r.onstart = () => { speechHub.retries = 0; };
     r.onresult = (e) => {
+      speechHub.retries = 0;
       let interim = '', fin = '';
       for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
       const text = (fin || interim).trim();
@@ -389,12 +400,50 @@ export function createProducer(app) {
         else if (speechHub.armed > Date.now()) { speechHub.armed = 0; askProducer(fin.trim()); }
       }
     };
-    r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { cap.want = false; speechHub.ptt = false; toast('Speech recognition needs microphone permission.', { err: true }); } };
-    r.onend = () => { if (speechHub.rec === r && speechWanted().any) setTimeout(() => { try { r.start(); } catch {} }, 250); };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        speechHub.permDenied = true;
+        cap.want = false;
+        speechHub.ptt = false;
+        if (S.aiWake) {
+          S.aiWake = false;
+          const wk = $('#aiWake');
+          if (wk) wk.checked = false;
+        }
+        stopSpeech();
+        setAiStatus('idle');
+        if (!speechHub.permWarned) {
+          speechHub.permWarned = true;
+          toast('Speech recognition needs microphone permission. Enable mic access, then turn Captions or Wake Word back on.', { err: true });
+        }
+      } else if (e.error === 'audio-capture' || e.error === 'network') {
+        speechHub.retries++;
+        if (speechHub.retries >= 4) stopSpeech();
+      }
+    };
+    r.onend = () => {
+      if (speechHub.permDenied || speechHub.rec !== r || !speechWanted().any) return;
+      clearTimeout(speechHub.timer);
+      const delay = Math.min(8000, 350 * Math.pow(2, Math.min(4, speechHub.retries)));
+      speechHub.timer = setTimeout(() => {
+        if (speechHub.permDenied || speechHub.rec !== r || !speechWanted().any) return;
+        try { r.start(); } catch { speechHub.retries++; }
+      }, delay);
+    };
     speechHub.rec = r;
-    try { r.start(); } catch {}
+    try { r.start(); } catch { stopSpeech(); }
   }
-  function stopSpeech() { const r = speechHub.rec; speechHub.rec = null; try { r?.stop(); } catch {} }
+  function stopSpeech() {
+    clearTimeout(speechHub.timer);
+    speechHub.timer = 0;
+    const r = speechHub.rec;
+    speechHub.rec = null;
+    if (r) {
+      r.onend = null;
+      r.onerror = null;
+      try { r.stop(); } catch {}
+    }
+  }
 
   libLoad();
   renderOffBg();

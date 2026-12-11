@@ -42,7 +42,7 @@ async function handler(req, res) {
     const status = e.status || 500;
     if (status === 500) console.error('[gather account]', action, e);
     res.statusCode = status; res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ error: status === 500 ? `Something went wrong: ${e.message}` : e.message }));
+    res.end(JSON.stringify({ error: status === 500 ? 'Something went wrong. Please try again.' : e.message }));
   }
 }
 module.exports = handler;

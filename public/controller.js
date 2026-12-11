@@ -9,6 +9,30 @@ if (!studioCode) {
   try { studioCode = (localStorage.getItem('gather:activeStudio') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 48); } catch {}
 }
 
+// Accept short-lived signed remote token from URL hash (#t=...) for cross-device Phone/iPad control, then scrub URL bar.
+const TOKEN_KEY_PREFIX = 'gather:ctrlTok:';
+if (studioCode && location.hash) {
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const hashTok = (hashParams.get('t') || hashParams.get('token') || '').trim();
+  if (hashTok) {
+    try { sessionStorage.setItem(TOKEN_KEY_PREFIX + studioCode, hashTok); } catch {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  }
+}
+
+function getRemoteCreds() {
+  if (!studioCode) return {};
+  try {
+    const tok = sessionStorage.getItem(TOKEN_KEY_PREFIX + studioCode) || '';
+    if (tok) return { wsToken: tok };
+  } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem('gather:studioAuth:' + studioCode) || 'null');
+    if (s) return { wsToken: s.wsToken || '', id: s.id || '', tok: s.tok || '' };
+  } catch {}
+  return {};
+}
+
 const SNAP_KEY_PREFIX = 'gather:ctrlSnap:';
 const CMD_KEY_PREFIX = 'gather:ctrlCmd:';
 
@@ -74,6 +98,23 @@ const bc = studioCode && typeof BroadcastChannel !== 'undefined'
   ? new BroadcastChannel('gather-director:' + studioCode)
   : null;
 
+async function postRemoteApi(endpoint, body) {
+  if (!studioCode) return null;
+  const creds = getRemoteCreds();
+  if (!creds.wsToken && !(creds.id && creds.tok)) return null;
+  try {
+    const res = await fetch(`/api/studio?action=${encodeURIComponent(endpoint)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studio: studioCode, ...creds, ...body }),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 function postRaw(msg) {
   if (!studioCode) return;
   if (bc) {
@@ -82,10 +123,14 @@ function postRaw(msg) {
   try {
     localStorage.setItem(CMD_KEY_PREFIX + studioCode, JSON.stringify({ ...msg, _t: Date.now() + Math.random() }));
   } catch {}
+  if (msg?.type === 'hello' || msg?.type === 'ping') {
+    postRemoteApi('remoteCmd', { action: msg.type, payload: {} });
+  }
 }
 
 function sendCmd(action, payload = {}) {
   postRaw({ type: 'cmd', action, payload });
+  postRemoteApi('remoteCmd', { action, payload });
 }
 
 const makeInitials = (name) => String(name || 'G').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || 'G';
@@ -432,14 +477,12 @@ if (bc) {
 if (studioCode) {
   readStorageSnapshot();
   postRaw({ type: 'hello' });
+  postRemoteApi('remoteSnap', {}).then((res) => {
+    if (res?.snapshot) renderSnapshot(res.snapshot);
+  });
   createRealtimeClient({
     code: studioCode,
-    getCreds: () => {
-      try {
-        const s = JSON.parse(localStorage.getItem('gather:studioAuth:' + studioCode) || 'null');
-        return s ? { wsToken: s.wsToken, id: s.id, tok: s.tok } : {};
-      } catch { return {}; }
-    },
+    getCreds: () => getRemoteCreds(),
     onEvent(msg) {
       if (msg?.type === 'snapshot') renderSnapshot(msg);
       else if (msg?.type === 'ctrlSnap' && msg.snapshot) renderSnapshot(msg.snapshot);
@@ -451,5 +494,5 @@ if (studioCode) {
     if (lastSnap && Date.now() - lastRecvAt > 8000 && syncMetaEl) {
       syncMetaEl.textContent = 'Studio paused';
     }
-  }, 2000);
+  }, 2500);
 }

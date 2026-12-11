@@ -163,7 +163,7 @@ function serveStaticFile(req, res, u, relPath) {
       "media-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' ws: wss: https:",
-      "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://*.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com",
+      "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://*.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://player.kick.com https://rumble.com",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -366,6 +366,17 @@ const gatherServer = http.createServer(async (req, res) => {
       }
     }
     if (req.method === 'POST' && (subPath.startsWith('/whip/') || subPath.startsWith('/whep/'))) {
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+      const ctx = await verifyStudioAuth({
+        studio: u.searchParams.get('studio') || subPath.split('/')[2] || '',
+        wsToken: u.searchParams.get('wsToken') || u.searchParams.get('token') || bearer,
+        id: u.searchParams.get('id'),
+        tok: u.searchParams.get('tok'),
+        vid: u.searchParams.get('vid'),
+        vtok: u.searchParams.get('vtok'),
+      });
+      if (!ctx) return json(res, 401, { error: 'Unauthorized SFU media request.' });
       return readRawBody(req, res, 256 * 1024, async (rawBuf) => {
         try {
           const up = await fetch(`${sfuBase}${subPath}`, {
@@ -430,7 +441,7 @@ const gatherServer = http.createServer(async (req, res) => {
       try { json(res, 200, await handle(u.searchParams.get('action'), body)); }
       catch (e) {
         if (!e.status) console.error(redactSecrets(e?.message || e));
-        json(res, e.status || 500, { error: redactSecrets(e.status ? e.message : `The studio server hit an error: ${e.message}`) });
+        json(res, e.status || 500, { error: redactSecrets(e.status ? e.message : 'The studio server hit an unexpected error. Please try again.') });
       }
     });
   }
@@ -440,7 +451,6 @@ const gatherServer = http.createServer(async (req, res) => {
   else if (p === '/watch' || p === '/watch/' || p.startsWith('/w/')) p = '/watch.html';
   else if (p === '/controller' || p.startsWith('/controller/')) p = '/controller.html';
   else if (p === '/privacy' || p === '/terms') p += '.html';
-  else if (p === '/favicon.ico') p = '/icon.png';
   serveStaticFile(req, res, u, p);
 }).listen(PORT, '0.0.0.0', () => console.log(`gather studio → http://0.0.0.0:${PORT}`));
 // One bad request must never drop every studio on a self-hosted server: log and keep serving.

@@ -31,11 +31,11 @@ export function createWatchParty(app) {
   }
   function renderPartyMe() {
     if (!$('#wPtXp')) return;
-    // XP earned before signing in lives on this device only, so say so rather than showing a total
-    // that looks like it's banked on the show.
+    // Prefer authoritative server XP when signed in so Your Status and Spend XP never disagree.
     const signed = !!app.sess?.named;
-    $('#wPtXp').textContent = `${W.xp.toLocaleString()} ${signed ? 'XP' : 'guest XP'}`;
-    $('#wPtXp').title = signed ? '' : 'Guest XP is kept on this device. Sign in to keep it on the show.';
+    const shownXp = signed && typeof W.serverXp === 'number' ? W.serverXp : W.xp;
+    $('#wPtXp').textContent = `${shownXp.toLocaleString()} ${signed ? 'XP' : 'guest XP'}`;
+    $('#wPtXp').title = signed ? 'Your banked show XP' : 'Guest XP is kept on this device. Sign in to keep it on the show.';
     const i = BADGES.filter(([m]) => W.watched >= m).length - 1, [m0, ic, name] = BADGES[i], nxt = BADGES[i + 1];
     $('#wPtBadgeIc').textContent = ic; $('#wPtBadgeName').textContent = name;
     $('#wPtBadgeNext').textContent = nxt ? `${nxt[0] - W.watched} min to “${nxt[2]}”` : `${W.watched} min watched · top badge`;

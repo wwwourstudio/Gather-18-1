@@ -990,14 +990,18 @@ async function presentPDF(file) {
         const base = pg.getViewport({ scale: 1 });
         const vp = pg.getViewport({ scale: Math.min(PRES_W / base.width, PRES_H / base.height) * 1.5 });
         const off = document.createElement('canvas'); off.width = Math.round(vp.width); off.height = Math.round(vp.height);
-        pres.task = pg.render({ canvasContext: off.getContext('2d'), viewport: vp });
-        try { await pres.task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
+        const task = pg.render({ canvasContext: off.getContext('2d'), viewport: vp });
+        pres.task = task;
+        try { await task.promise; } catch (e) {
+          if (e?.name === 'RenderingCancelledException' || /same canvas/i.test(String(e?.message || ''))) return;
+          throw e;
+        }
         if (ticket !== pres.ticket) return;
         page.width = off.width; page.height = off.height; page.getContext('2d').drawImage(off, 0, 0);
         renderPresBar();
       },
       ticket: 0, task: null,
-      stop() { track.stop(); doc.destroy(); },
+      stop() { pres.ticket++; try { pres.task?.cancel(); } catch {} track.stop(); doc.destroy(); },
     };
     await pres.go(1);
     startPresentation(pres);
@@ -1458,6 +1462,7 @@ async function onServer(m) {
     case 'knock': S.lobby = m.lobby || []; renderLobby(); setDeck('lobby'); chime(); toast(`${m.who?.name || 'Someone'} ${m.who?.callin ? 'is calling in' : 'is waiting to join'}.`, { action: ['Open', () => setDeck('lobby')] }); break;
     case 'lobby': S.lobby = m.lobby || []; renderLobby(); break;
     case 'recording': toast(m.on ? `${m.by} started recording` : `${m.by} stopped recording`); break;
+    case 'ctrlCmd': window.dispatchEvent(new CustomEvent('gather:remote-cmd', { detail: m })); break;
     case 'error':
       if ($('#enterDlg').open) { $('#enterErr').textContent = m.message; $('#enterErr').hidden = false; setPhase(S.studio ? 'online' : 'offline'); $('#enterGo').disabled = false; }
       else toast(m.message, { err: true });
@@ -6186,7 +6191,7 @@ function openDlg(id) {
   for (const other of ['liveDlg', 'settingsDlg', 'helpDlg']) if (other !== id && $('#' + other).open) $('#' + other).close();
   const d = $('#' + id);
   if (!d.open) d.showModal();
-  if (id === 'settingsDlg') listDevices();
+  if (id === 'settingsDlg') { listDevices(); startSettingsCamPreview(); }
   if (id === 'liveDlg') { renderLive(); wakeRelay(); }
   if (id === 'helpDlg') { $('#helpSearch').value = ''; renderHelp(''); $('#helpSearch').focus(); }
 }
@@ -6788,6 +6793,94 @@ $('#fxReset').onclick = async () => {
 };
 window.__gatherRenderVideoFxUI = renderVideoFxUI;
 renderVideoFxUI();
+
+// Live camera color preview monitor inside Settings → Camera (with hold-to-compare Before/After)
+const fxLive = { raf: 0, vid: null, track: null, raw: false, lastDraw: 0 };
+function syncSettingsCamTrack() {
+  const dlg = $('#settingsDlg');
+  const emptyEl = $('#fxLiveEmpty');
+  const lblEl = $('#fxLiveLabel');
+  const cmpBtn = $('#fxCompareBtn');
+  if (!dlg?.open) return;
+  const targetTrack = fxLive.raw
+    ? (S.local.camRaw || null)
+    : (outVideo() || S.local.cam || S.local.camRaw || null);
+  const hasCam = !!(targetTrack && targetTrack.readyState === 'live');
+  if (emptyEl) emptyEl.hidden = hasCam;
+  if (cmpBtn) cmpBtn.hidden = !hasCam;
+  if (lblEl) {
+    const presetName = $('#fxPresetBadge')?.textContent || 'Natural';
+    lblEl.textContent = !hasCam ? 'Camera off' : (fxLive.raw ? 'Original (Before)' : `Live · ${presetName}`);
+  }
+  if (!hasCam) {
+    if (fxLive.vid) fxLive.vid.srcObject = null;
+    fxLive.track = null;
+    return;
+  }
+  if (!fxLive.vid) {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.autoplay = true;
+    fxLive.vid = v;
+  }
+  if (fxLive.track !== targetTrack) {
+    fxLive.track = targetTrack;
+    fxLive.vid.srcObject = new MediaStream([targetTrack]);
+    fxLive.vid.play().catch(() => {});
+  }
+}
+function startSettingsCamPreview() {
+  stopSettingsCamPreview();
+  const canvasEl = $('#fxLiveCanvas');
+  const ctx = canvasEl?.getContext('2d');
+  if (!canvasEl || !ctx) return;
+  const tick = (ts) => {
+    const dlg = $('#settingsDlg');
+    if (!dlg?.open) { stopSettingsCamPreview(); return; }
+    fxLive.raf = requestAnimationFrame(tick);
+    if (ts - fxLive.lastDraw < 40) return;
+    fxLive.lastDraw = ts;
+    syncSettingsCamTrack();
+    const v = fxLive.vid;
+    if (!v || !fxLive.track || v.readyState < 2 || !v.videoWidth) return;
+    const cw = canvasEl.width, ch = canvasEl.height;
+    const vr = v.videoWidth / v.videoHeight, cr = cw / ch;
+    let sw = v.videoWidth, sh = v.videoHeight, sx = 0, sy = 0;
+    if (vr > cr) { sw = v.videoHeight * cr; sx = (v.videoWidth - sw) / 2; }
+    else { sh = v.videoWidth / cr; sy = (v.videoHeight - sh) / 2; }
+    ctx.save();
+    if (S.videoFx.mirror) { ctx.translate(cw, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cw, ch);
+    ctx.restore();
+  };
+  syncSettingsCamTrack();
+  fxLive.raf = requestAnimationFrame(tick);
+}
+function stopSettingsCamPreview() {
+  if (fxLive.raf) { cancelAnimationFrame(fxLive.raf); fxLive.raf = 0; }
+  fxLive.raw = false;
+  fxLive.track = null;
+  if (fxLive.vid) fxLive.vid.srcObject = null;
+  const cmpBtn = $('#fxCompareBtn');
+  if (cmpBtn) { cmpBtn.classList.remove('on'); cmpBtn.setAttribute('aria-pressed', 'false'); }
+}
+$('#settingsDlg')?.addEventListener('close', stopSettingsCamPreview);
+(() => {
+  const btn = $('#fxCompareBtn');
+  if (!btn) return;
+  const setRaw = (on) => {
+    fxLive.raw = !!on;
+    btn.classList.toggle('on', fxLive.raw);
+    btn.setAttribute('aria-pressed', String(fxLive.raw));
+    syncSettingsCamTrack();
+  };
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setRaw(true); });
+  btn.addEventListener('pointerup', () => setRaw(false));
+  btn.addEventListener('pointerleave', () => setRaw(false));
+  btn.addEventListener('pointercancel', () => setRaw(false));
+  btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setRaw(!fxLive.raw); } });
+})();
 // Background
 function renderBgFx() {
   $$('#bgFxSeg button').forEach((b) => { const on = b.dataset.fx === S.videoFx.effect; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
@@ -7956,7 +8049,7 @@ const SHORTCUT_GROUPS = [
       { keys: ['V'], action: 'Toggle camera on or off', single: true },
       { keys: ['S'], action: 'Share or stop screen presentation', single: true },
       { keys: ['R'], action: 'Start or stop recording', note: 'Host', single: true },
-      { keys: ['M'], action: 'Mark highlight moment', note: 'Clip & Post', single: true },
+      { keys: ['H'], action: 'Mark highlight moment', note: 'Clip & Post', single: true },
       { keys: ['I'], action: 'Instant replay of the last 30 seconds', note: 'Host', single: true },
     ],
   },
@@ -8767,6 +8860,9 @@ const sharedToolsApi = {
   toggleStage: (id) => toggleStage(id),
   mutePeer: (id) => { wsSend({ type: 'mute', id }); },
   getStudioCode: () => S.studio || '',
+  getWsToken: () => S.wsToken || '',
+  toggleTranslate: () => $('#trEnableChk')?.click(),
+  trigger3dShowcase: () => { setTab('show'); setTimeout(() => $('#shop3dOpenBtn')?.click() || $('#shopOpen3dBtn')?.click(), 50); },
   getLiveStatus: () => ({
     live: S.live?.phase === 'live',
     rec: !!S.rec?.on,

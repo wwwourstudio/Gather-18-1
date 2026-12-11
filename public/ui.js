@@ -115,12 +115,20 @@ function showTip(el) {
   const t = tipEl();
   t.textContent = text;
   if (el.dataset.key) { const k = document.createElement('kbd'); k.textContent = el.dataset.key; t.append(k); }
+  // Reset to origin before measuring so prior right-edge coordinates never wrap or clip width.
+  t.style.left = '0px';
+  t.style.top = '0px';
+  t.style.maxWidth = 'min(280px, calc(100vw - 16px))';
   t.classList.add('show');
   const a = el.getBoundingClientRect(), r = t.getBoundingClientRect();
   let top = el.dataset.tipSide === 'bottom' ? a.bottom + 8 : a.top - r.height - 8;
-  if (top < 8 || top + r.height > innerHeight - 8) top = el.dataset.tipSide === 'bottom' && a.top - r.height - 8 >= 8 ? a.top - r.height - 8 : a.bottom + 8;
+  if (top < 8 || top + r.height > innerHeight - 8) {
+    top = el.dataset.tipSide === 'bottom' && a.top - r.height - 8 >= 8 ? a.top - r.height - 8 : a.bottom + 8;
+  }
+  top = Math.min(Math.max(8, top), Math.max(8, innerHeight - r.height - 8));
+  const left = Math.min(Math.max(8, a.left + a.width / 2 - r.width / 2), Math.max(8, innerWidth - r.width - 8));
   t.style.top = `${Math.round(top)}px`;
-  t.style.left = `${Math.round(Math.min(Math.max(8, a.left + a.width / 2 - r.width / 2), innerWidth - r.width - 8))}px`;
+  t.style.left = `${Math.round(left)}px`;
   el.setAttribute('aria-describedby', t.id);
   tipFor = el;
 }

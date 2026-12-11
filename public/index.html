@@ -11,6 +11,7 @@
 <meta property="og:image" content="/icon.png">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#08090c">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <script>
   // Dark by default. Applied before first paint so the page never flashes light.
   (function () { var t = 'dark'; try { t = JSON.parse(localStorage.getItem('gather:theme')) || 'dark'; } catch (e) {}
@@ -2242,6 +2243,14 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <div class="set-picture-title"><span>Color &amp; Picture</span><em id="fxPresetBadge">Natural</em></div>
               <button type="button" class="btn ghost sm" id="fxReset">Reset</button>
             </div>
+            <div class="fx-live-wrap" id="fxLiveWrap">
+              <canvas id="fxLiveCanvas" width="480" height="270" aria-label="Live camera color preview"></canvas>
+              <div class="fx-live-empty" id="fxLiveEmpty">Turn on your camera to preview color presets live.</div>
+              <div class="fx-live-bar">
+                <span class="fx-live-pill" id="fxLiveLabel">Live graded</span>
+                <button type="button" class="fx-compare-btn" id="fxCompareBtn" aria-pressed="false">Hold: Before</button>
+              </div>
+            </div>
             <div class="fx-presets" id="fxPresets" role="radiogroup" aria-label="Camera color correction presets"></div>
             <label class="fld"><span>Brightness <em id="fxBrightVal">0</em></span><input type="range" id="fxBright" min="-0.3" max="0.3" step="0.01"></label>
             <label class="fld"><span>Contrast <em id="fxContrastVal">100%</em></span><input type="range" id="fxContrast" min="0.6" max="1.6" step="0.01"></label>
@@ -2357,7 +2366,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         </button>
         <button type="button" class="help-qcard" data-help-act="shortcuts">
           <span class="help-qic"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-command"/></svg></span>
-          <div><b>Keyboard Shortcuts</b><small>M to mark clip, I for instant replay</small></div>
+          <div><b>Keyboard Shortcuts</b><small>M to mute mic, H to mark clip, I for replay</small></div>
         </button>
         <button type="button" class="help-qcard" data-help-act="audio">
           <span class="help-qic"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-mic"/></svg></span>
