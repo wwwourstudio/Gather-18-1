@@ -1,0 +1,53 @@
+[
+  {
+    "width": 1440,
+    "barWidth": 1011,
+    "overflow": 0,
+    "buttons": 2,
+    "overlap": [],
+    "rows": 1,
+    "unmuteCoversCard": true,
+    "unmuteOverlapPx": 39,
+    "playerBox": [
+      1031,
+      410
+    ],
+    "playerBoxIf169": 580,
+    "unmuteCoversCardAt169": true,
+    "unmuteClearanceAt169": -16
+  },
+  {
+    "width": 1024,
+    "barWidth": 664,
+    "overflow": 0,
+    "buttons": 2,
+    "overlap": [],
+    "rows": 1,
+    "unmuteCoversCard": false,
+    "unmuteOverlapPx": 0,
+    "playerBox": [
+      684,
+      180
+    ],
+    "playerBoxIf169": 385,
+    "unmuteCoversCardAt169": true,
+    "unmuteClearanceAt169": -47
+  },
+  {
+    "width": 390,
+    "barWidth": 370,
+    "overflow": 0,
+    "buttons": 2,
+    "overlap": [],
+    "rows": 2,
+    "unmuteCoversCard": true,
+    "unmuteOverlapPx": 4,
+    "playerBox": [
+      390,
+      219
+    ],
+    "playerBoxIf169": 219,
+    "unmuteCoversCardAt169": true,
+    "unmuteClearanceAt169": -74
+  }
+]

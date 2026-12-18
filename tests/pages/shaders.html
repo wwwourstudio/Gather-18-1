@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gather shader pack — test harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 16px; background: #0b1020; color: #e8eeff; font: 14px/1.5 system-ui, sans-serif; }
+  code { color: #9fd0ff; }
+</style>
+</head>
+<body>
+<h1>Shader pack test harness</h1>
+<p>Served over http so WebGPU is exposed (an opaque origin hides <code>navigator.gpu</code>).
+The suite in <code>tests/shaders.test.js</code> drives this page; nothing here runs on its own.</p>
+<pre id="status">waiting for the test runner…</pre>
+<script type="module">
+  import * as pack from '/shaders/index.js';
+  // The suite reaches the pack through this one global.
+  window.__shaderPack = pack;
+  window.__gpu = async () => {
+    if (!navigator.gpu) throw new Error('WebGPU is not available in this browser');
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('no WebGPU adapter');
+    const device = await adapter.requestDevice();
+    device.addEventListener?.('uncapturederror', (e) => { window.__gpuError = String(e.error?.message || e.error); });
+    return device;
+  };
+  document.querySelector('#status').textContent = 'shader pack loaded';
+  window.__shaderPackReady = true;
+</script>
+</body>
+</html>

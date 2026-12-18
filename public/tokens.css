@@ -1,0 +1,128 @@
+/* gather design tokens — the single source of truth.
+   Every colour, space, radius, size, font, shadow, duration and layer used by ui.css and style.css comes from here.
+   Dark is the default; light is opt-in (Settings → Appearance) via [data-theme="light"]. */
+:root {
+  color-scheme: dark;
+
+  /* ---- colour ---- */
+  --bg: #08090c;               /* neutral obsidian canvas */
+  --bg-2: #0e1015;
+  --surface: #12141a;          /* docked regions: header, panel, rail, dock */
+  --surface-2: #171a22;        /* inputs, tiles, cards inside a region */
+  --surface-3: #1e222c;        /* hover / selected */
+  --ink: #f3f5f8;
+  --ink-2: #b9c0cc;
+  --ink-3: #8c94a3;            /* >= 5:1 on every surface */
+  --line: rgba(255, 255, 255, 0.08);   /* crisp hairlines */
+  --line-2: rgba(255, 255, 255, 0.14);
+  --fill: rgba(255, 255, 255, 0.045);      /* resting control fill */
+  --fill-hover: rgba(255, 255, 255, 0.085);
+  --fill-active: rgba(255, 255, 255, 0.13);
+  --accent: #3b82f6;           /* electric royal blue broadcast accent */
+  --accent-hover: #60a5fa;
+  --accent-text: #60a5fa;      /* high-contrast accent text on dark */
+  --accent-ink: #ffffff;
+  --accent-2: color-mix(in srgb, var(--accent) 72%, #000000);         /* secondary aurora/rim */
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 46%, transparent);
+  --cyan: var(--accent-text);  /* adaptive accent text alias */
+  --live: #e11d48;             /* on air / recording / live */
+  --live-soft: rgba(225, 29, 72, 0.18);
+  --danger: #ff6b7a;
+  --danger-soft: rgba(255, 107, 122, 0.14);
+  --ok: #34d399;
+  --warn: #f59e0b;
+  --warn-bg: rgba(250, 204, 21, 0.08);
+  --warn-line: rgba(250, 204, 21, 0.25);
+  --warn-ink: #f6d978;
+  --focus: color-mix(in srgb, var(--accent) 72%, transparent);
+  --on-media: rgba(10, 11, 15, 0.68);       /* controls drawn over video */
+  --on-media-line: rgba(255, 255, 255, 0.18);
+
+  /* ---- glass ---- */
+  --glass-bg: rgba(12, 13, 17, 0.56);         /* translucent obsidian frosted glass */
+  --glass-bg-raised: rgba(16, 18, 24, 0.90);  /* popovers, modals, tooltips */
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(32px) saturate(145%);
+  --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.02'/%3E%3C/svg%3E");
+
+  /* ---- elevation ---- */
+  --shadow-glass: none;
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--line-2);
+  --shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+
+  /* ---- space: 4px grid ---- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  /* ---- radii ---- */
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-full: 999px;
+
+  /* ---- control heights ---- */
+  --h-sm: 28px; --h-md: 34px; --h-lg: 42px;
+
+  /* ---- type: Plus Jakarta Sans display + DM Sans UI ---- */
+  --font-display: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; /* short watch links and codes */
+  --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-24: 24px; --fs-32: 32px;
+  --lh-tight: 1.2; --lh: 1.5;
+  --tracking-caps: 0.05em;
+
+  /* ---- icons ---- */
+  --icon-sm: 16px; --icon-md: 20px; --icon-stroke: 1.75;
+
+  /* ---- motion ---- */
+  --dur: 150ms;
+  --dur-fast: 120ms;
+  --dur-slow: 320ms;
+  --dur-spring: 520ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* critically-damped-ish spring, for drags and things that settle */
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 20.5%, 1.043 24.5%, 1.035 28.4%, 1.007 36%, 0.997 41.4%, 1.001 53.3%, 1);
+
+  /* ---- layers ---- */
+  --z-stage-ui: 4; --z-sticky: 5; --z-popover: 40; --z-toast: 50; --z-tooltip: 60;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f6;
+  --bg-2: #e5eaf2;
+  --surface: #ffffff;
+  --surface-2: #f4f6fa;
+  --surface-3: #e8edf5;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-3: #64748b;
+  --line: rgba(15, 23, 42, 0.09);
+  --line-2: rgba(15, 23, 42, 0.16);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-text: #2563eb;
+  --accent-ink: #ffffff;
+  --accent-2: color-mix(in srgb, var(--accent) 72%, #000000);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
+  --fill: rgba(15, 23, 42, 0.045);
+  --fill-hover: rgba(15, 23, 42, 0.085);
+  --fill-active: rgba(15, 23, 42, 0.13);
+  --danger: #dc3a4c;
+  --danger-soft: rgba(220, 58, 76, 0.1);
+  --ok: #15965f;
+  --warn-bg: #fdf6e3; --warn-line: #ecd9a4; --warn-ink: #7a5a17;
+  --focus: color-mix(in srgb, var(--accent) 62%, transparent);
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-raised: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(15, 23, 42, 0.11);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-glass: 0 8px 28px rgba(15, 23, 42, 0.06);
+  --shadow-pop: 0 14px 36px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--line-2);
+  --shadow-lift: 0 2px 8px rgba(15, 23, 42, 0.10);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0.01ms; --dur-fast: 0.01ms; --dur-slow: 0.01ms; --dur-spring: 0.01ms; }
+}

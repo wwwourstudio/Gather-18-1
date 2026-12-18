@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/gather-verify-wasm",
+  "crates/gather-wgpu-node",
+  "crates/gather-str0m-sfu",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "ISC"
+
+[profile.release]
+lto = true
+opt-level = "z"
+strip = "symbols"

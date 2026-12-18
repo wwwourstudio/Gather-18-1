@@ -1,0 +1,96 @@
+{
+  "samples": 20000,
+  "seed": 20261115,
+  "rows": [
+    {
+      "id": "rt-ws-sse",
+      "group": "Signaling & Sync",
+      "service": "Node ws /ws/room + /api/events SSE hub",
+      "wins": 0.40795,
+      "inPlan": 0.4062,
+      "meanScore": 3.136308968281332,
+      "order": 1.480305268340719
+    },
+    {
+      "id": "rt-polling",
+      "group": "Signaling & Sync",
+      "service": "HTTP inbox polling baseline",
+      "wins": 0.59205,
+      "inPlan": 0.5919,
+      "meanScore": 3.5251369502664187,
+      "order": 1.2747930393647575
+    },
+    {
+      "id": "sfu-str0m-whip",
+      "group": "Scalable WebRTC Delivery",
+      "service": "Rust str0m WHIP/WHEP SFU + ctrl DataChannel",
+      "wins": 0.09705,
+      "inPlan": 0.01305,
+      "meanScore": 1.064005277520529,
+      "order": 4.432950191570881
+    },
+    {
+      "id": "turn-cloudflare",
+      "group": "Scalable WebRTC Delivery",
+      "service": "Cloudflare Realtime TURN",
+      "wins": 0.90295,
+      "inPlan": 0.77705,
+      "meanScore": 2.124052391677654,
+      "order": 3.796988610771508
+    },
+    {
+      "id": "opfs-wgpu",
+      "group": "Recording & Stage Pipeline",
+      "service": "Browser OPFS + WGSL compute LUT/tonemap/sharpen",
+      "wins": 0.9366,
+      "inPlan": 0.78375,
+      "meanScore": 2.1986365755238726,
+      "order": 3.6290271132376395
+    },
+    {
+      "id": "wgpu-native",
+      "group": "Recording & Stage Pipeline",
+      "service": "Rust wgpu-node + Protocol 1 f16in/int8 check",
+      "wins": 0.0634,
+      "inPlan": 0.00215,
+      "meanScore": 0.4018169481038903,
+      "order": 4.790697674418604
+    },
+    {
+      "id": "ai-gemini4-suite",
+      "group": "AI Broadcast Suite",
+      "service": "@google/genai unified server proxy + Doc RAG",
+      "wins": 0.2575,
+      "inPlan": 0.21415,
+      "meanScore": 1.911030878967882,
+      "order": 3.305626897034789
+    },
+    {
+      "id": "ai-basic",
+      "group": "AI Broadcast Suite",
+      "service": "Single-turn text generation",
+      "wins": 0.7425,
+      "inPlan": 0.7278,
+      "meanScore": 2.571465806104886,
+      "order": 2.779472382522671
+    },
+    {
+      "id": "watch-3d-theater",
+      "group": "Theater & 3D Experience",
+      "service": "Three.js procedural rigs + modular Watch deck",
+      "wins": 1,
+      "inPlan": 0.92295,
+      "meanScore": 2.6741530492251417,
+      "order": 2.849233436264153
+    },
+    {
+      "id": "hybrid-db-verify",
+      "group": "Persistence & Verification",
+      "service": "Firebase Rules + Lean 4 AbcConjecture + WASM verifier",
+      "wins": 1,
+      "inPlan": 0.49065,
+      "meanScore": 1.7106947103279793,
+      "order": 4.42219504738612
+    }
+  ]
+}

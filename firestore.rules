@@ -1,0 +1,509 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: an explicit statement of intent, NOT a safety net.
+    // Firestore evaluates rules as a logical OR: a request is allowed if ANY match grants it.
+    // `if false` therefore grants nothing and also BLOCKS nothing -- a permissive rule added
+    // further down this file still wins, and this block will not catch it. The real default-deny
+    // is Firestore's own: a path with no matching `allow` is denied. This block is kept only to
+    // say so out loud. Do not add a rule here expecting it to constrain anything below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userParentExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // A cloud clip moves local -> syncing -> synced, with syncing -> error -> syncing for a retry.
+    // 'synced' is terminal: syncAllPendingClips() skips clips already marked synced, so nothing in
+    // the app ever moves one back out. Enforcing it here is what makes invariant 7's "Terminal
+    // Protection" real rather than a name -- the enum check alone allows synced -> local.
+    function isValidSyncTransition(from, to) {
+      return from == to
+        || (from == 'local' && to == 'syncing')
+        || (from == 'syncing' && (to == 'synced' || to == 'error'))
+        || (from == 'error' && to == 'syncing');
+    }
+
+    // NOTE ON LISTS (invariant 6): rules have no iteration, so a list's element types cannot be
+    // checked past a fixed index. The checks below bound list LENGTH exactly and sample element 0
+    // only: ['ok', {evil: 1}, 42] satisfies them. Per-element typing has to live in the write path
+    // (src/firebase-client.js) or in emulator tests -- do not read these as full element validation.
+    // ---- Validation Blueprints (Anti-Update-Gap) ----
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'autoPrune', 'autoSyncCloudClips', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'autoPrune', 'autoSyncCloudClips',
+          'aiName', 'aiVoice', 'aiVoiceName', 'sceneAiEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.autoPrune is bool
+        && data.autoSyncCloudClips is bool
+        && (!('aiName' in data) || (data.aiName is string && data.aiName.size() <= 24))
+        && (!('aiVoice' in data) || (data.aiVoice is string && data.aiVoice in ['gemini', 'gemini-podcast', 'browser', 'openai', 'off']))
+        && (!('aiVoiceName' in data) || (data.aiVoiceName is string && data.aiVoiceName.size() <= 32))
+        && (!('sceneAiEnabled' in data) || data.sceneAiEnabled is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'driveFolderId', 'driveFolderName', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 128))
+        && (!('driveFolderName' in data) || (data.driveFolderName is string && data.driveFolderName.size() <= 80))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentSettings(data, uid) {
+      return data.keys().hasAll([
+          'ownerId',
+          'stripe', 'paypal', 'venmo', 'cashapp', 'kofi', 'patreon', 'bmc',
+          'stripeOn', 'paypalOn', 'venmoOn', 'cashappOn', 'kofiOn', 'patreonOn', 'bmcOn',
+          'supersEnabled', 'bountiesEnabled', 'minAmount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'stripe', 'paypal', 'venmo', 'cashapp', 'kofi', 'patreon', 'bmc',
+          'stripeOn', 'paypalOn', 'venmoOn', 'cashappOn', 'kofiOn', 'patreonOn', 'bmcOn',
+          'supersEnabled', 'bountiesEnabled', 'minAmount', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.stripe is string && data.stripe.size() <= 160 && (data.stripe == '' || data.stripe.matches('^https://(buy|donate)\\.stripe\\.com/[A-Za-z0-9_\\-]{4,120}$'))
+        && data.paypal is string && data.paypal.size() <= 40 && (data.paypal == '' || (!data.paypal.matches('.*\\.\\..*') && data.paypal.matches('^[A-Za-z0-9._\\-]{1,40}$')))
+        && data.venmo is string && data.venmo.size() <= 30 && (data.venmo == '' || data.venmo.matches('^[A-Za-z0-9_\\-]{2,30}$'))
+        && data.cashapp is string && data.cashapp.size() <= 20 && (data.cashapp == '' || data.cashapp.matches('^[A-Za-z][A-Za-z0-9_]{0,19}$'))
+        && data.kofi is string && data.kofi.size() <= 40 && (data.kofi == '' || (!data.kofi.matches('.*\\.\\..*') && data.kofi.matches('^[A-Za-z0-9._\\-]{1,40}$')))
+        && data.patreon is string && data.patreon.size() <= 40 && (data.patreon == '' || (!data.patreon.matches('.*\\.\\..*') && data.patreon.matches('^[A-Za-z0-9._\\-]{1,40}$')))
+        && data.bmc is string && data.bmc.size() <= 40 && (data.bmc == '' || (!data.bmc.matches('.*\\.\\..*') && data.bmc.matches('^[A-Za-z0-9._\\-]{1,40}$')))
+        && data.stripeOn is bool
+        && data.paypalOn is bool
+        && data.venmoOn is bool
+        && data.cashappOn is bool
+        && data.kofiOn is bool
+        && data.patreonOn is bool
+        && data.bmcOn is bool
+        && data.supersEnabled is bool
+        && data.bountiesEnabled is bool
+        && data.minAmount is number && data.minAmount >= 1 && data.minAmount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedScene(data, uid) {
+      return data.keys().hasAll(['ownerId', 'name', 'layout', 'savedAt', 'lastUsedAt', 'archived', 'autoArchived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'desc', 'participants', 'layout', 'elements', 'media',
+          'savedAt', 'lastUsedAt', 'archived', 'autoArchived', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && (!('desc' in data) || (data.desc is string && data.desc.size() <= 50))
+        && (!('participants' in data) || (data.participants is list && data.participants.size() <= 12 && (data.participants.size() == 0 || data.participants[0] is string)))
+        && data.layout is string && data.layout.size() <= 40
+        && (!('elements' in data) || (data.elements is list && data.elements.size() <= 24 && (data.elements.size() == 0 || data.elements[0] is map)))
+        && (!('media' in data) || (data.media is string && data.media.size() <= 80))
+        && data.savedAt is number && data.savedAt >= 0
+        && data.lastUsedAt is number && data.lastUsedAt >= 0
+        && data.archived is bool
+        && data.autoArchived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiTrigger(data, uid) {
+      return data.keys().hasAll(['ownerId', 'phrase', 'actionType', 'targetId', 'targetLabel', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'phrase', 'actionType', 'targetId', 'targetLabel', 'enabled', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.phrase is string && data.phrase.size() >= 1 && data.phrase.size() <= 60
+        && data.actionType is string && data.actionType in ['scene', 'media', 'banner']
+        && data.targetId is string && data.targetId.size() <= 120
+        && data.targetLabel is string && data.targetLabel.size() <= 120
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSmartHighlight(data, uid) {
+      return data.keys().hasAll(['ownerId', 'speaker', 'snippet', 'elapsedMs', 'durationSec', 'added', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'speaker', 'snippet', 'elapsedMs', 'durationSec', 'added', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.speaker is string && data.speaker.size() >= 1 && data.speaker.size() <= 60
+        && data.snippet is string && data.snippet.size() >= 1 && data.snippet.size() <= 160
+        && data.elapsedMs is number && data.elapsedMs >= 0
+        && data.durationSec is number && data.durationSec >= 1 && data.durationSec <= 600
+        && data.added is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudClip(data, uid) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'fileName', 'aspect', 'durationSec',
+          'sizeBytes', 'mimeType', 'syncStatus', 'capturedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'fileName', 'driveFileId', 'driveWebViewLink', 'driveFolderId',
+          'aspect', 'durationSec', 'sizeBytes', 'mimeType', 'syncStatus', 'capturedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
+        && (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 128))
+        && (!('driveWebViewLink' in data) || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500))
+        && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 128))
+        && data.aspect is string && data.aspect in ['16:9', '9:16']
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 28800
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 536870912
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 64
+        && data.syncStatus is string && data.syncStatus in ['local', 'syncing', 'synced', 'error']
+        && data.capturedAt is number && data.capturedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaLibraryItem(data, uid) {
+      return data.keys().hasAll(['ownerId', 'name', 'kind', 'added', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'kind', 'url', 'mimeType', 'sizeBytes',
+          'driveFileId', 'driveWebViewLink', 'added', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.kind is string && data.kind in ['pdf', 'video', 'audio', 'image', 'link', 'youtube']
+        && (!('url' in data) || (data.url is string && data.url.size() <= 600))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 80))
+        && (!('sizeBytes' in data) || (data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 536870912))
+        && (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 128))
+        && (!('driveWebViewLink' in data) || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500))
+        && data.added is number && data.added >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShowcasePublic(data, code) {
+      return data.keys().hasAll(['code', 'ownerId', 'title', 'preset', 'accentColor', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'ownerId', 'title', 'preset', 'accentColor', 'active', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code == code && code.size() >= 1 && code.size() <= 32 && isValidId(data.code)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() <= 100
+        && data.preset is string && data.preset.size() >= 1 && data.preset.size() <= 24
+        && data.accentColor is string && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaceCredential(data, uid) {
+      return data.keys().hasAll([
+          'ownerId', 'algo', 'version', 'ciphertextB64', 'ivB64', 'saltB64',
+          'templateHash', 'livenessScore', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'algo', 'version', 'ciphertextB64', 'ivB64', 'saltB64',
+          'templateHash', 'livenessScore', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == uid && isValidId(data.ownerId)
+        && data.algo is string && data.algo == 'AES-GCM-256-WGSL-128D'
+        && data.version is number && data.version == 1
+        && data.ciphertextB64 is string && data.ciphertextB64.size() >= 16 && data.ciphertextB64.size() <= 4096
+        && data.ivB64 is string && data.ivB64.size() >= 12 && data.ivB64.size() <= 64
+        && data.saltB64 is string && data.saltB64.size() >= 16 && data.saltB64.size() <= 64
+        && data.templateHash is string && data.templateHash.size() == 64 && data.templateHash.matches('^[0-9a-f]{64}$')
+        && data.livenessScore is number && data.livenessScore >= 0 && data.livenessScore <= 1
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Users Root Collection ----
+    match /users/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'autoPrune', 'autoSyncCloudClips',
+          'aiName', 'aiVoice', 'aiVoiceName', 'sceneAiEnabled', 'updatedAt'
+        ]);
+      // DELETION ORDER MATTERS. Firestore does NOT cascade: deleting this document leaves every
+      // subcollection below intact, including private/info (email) and paymentSettings/default
+      // (payout handles). Worse, every subcollection write and delete here is gated on
+      // userParentExists(uid), so once the parent is gone those orphans can no longer be removed
+      // by the client at all. Any "delete my account" flow MUST delete subcollection documents
+      // first and this document last (a recursive delete). No client code deletes this today.
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid);
+
+      // ---- Split Private PII Subcollection ----
+      match /private/{docId} {
+        allow get: if isOwner(uid) && isValidId(uid) && docId == 'info';
+        allow list: if false;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'info'
+          && isValidUserPrivate(incoming(), uid)
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'info'
+          && isValidUserPrivate(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'driveFolderId', 'driveFolderName', 'updatedAt'])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'info' && userParentExists(uid);
+      }
+
+      // ---- Host Direct Payment Settings Subcollection ----
+      match /paymentSettings/{docId} {
+        allow get: if isOwner(uid) && isValidId(uid) && docId == 'default';
+        allow list: if false;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidPaymentSettings(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidPaymentSettings(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'stripe', 'paypal', 'venmo', 'cashapp', 'kofi', 'patreon', 'bmc',
+            'stripeOn', 'paypalOn', 'venmoOn', 'cashappOn', 'kofiOn', 'patreonOn', 'bmcOn',
+            'supersEnabled', 'bountiesEnabled', 'minAmount', 'updatedAt'
+          ])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'default' && userParentExists(uid);
+      }
+
+      // ---- Saved Scenes Subcollection ----
+      match /scenes/{sceneId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(sceneId);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(sceneId)
+          && isValidSavedScene(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(sceneId)
+          && isValidSavedScene(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'desc', 'participants', 'layout', 'elements', 'media',
+              'lastUsedAt', 'archived', 'autoArchived', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastUsedAt', 'archived', 'autoArchived', 'updatedAt'])
+          )
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(sceneId) && userParentExists(uid);
+      }
+
+      // ---- AI Triggers Subcollection ----
+      match /triggers/{triggerId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(triggerId);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(triggerId)
+          && isValidAiTrigger(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(triggerId)
+          && isValidAiTrigger(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['phrase', 'actionType', 'targetId', 'targetLabel', 'enabled', 'updatedAt'])
+          )
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(triggerId) && userParentExists(uid);
+      }
+
+      // ---- Smart Highlights Subcollection ----
+      match /highlights/{highlightId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(highlightId);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(highlightId)
+          && isValidSmartHighlight(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(highlightId)
+          && isValidSmartHighlight(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['added', 'updatedAt'])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(highlightId) && userParentExists(uid);
+      }
+
+      // ---- Cloud Clips Subcollection ----
+      match /cloudClips/{clipId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(clipId);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(clipId)
+          && isValidCloudClip(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(clipId)
+          && isValidCloudClip(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'driveFileId', 'driveWebViewLink', 'driveFolderId', 'sizeBytes', 'syncStatus', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'fileName', 'updatedAt'])
+          )
+          && isValidSyncTransition(existing().syncStatus, incoming().syncStatus)
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(clipId) && userParentExists(uid);
+      }
+
+      // ---- Media Library Subcollection ----
+      match /mediaLibrary/{itemId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(itemId);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(itemId)
+          && isValidMediaLibraryItem(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(itemId)
+          && isValidMediaLibraryItem(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'url', 'mimeType', 'sizeBytes', 'driveFileId', 'driveWebViewLink', 'updatedAt'
+          ])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(itemId) && userParentExists(uid);
+      }
+
+      // ---- Encrypted Face Verification Credential Subcollection ----
+      match /faceCredential/{docId} {
+        allow get: if isOwner(uid) && isValidId(uid) && docId == 'default';
+        allow list: if false;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidFaceCredential(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userParentExists(uid);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && docId == 'default'
+          && isValidFaceCredential(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ciphertextB64', 'ivB64', 'saltB64', 'templateHash', 'livenessScore', 'enabled', 'updatedAt'
+          ])
+          && userParentExists(uid);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && docId == 'default' && userParentExists(uid);
+      }
+    }
+
+    // ---- Public 3D Showcase Metadata (no PII; owner-only writes, direct get by studio code) ----
+    match /showcases/{code} {
+      allow get: if isValidId(code) && code.size() <= 32;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(code)
+        && code.size() <= 32
+        && isValidShowcasePublic(incoming(), code)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(code)
+        && code.size() <= 32
+        && isValidShowcasePublic(incoming(), code)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preset', 'accentColor', 'active', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(code) && code.size() <= 32 && existing().ownerId == request.auth.uid;
+    }
+  }
+}
