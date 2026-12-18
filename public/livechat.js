@@ -279,6 +279,7 @@ export function createLiveChat(app) {
       b.onclick = fn; return b;
     };
     const isSelf = m.src === 'studio' && m.from && m.from === S.id;
+    const isAi = !!(m.ai || m.src === 'sam' || m.from === 'sam' || (m.name && S.aiName && String(m.name).trim().toLowerCase() === String(S.aiName).trim().toLowerCase()));
     bar.append(mk('Stage', 'mact-btn accent feat', () => {
       const on = S.state.featured?.id === m.id;
       setStage({ featured: on ? null : { id: m.id, src: m.src, name: m.name, text: m.text, color: m.color || '' } });
@@ -287,7 +288,7 @@ export function createLiveChat(app) {
     // Delete removes it outright. moderate() has always had the 'hide' verb — the button was missing.
     bar.append(mk('Hide', 'mact-btn mod-hide', () => moderate('hide', m), 'Hide this message from the overlay and viewers'));
     bar.append(mk('Delete', 'mact-btn danger mod-del', () => moderate('delete', m), 'Delete message'));
-    if (!isSelf) {
+    if (!isSelf && !isAi) {
       const tm = mk('Time out', 'mact-btn mod-to', (ev) => { timeoutFor = m; togglePopover(timeoutMenu(), ev.currentTarget, 'bottom'); }, 'Time out sender');
       tm.setAttribute('aria-haspopup', 'menu');
       bar.append(tm);

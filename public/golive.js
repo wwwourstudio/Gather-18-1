@@ -6,7 +6,7 @@ import { googleConfigured, googleSignedIn, saveToDrive } from './google.js';
 // Created by app.js through createGoLive(app): `app` carries the studio state and helpers this part uses.
 export function createGoLive(app) {
   const {
-    $, $$, store, S, isHost, toast, fmtTime, copy, audioCtx, api, creds, wsSend, setStage, canvas,
+    $, $$, store, S, isHost, canProduce = isHost, toast, fmtTime, copy, audioCtx, api, creds, wsSend, setStage, canvas,
     renderGoogle, renderDock, setTab
   } = app;
   // ---------------------------------------------------------------- recording
@@ -163,6 +163,46 @@ export function createGoLive(app) {
   const watchLink = () => app.watchLinkUrl();
   $('#watchCopy').onclick = () => copy(watchLink(), 'Watch page link copied.');
   function fmtClock(ms) { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n, i) => (i ? String(n).padStart(2, '0') : n)).join(':').replace(/^0:/, ''); }
+  function setPfRow(id, state, val, fixBtn, showFix) {
+    const row = $(id);
+    if (!row) return;
+    row.dataset.state = state;
+    const valEl = $(id + 'Val');
+    if (valEl) valEl.textContent = val;
+    if (fixBtn) fixBtn.hidden = !showFix;
+  }
+  async function runPreflight() {
+    if (!$('#livePreflight')) return;
+    const overall = $('#livePfOverall');
+    const camOn = !!(S.local?.camOn && (app.outVideo?.() || S.local?.cam));
+    const micOn = !!(S.local?.micOn && S.local?.audio);
+    const ready = readyDests();
+    setPfRow('#pfCam', camOn ? 'ok' : 'warn', camOn ? 'Active' : 'Camera off', $('#pfCamFix'), !camOn);
+    setPfRow('#pfMic', micOn ? 'ok' : 'warn', micOn ? 'Active' : 'Mic muted', $('#pfMicFix'), !micOn);
+    setPfRow('#pfDest', ready.length ? 'ok' : 'warn', ready.length ? `${ready.length} platform${ready.length === 1 ? '' : 's'} armed` : 'Watch page only (add RTMP)', $('#pfDestFix'), !ready.length && S.relayOn);
+    setPfRow('#pfNet', 'checking', 'Measuring…');
+    let netState = 'warn';
+    try {
+      const t0 = performance.now();
+      const cfg = await api('config');
+      const ms = Math.max(1, Math.round(performance.now() - t0));
+      netState = cfg?.ok ? (ms > 800 ? 'warn' : 'ok') : 'err';
+      setPfRow('#pfNet', netState, `${ms} ms · ${cfg?.ok ? 'Relay ready' : (cfg?.problem || 'Check server')}`);
+    } catch (e) {
+      netState = 'err';
+      setPfRow('#pfNet', 'err', e?.message || 'Unreachable');
+    }
+    if (overall) {
+      const allStates = [camOn ? 'ok' : 'warn', micOn ? 'ok' : 'warn', netState, ready.length ? 'ok' : 'warn'];
+      const st = allStates.includes('err') ? 'err' : allStates.includes('warn') ? 'warn' : 'ok';
+      overall.dataset.state = st;
+      overall.textContent = st === 'ok' ? 'Ready to go live' : st === 'err' ? 'Action needed' : 'Review warnings';
+    }
+  }
+  $('#pfCamFix')?.addEventListener('click', async () => { await app.setCam?.(true); runPreflight(); });
+  $('#pfMicFix')?.addEventListener('click', async () => { await app.setMic?.(true); runPreflight(); });
+  $('#pfDestFix')?.addEventListener('click', () => { $('#liveSec')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#destAdd')?.focus(); });
+  $('#livePfRecheck')?.addEventListener('click', () => { runPreflight(); });
   function renderLive() {
     const host = isHost(), L = S.live, on = L?.phase === 'live';
     $('#liveOff').hidden = S.relayOn;
@@ -185,6 +225,7 @@ export function createGoLive(app) {
     $('#watchRow').hidden = !S.relayOn || !S.studio;
     if (L) $('#liveStats').textContent = waking ? 'The live relay is starting up. This can take up to a minute the first time.' : on && L.stats ? [`Live on ${L.names.filter((x) => !(L.failed || []).includes(x)).join(', ') || 'nothing yet'}`, L.failed?.length && `${L.failed.join(', ')} failed`, L.stats.kbps != null && `${Math.round(L.stats.kbps).toLocaleString()} kbps`, L.stats.fps && `${Math.round(L.stats.fps)} fps`, L.slow && 'your upload is struggling'].filter(Boolean).join(' · ') : L.phase === 'connecting' ? 'Connecting to the relay…' : L.phase === 'live' ? `Live on ${L.names.join(', ')}` : '';
     syncAirPill();
+    if ($('#liveDlg')?.open) runPreflight();
   }
   function syncAirPill() {
     const pill = $('#stageAirPill');
@@ -356,6 +397,8 @@ export function createGoLive(app) {
     const chunks = [];
     const t0 = Date.now();
     await app.opfsIso?.beginSession?.({ studio: S.studio, mimeType: recorder.mimeType || mimeType || 'video/webm' }).catch(() => {});
+    app.startRecChapters?.(t0);
+    app.startLocalIso?.(recorder.mimeType || mimeType || 'video/webm');
     recorder.ondataavailable = (e) => {
       if (!e.data.size) return;
       chunks.push(e.data);
@@ -367,20 +410,22 @@ export function createGoLive(app) {
       const dur = Date.now() - t0;
       const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
       await app.opfsIso?.finishSession?.().catch(() => {});
+      const chapters = app.finishRecChapters?.() || [];
+      const isoRec = await app.stopLocalIso?.();
       S.rec = null;
       wsSend({ type: 'recording', on: false });
-      if (isHost()) setStage({ rec: null });
+      if (canProduce()) setStage({ rec: null });
       renderDock();
-      showRecording(blob, dur);
+      showRecording(blob, dur, { chapters, iso: isoRec });
     };
     recorder.start(1000);
     S.rec = { recorder, t0, timer: setInterval(renderDock, 500) };
     wsSend({ type: 'recording', on: true });
-    if (isHost()) setStage({ rec: { on: true, since: t0 } }); // everyone sees the REC badge for as long as it runs
+    if (canProduce()) setStage({ rec: { on: true, since: t0 } }); // everyone sees the REC badge for as long as it runs
     toast('Crash-safe OPFS recording active. Everything on stage is captured.');
     renderDock();
   }
-  let lastRecUrl = null, lastRec = null, driveBusy = false;
+  let lastRecUrl = null, lastIsoUrl = null, lastRec = null, driveBusy = false;
   function renderDriveButton() {
     const b = $('#recDrive');
     b.disabled = !googleConfigured() || driveBusy || !!lastRec?.saved;
@@ -408,8 +453,9 @@ export function createGoLive(app) {
     } finally { driveBusy = false; renderDriveButton(); renderGoogle(); }
   }
   $('#recDrive').onclick = uploadRecording;
-  function showRecording(blob, dur) {
+  function showRecording(blob, dur, extra = {}) {
     if (lastRecUrl) URL.revokeObjectURL(lastRecUrl);
+    if (lastIsoUrl) { URL.revokeObjectURL(lastIsoUrl); lastIsoUrl = null; }
     lastRecUrl = URL.createObjectURL(blob);
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
@@ -417,15 +463,60 @@ export function createGoLive(app) {
     $('#recDownload').href = lastRecUrl;
     $('#recDownload').download = `gather-${S.studio || 'studio'}-${stamp}.${ext}`;
     $('#recInfo').textContent = `${fmtTime(dur)} long · ${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}`;
-    lastRec = { blob, name: $('#recDownload').download, saved: null };
+    lastRec = { blob, name: $('#recDownload').download, saved: null, chapters: extra.chapters || [], iso: extra.iso || null };
+    const isoRow = $('#recIsoRow');
+    if (isoRow) {
+      if (extra.iso?.blob?.size) {
+        lastIsoUrl = URL.createObjectURL(extra.iso.blob);
+        const isoExt = extra.iso.blob.type?.includes('mp4') ? 'mp4' : 'webm';
+        $('#recIsoDownload').href = lastIsoUrl;
+        $('#recIsoDownload').download = `gather-${S.studio || 'studio'}-iso-${stamp}.${isoExt}`;
+        $('#recIsoInfo').textContent = `Clean camera & mic (${(extra.iso.blob.size / 1048576).toFixed(1)} MB · ${isoExt.toUpperCase()})`;
+        isoRow.hidden = false;
+      } else {
+        isoRow.hidden = true;
+      }
+    }
+    const chWrap = $('#recChaptersWrap');
+    if (chWrap) {
+      const chs = Array.isArray(extra.chapters) ? extra.chapters : [];
+      chWrap.hidden = !chs.length;
+      if (chs.length) {
+        if ($('#recChaptersCount')) $('#recChaptersCount').textContent = `${chs.length} marker${chs.length === 1 ? '' : 's'}`;
+        replaceKids($('#recChaptersList'), ...chs.map((ch) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'rec-ch-btn';
+          const ts = fmtTime((Number(ch.tSec) || 0) * 1000);
+          b.textContent = `${ts} · ${ch.icon || '🎬'} ${ch.label || 'Chapter'}`;
+          b.onclick = () => {
+            const v = $('#recVideo');
+            if (v) { v.currentTime = Number(ch.tSec) || 0; v.play?.().catch(() => {}); }
+          };
+          return b;
+        }));
+        const dlBtn = $('#recChaptersDownload');
+        if (dlBtn) {
+          dlBtn.onclick = () => {
+            const u = URL.createObjectURL(new Blob([JSON.stringify({ studio: S.studio || 'studio', chapters: chs }, null, 2)], { type: 'application/json' }));
+            const a = document.createElement('a');
+            a.href = u;
+            a.download = `gather-${S.studio || 'studio'}-chapters-${stamp}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(u), 2000);
+          };
+        }
+      }
+    }
     $('#recDriveBar').hidden = true; $('#recDriveNote').hidden = true;
     renderDriveButton();
     $('#recDlg').showModal();
+    try { window.dispatchEvent(new CustomEvent('gather:recording-ready', { detail: { blob, dur, chapters: extra.chapters || [], iso: extra.iso || null } })); } catch {}
     if (store.get('driveAuto', false)) {
       if (googleSignedIn('drive')) uploadRecording();
       else { $('#recDriveNote').hidden = false; $('#recDriveNote').textContent = 'Your Google sign-in has expired. Click Save to Google Drive to sign in again and upload.'; }
     }
   }
 
-  return { liveDests, renderSocialMatrix, readyDests, renderLive, syncAirPill, stopLive, wakeRelay, toggleRecord, renderDriveButton };
+  return { liveDests, renderSocialMatrix, readyDests, renderLive, runPreflight, syncAirPill, stopLive, wakeRelay, toggleRecord, renderDriveButton, getLastRecording: () => lastRec };
 }

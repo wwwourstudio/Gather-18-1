@@ -128,7 +128,7 @@ export function createRealtimeClient({ code, getCreds, onEvent, onStatus } = {})
       clearInterval(pingTimer);
       if (closed) return;
       if (!opened) wsFailures += 1;
-      if (wsFailures >= 2) connectSse();
+      if (wsFailures >= 1) connectSse();
       else scheduleReconnect();
     };
 
@@ -144,7 +144,7 @@ export function createRealtimeClient({ code, getCreds, onEvent, onStatus } = {})
       retryTimer = setTimeout(connect, 1000);
       return;
     }
-    if (wsFailures >= 2) connectSse();
+    if (wsFailures >= 1) connectSse();
     else connectWs();
   }
 

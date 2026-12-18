@@ -235,7 +235,28 @@ function startRealtime() {
     onEvent(ev) {
       if (!ev || !ev.type) return;
       if (ev.type === 'ctrl') handle3dCtrl(ev.payload || ev);
-      if (['wchat', 'state', 'auction', 'shop', 'poll', 'queue', 'super', 'caps', 'react', 'clip'].includes(ev.type)) {
+      if ((ev.type === 'feed' || ev.type === 'wchat') && (Array.isArray(ev.items) || ev.item)) {
+        const incoming = Array.isArray(ev.items) ? ev.items : [ev.item];
+        const unseen = incoming.filter((m) => m && m.id && !W.shown.has(m.id + ':' + (m.status || '')));
+        if (unseen.length) {
+          if ($('#wv')?.classList.contains('sk-wait')) {
+            $('#wv').classList.remove('sk-wait');
+            $$('#wMsgs .sk-row').forEach((r) => r.remove());
+            window.gatherBoot?.done();
+          }
+          W.recentChat = [...(W.recentChat || []), ...unseen].slice(-80);
+          renderChat(unseen, []);
+          $('#wChat')?.classList.toggle('quiet', !$('#wMsgs li.row, #wMsgs li.paid'));
+          renderMoodMeter(W.info || { chat: W.recentChat });
+        }
+      } else if (ev.type === 'unfeed' && Array.isArray(ev.ids) && ev.ids.length) {
+        renderChat([], ev.ids);
+        W.recentChat = (W.recentChat || []).filter((m) => !ev.ids.includes(m.id));
+        $('#wChat')?.classList.toggle('quiet', !$('#wMsgs li.row, #wMsgs li.paid'));
+      } else if (ev.type === 'react' && ev.emoji) {
+        if (!(Date.now() - (W.lastMyReactAt?.[ev.emoji] || 0) < 900)) floatOne(ev.emoji);
+      }
+      if (['wchat', 'state', 'auction', 'shop', 'poll', 'queue', 'super', 'caps', 'clip'].includes(ev.type)) {
         pollSoon(70);
       }
     },
@@ -409,6 +430,7 @@ function render(info) {
   renderPeople(info);
   renderAbout(info);
   renderShopUI(info);
+  renderRewards(info);
   renderLiveActs(info);
   renderMode(info);
   renderInteractive(info);
@@ -932,6 +954,7 @@ W.mine = {};
 
 function sendReact(e) {
   floatOne(e);
+  (W.lastMyReactAt ||= {})[e] = Date.now();
   W.mine[e] = (W.mine[e] || 0) + 1;
   W.reactMomentum = Math.min(35, W.reactMomentum + 2);
   renderHype(W.info || {});
@@ -1094,7 +1117,8 @@ $('#wCompose').addEventListener('submit', async (e) => {
       ...(qaItem ? { itemId: qaItem.id || '', itemTitle: qaItem.title || '' } : {}),
     };
     W.recentChat = [...W.recentChat, item].slice(-80);
-    awardXp(2);
+    if (typeof r.xp === 'number') syncUnifiedXp(r.xp, { server: true, bump: true });
+    else awardXp(2);
     $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     renderMoodMeter(W.info);
     if (W.modeType === 'shopping') renderShopQa(W.info);
@@ -1127,7 +1151,8 @@ async function submitQuestion(text, product) {
       ...(product ? { itemId: product.id || '', itemTitle: product.title || '' } : {}),
     };
     W.recentChat = [...W.recentChat, item].slice(-80);
-    awardXp(2);
+    if (typeof r.xp === 'number') syncUnifiedXp(r.xp, { server: true, bump: true });
+    else awardXp(2);
     $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     renderMoodMeter(W.info);
     renderShopQa(W.info, true);
@@ -1140,42 +1165,103 @@ async function submitQuestion(text, product) {
   }
 }
 
-// ---------------------------------------------------------------- Spend XP: a highlighted message or a song request
-const REWARD_UI = { highlight: { label: '✨ Highlighted message · 100 XP', hint: 'Your message, highlighted for everyone' }, song: { label: '🎵 Song request · 250 XP', hint: 'Artist and song' } };
+// ---------------------------------------------------------------- Spend XP: highlighted message, song request, or custom host rewards
+const DEFAULT_REWARDS = [
+  { id: 'highlight', label: 'Highlight message', cost: 100, icon: '✨', hint: 'Your message, highlighted for everyone', enabled: true },
+  { id: 'song', label: 'Request a song', cost: 250, icon: '🎵', hint: 'Artist and song', enabled: true },
+];
+function activeRewards(info = W.info) {
+  if (info?.watch?.rewards === false) return [];
+  const raw = Array.isArray(info?.watch?.xpRewards) && info.watch.xpRewards.length ? info.watch.xpRewards : DEFAULT_REWARDS;
+  return raw.filter((r) => r && r.enabled !== false);
+}
+function rewardMap(info = W.info) {
+  return Object.fromEntries(activeRewards(info).map((r) => [r.id, r]));
+}
+function syncUnifiedXp(val, { server = true, bump = false } = {}) {
+  const n = Math.max(0, Math.round(Number(val) || 0));
+  W.xp = n;
+  if (server) W.serverXp = n;
+  store.set('xp:' + code, n);
+  const label = `${n.toLocaleString()} XP`;
+  const badge = $('#wXpBadge');
+  if (badge) {
+    badge.textContent = label;
+    if (bump) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
+  }
+  const srv = $('#wXpServer');
+  if (srv) srv.textContent = sess?.named ? label : 'Sign in to keep your XP';
+  renderPartyMe();
+  const px = $('#wPtXp');
+  if (px && bump) { px.classList.remove('bump'); void px.offsetWidth; px.classList.add('bump'); }
+}
+function renderRewards(info) {
+  const box = $('#wRewards');
+  if (!box) return;
+  const list = activeRewards(info);
+  box.hidden = !info?.found || !list.length;
+  if (box.hidden) {
+    if (W.reward) setReward(null);
+    return;
+  }
+  const wrap = box.querySelector('.wv-rewards-list');
+  if (!wrap) return;
+  const key = JSON.stringify(list.map((r) => [r.id, r.icon, r.label, r.cost]));
+  if (wrap.dataset.k !== key) {
+    wrap.dataset.k = key;
+    replaceKids(wrap, ...list.map((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wv-reward' + (W.reward === r.id ? ' on' : '');
+      b.dataset.reward = r.id;
+      const ic = document.createElement('span'); ic.setAttribute('aria-hidden', 'true'); ic.textContent = r.icon || '✨';
+      const nm = document.createElement('b'); nm.textContent = r.label || 'Reward';
+      const cost = document.createElement('em'); cost.className = 'num'; cost.textContent = `${Number(r.cost) || 0} XP`;
+      b.append(ic, nm, cost);
+      return b;
+    }));
+  }
+  if (W.reward && !list.some((r) => r.id === W.reward)) setReward(null);
+}
 function setReward(r) {
-  W.reward = r && REWARD_UI[r] ? r : null;
-  $('#wRewardChip').hidden = !W.reward;
-  if (W.reward) { $('#wRewardChipText').textContent = REWARD_UI[W.reward].label; $('#wText').placeholder = REWARD_UI[W.reward].hint; $('#wText').focus(); }
-  else $('#wText').placeholder = 'Say something…';
-  $$('.wv-reward').forEach((b) => b.classList.toggle('on', b.dataset.reward === W.reward));
+  const rw = r ? rewardMap()[r] : null;
+  W.reward = rw ? rw.id : null;
+  $('#wRewardChip').hidden = !rw;
+  if (rw) {
+    $('#wRewardChipText').textContent = `${rw.icon || '✨'} ${rw.label} · ${rw.cost} XP`;
+    $('#wText').placeholder = rw.hint || 'Write your message…';
+    $('#wText').focus();
+  } else {
+    $('#wText').placeholder = 'Say something…';
+  }
+  $$('#wRewards .wv-reward').forEach((b) => b.classList.toggle('on', b.dataset.reward === W.reward));
 }
 async function refreshXp() {
-  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to keep your XP'; return; }
+  if (!sess?.named) { $('#wXpServer').textContent = 'Sign in to keep your XP'; renderPartyMe(); return; }
   try {
     const r = await api('wxp', creds());
-    W.serverXp = Number(r.xp) || 0;
-    const label = `${W.serverXp.toLocaleString()} XP`;
-    $('#wXpServer').textContent = label;
-    if ($('#wPtXp')) { $('#wPtXp').textContent = label; $('#wPtXp').title = 'Your banked show XP'; }
+    syncUnifiedXp(Number(r.xp) || 0, { server: true });
+    if ($('#wPtXp')) $('#wPtXp').title = 'Your banked show XP';
   } catch {}
 }
 async function spendReward(text) {
+  const used = W.reward;
   try {
-    const r = await api('wspend', { ...creds(), reward: W.reward, text });
+    const r = await api('wspend', { ...creds(), reward: used, text });
     $('#wText').value = '';
     W.shown.add(r.msg.id + ':');
     W.recentChat = [...W.recentChat, r.msg].slice(-80);
     $('#wMsgs').append(msgEl(r.msg)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
-    toast(W.reward === 'song' ? 'Song request sent to the host.' : 'Your message is highlighted.');
+    toast(used === 'song' ? 'Song request sent to the host.' : used === 'highlight' ? 'Your message is highlighted.' : 'Reward redeemed.');
     setReward(null);
-    W.serverXp = Number(r.xp) || 0;
-    const label = `${W.serverXp.toLocaleString()} XP`;
-    $('#wXpServer').textContent = label;
-    if ($('#wPtXp')) $('#wPtXp').textContent = label;
+    syncUnifiedXp(Number(r.xp) || 0, { server: true, bump: true });
   } catch (err) { showErr('#wErr', err.message); }
 }
-$$('.wv-reward').forEach((b) => b.addEventListener('click', async () => {
-  if (W.reward === b.dataset.reward) return setReward(null);
+$('#wRewards')?.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('.wv-reward');
+  if (!b) return;
+  const id = b.dataset.reward;
+  if (W.reward === id) return setReward(null);
   await ensureSession().catch(() => {});
   if (!sess?.named) {
     if (STUDIO_CHAT) {
@@ -1183,12 +1269,12 @@ $$('.wv-reward').forEach((b) => b.addEventListener('click', async () => {
       if (ACCT.user) await joinSigned().catch(() => {});
       else await setName(String(store.get('name', '') || W.info?.host?.name || 'Host').trim() || 'Host').catch(() => {});
     } else {
-      ACCT.then = () => b.click();
+      ACCT.then = () => $(`#wRewards .wv-reward[data-reward="${cssEsc(id)}"]`)?.click();
       return openSignIn();
     }
   }
-  setReward(b.dataset.reward); setTab('chat'); refreshXp();
-}));
+  setReward(id); setTab('chat'); refreshXp();
+});
 $('#wRewardChipX').onclick = () => setReward(null);
 setInterval(() => { if (!document.hidden && sess?.named) refreshXp(); }, 30000);
 setTimeout(refreshXp, 2500);
@@ -1693,7 +1779,7 @@ function renderPollCard(info, box = $('#wCards')) {
       const c = document.createElement('b'); c.textContent = show ? pct + '%' : '';
       b.append(bar, a, c);
     }
-    b.onclick = async () => { try { await ensureSession(); await api('wsend', { ...creds(), type: 'vote', poll: p.id, opt: i }); W.votes[p.id] = i; placeWager(p, i); store.set('votes:' + code, W.votes); renderInteractive(W.info); } catch (e) { toast(e.message, true); } };
+    b.onclick = async () => { try { await ensureSession(); const vr = await api('wsend', { ...creds(), type: 'vote', poll: p.id, opt: i }); W.votes[p.id] = i; placeWager(p, i); if (typeof vr?.xp === 'number') { if (p.kind !== 'predict' || !(W.wagers?.[p.id]?.stake > 0)) syncUnifiedXp(vr.xp, { server: true, bump: true }); else { W.serverXp = vr.xp; const lbl = `${vr.xp.toLocaleString()} XP`; if ($('#wXpServer')) $('#wXpServer').textContent = lbl; renderPartyMe(); } } store.set('votes:' + code, W.votes); renderInteractive(W.info); } catch (e) { toast(e.message, true); } };
     list.append(b);
   });
   fresh.append(k, q, list);

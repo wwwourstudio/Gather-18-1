@@ -266,6 +266,16 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <canvas id="stageGpuCanvas" class="stage-gpu" width="1280" height="720" aria-hidden="true" hidden></canvas>
             <canvas id="editorCanvas" width="1280" height="720" aria-hidden="true"></canvas>
             <div class="edit-layer" id="editLayer" hidden></div>
+            <div class="stage-ctx glass raised" id="stageCtxMenu" role="menu" hidden>
+              <button type="button" role="menuitem" data-ctx="front">Bring forward</button>
+              <button type="button" role="menuitem" data-ctx="back">Send back</button>
+              <button type="button" role="menuitem" data-ctx="center-x">Center horizontally</button>
+              <button type="button" role="menuitem" data-ctx="center-y">Center vertically</button>
+              <button type="button" role="menuitem" data-ctx="stack">Toggle overlap</button>
+              <button type="button" role="menuitem" data-ctx="lock">Lock / unlock</button>
+              <button type="button" role="menuitem" data-ctx="reset">Reset position</button>
+              <button type="button" role="menuitem" class="danger" data-ctx="delete">Delete layer</button>
+            </div>
             <div class="ov-layer host-only" id="ovLayer" aria-label="Move notifications"></div>
             <div class="drop-hint" aria-hidden="true"><b>Drop to present</b><span>PDF, video or image</span></div>
         <div class="pres-bar glass on-media" id="presBar" hidden>
@@ -321,6 +331,14 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button type="button" class="btn primary sm" id="sceneSuggestApply">Switch</button>
               <button type="button" class="btn sm ghost" id="sceneSuggestAuto" hidden>Auto 3+</button>
               <button type="button" class="icon-btn sm" id="sceneSuggestDismiss" aria-label="Dismiss layout suggestion"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button>
+            </div>
+          </div>
+          <div class="scene-suggest host-only dir-suggest" id="dirSuggestBar" hidden role="status" aria-live="polite">
+            <span class="scene-suggest-text" id="dirSuggestText"></span>
+            <div class="scene-suggest-acts">
+              <button type="button" class="btn primary sm" id="dirSuggestApply">Switch</button>
+              <button type="button" class="btn sm ghost" id="dirSuggestAuto">Auto</button>
+              <button type="button" class="icon-btn sm" id="dirSuggestDismiss" aria-label="Dismiss AI Director suggestion"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button>
             </div>
           </div>
           <span class="host-note" id="hostNote" hidden>The host switches scenes</span>
@@ -554,6 +572,47 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         </header>
         <div class="panel-body ai-body">
           <div class="ai-setup form host-only" id="aiSetup">
+            <details class="psec" data-sec="ai-director" id="aiDirectorSec" open>
+              <summary><b>AI Scene Director</b><span class="hint" id="dirModeBadge">Suggest</span></summary>
+              <div class="psec-body form">
+                <div class="fld">
+                  <span>Solo host direction mode</span>
+                  <div class="seg block sm" id="dirModeSeg" role="radiogroup" aria-label="AI Director mode">
+                    <button type="button" role="radio" data-dirmode="suggest" aria-checked="true" class="on">Suggest</button>
+                    <button type="button" role="radio" data-dirmode="auto" aria-checked="false">Auto-Cut</button>
+                    <button type="button" role="radio" data-dirmode="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+                <label class="toggle-row">
+                  <span><b>Gemini transcript &amp; chat cues</b><small>Analyze spoken cues and viewer Q&amp;A to time scene cuts.</small></span>
+                  <input type="checkbox" class="toggle sm" id="dirAiCues" role="switch" checked>
+                </label>
+                <div class="row">
+                  <div class="sh-agent-status num grow" id="dirStatus">Ready · Suggest mode active</div>
+                  <button type="button" class="btn sm" id="dirCheckBtn">Check cue</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="psec" data-sec="ai-scene-builder" id="aiSceneBuilderSec" open>
+              <summary><b>AI Scene Builder</b><span class="hint">text to layout</span></summary>
+              <div class="psec-body form">
+                <label class="fld">
+                  <span>Describe the layout you want</span>
+                  <textarea class="input sm" id="sceneBuildPrompt" rows="2" maxlength="300" placeholder="e.g. Solo host on the left, product QR bottom-left, live chat on the right"></textarea>
+                </label>
+                <div class="row sb-presets" id="sceneBuildPresets">
+                  <button type="button" class="btn sm ghost" data-sb-preset="Solo host camera with live chat feed on the right">Solo + Chat</button>
+                  <button type="button" class="btn sm ghost" data-sb-preset="Product pitch: camera left, support QR bottom-left, spotlight card right">Product Pitch</button>
+                  <button type="button" class="btn sm ghost" data-sb-preset="Slides presentation main frame with solo host picture-in-picture bottom right">Slides + PiP</button>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn sm primary grow" id="sceneBuildBtn">Build &amp; Apply Scene</button>
+                </div>
+                <div class="sh-agent-status num" id="sceneBuildStatus" hidden></div>
+              </div>
+            </details>
+
             <details class="psec" data-sec="ai-tier" open>
               <summary><b>Gemini 4 Mode &amp; Safety</b><span class="hint">reasoning &amp; moderation</span></summary>
               <div class="psec-body form">
@@ -689,7 +748,10 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <button type="button" class="btn sm" id="shEvalNowBtn" data-tip="Ask the AI agent to evaluate recent speaker activity now">Evaluate</button>
                   <button type="button" class="btn sm" id="shCaptureBtn" data-tip="Capture a 30-second clip right now">Capture 30s</button>
                 </div>
-                <button type="button" class="btn sm block" id="shOpenPlaylistBtn">Open Smart Highlights Playlist Editor</button>
+                <div class="row">
+                  <button type="button" class="btn sm primary grow" id="openMagicClipsBtn">Post-Show Magic Clips</button>
+                  <button type="button" class="btn sm grow" id="shOpenPlaylistBtn">Reel Sequencer</button>
+                </div>
                 <ul class="sh-list" id="shList"></ul>
                 <p class="hint empty-note" id="shEmpty">As speakers trade turns on stage, the AI Highlight Agent automatically clips 30-second highlights and saves them to your Media library.</p>
               </div>
@@ -921,6 +983,17 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <label class="toggle-row"><span><b>Live chat</b><small>Viewer messages land in your chat.</small></span><input type="checkbox" class="toggle" id="wpChat" role="switch"></label>
               <label class="toggle-row"><span><b>Watch link on stream</b><small>A small badge so platform viewers find your page. Drawn only while you&rsquo;re live to YouTube, Twitch or another destination.</small></span><input type="checkbox" class="toggle" id="wpBadge" role="switch"></label>
               <label class="toggle-row"><span><b>Voice questions</b><small>Viewers record a question; you play it or delete it.</small></span><input type="checkbox" class="toggle" id="wpVoice" role="switch"></label>
+              <hr>
+              <label class="toggle-row"><span><b>Viewer XP rewards</b><small>Let viewers spend show XP on highlighted messages, song requests, or custom rewards.</small></span><input type="checkbox" class="toggle" id="wpRewardsSwitch" role="switch" checked></label>
+              <div class="form wp-rewards-edit" id="wpRewardsConfig">
+                <ul class="wp-rew-list" id="wpRewardsList"></ul>
+                <div class="wp-rew-add">
+                  <input class="input sm wp-rew-ic" id="wpRewIcon" maxlength="4" value="🎁" aria-label="Reward emoji">
+                  <input class="input sm grow" id="wpRewLabel" maxlength="40" placeholder="Custom reward (e.g. Name shoutout)" aria-label="Reward name">
+                  <input class="input sm num wp-rew-cost" id="wpRewCost" type="number" min="10" max="50000" step="10" value="150" aria-label="XP cost">
+                  <button type="button" class="btn sm primary" id="wpRewAdd">Add</button>
+                </div>
+              </div>
             </div></details>
 
             <details class="psec" data-sec="options" data-aud-group="stage" open><summary><b>Stage options</b><span class="hint">captions &amp; stage behaviour</span></summary><div class="psec-body">
@@ -2105,6 +2178,19 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     <form method="dialog"><button class="icon-btn sm modal-close" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form>
     <h2 id="liveH">Go live</h2>
     <div class="form live-body">
+      <section class="live-sec live-preflight" id="livePreflight" aria-label="Pre-flight check">
+        <div class="pf-head">
+          <h3 class="live-label">1. Pre-flight check</h3>
+          <span class="pf-overall pill" id="livePfOverall" data-state="checking">Checking…</span>
+          <button type="button" class="btn sm ghost" id="livePfRecheck">Re-check</button>
+        </div>
+        <ul class="pf-grid" id="livePfList">
+          <li class="pf-item" id="pfCam" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Camera</b><small id="pfCamVal">Checking…</small></div><button type="button" class="btn sm" id="pfCamFix" hidden>Turn on</button></li>
+          <li class="pf-item" id="pfMic" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Microphone</b><small id="pfMicVal">Checking…</small></div><button type="button" class="btn sm" id="pfMicFix" hidden>Unmute</button></li>
+          <li class="pf-item" id="pfNet" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Relay &amp; network</b><small id="pfNetVal">Measuring…</small></div></li>
+          <li class="pf-item" id="pfDest" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Destinations</b><small id="pfDestVal">Checking…</small></div><button type="button" class="btn sm" id="pfDestFix" hidden>Pick platform</button></li>
+        </ul>
+      </section>
       <section class="live-sec" id="liveSec" aria-label="Where to stream">
         <h3 class="live-label">2. Stream to</h3>
         <div class="plat-grid">
@@ -2501,6 +2587,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <p class="hint who-hint"><button type="button" class="btn link" id="avatarHint">Add a photo</button> <button type="button" class="btn link quiet" id="avatarClear">Remove</button></p>
         </div>
         <label class="fld" id="codeFld" hidden><span>Studio code</span><input id="enterCode" maxlength="40" placeholder="gather-3f9a2c1d7e04" spellcheck="false"></label>
+        <label class="toggle-inline enter-producer" id="enterProducerWrap" hidden><input type="checkbox" class="toggle sm" id="enterProducerChk"><span><b>Join off-camera as Producer</b><small>Run scenes, overlays, shop &amp; moderation backstage without taking a camera seat.</small></span></label>
         <div class="face-auth-box" id="faceAuthBox">
           <div class="face-auth-head">
             <div class="face-auth-title">
@@ -3237,9 +3324,42 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     <p class="sub" id="recInfo">—</p>
     <video id="recVideo" controls playsinline></video>
     <div class="row2"><a class="btn primary lg block" id="recDownload" download>Download video</a><button type="button" class="btn lg block" id="recDrive"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-upload"/></svg>Save to Google Drive</button></div>
+    <div class="rec-iso-card" id="recIsoRow" hidden>
+      <div><b>Clean local ISO track</b><small id="recIsoInfo">Full-resolution camera &amp; mic without overlays</small></div>
+      <a class="btn sm primary" id="recIsoDownload" download>Download ISO</a>
+    </div>
+    <div class="rec-chapters" id="recChaptersWrap" hidden>
+      <div class="rec-chapters-h">
+        <b>Shoppable Replay Chapters <em class="num" id="recChaptersCount"></em></b>
+        <button type="button" class="btn sm ghost" id="recChaptersDownload">Export JSON</button>
+      </div>
+      <div class="rec-chapters-list" id="recChaptersList"></div>
+    </div>
+    <button type="button" class="btn lg block mc-launch-btn" id="recMagicClipsBtn">Open Post-Show Magic Clips (9:16 + Captions)</button>
     <div class="meter" id="recDriveBar" hidden><i></i></div>
     <p class="hint num" id="recDriveNote" hidden style="margin:0"></p>
     <p class="fine" id="recFine">Saved only on this computer. Close this and the recording is discarded unless you download it or save it to Drive.</p>
+  </form>
+</dialog>
+
+<!-- ================= POST-SHOW MAGIC CLIPS ================= -->
+<dialog class="modal" id="magicClipsDlg" aria-labelledby="magicClipsH">
+  <form method="dialog" class="modal-card glass raised wide mc-modal">
+    <button type="button" class="icon-btn sm modal-close" value="cancel" data-close aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button>
+    <div class="mc-head">
+      <div>
+        <h2 id="magicClipsH">Post-Show Magic Clips</h2>
+        <p class="sub" id="mcSub">Gemini ranks your sharpest moments and burns synced vertical captions for TikTok, Reels, and Shorts.</p>
+      </div>
+      <button type="button" class="btn primary sm" id="mcAnalyzeBtn">Rank with Gemini</button>
+    </div>
+    <div class="mc-summary" id="mcSummary" hidden></div>
+    <ul class="mc-list" id="mcList"></ul>
+    <p class="hint empty-note" id="mcEmpty">No ranked clips yet. Record or mark highlights during your show, then click Rank with Gemini.</p>
+    <div class="row between mc-foot">
+      <button type="button" class="btn sm primary" id="mcBuildReelBtn" disabled>Build Highlight Reel</button>
+      <button type="button" class="btn sm ghost" value="cancel" data-close>Close</button>
+    </div>
   </form>
 </dialog>
 
@@ -3304,6 +3424,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
+<script defer src="/vendor/qrcode.js"></script>
 <script src="/app.js?v=20261209d" type="module"></script>
 <script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209d'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>

@@ -91,10 +91,62 @@ export function createClipBuffer({ getCanvas, getMixStream, inStudio, isHost, ge
     return m;
   }
 
-  /** Fast single-file WebM assembly (used for immediate Cloud Clips storage & Drive sync). */
-  async function exportClip(m, aspect = '16:9') {
+  function wrapLines(g, text, maxW) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (g.measureText(next).width <= maxW || !cur) cur = next;
+      else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, 3);
+  }
+
+  function drawBurnedCaptions(g, W, H, vertical, color, title, label, captionLines, elapsedSec) {
+    const active = Array.isArray(captionLines)
+      ? captionLines.find((c) => elapsedSec >= c.offsetSec && elapsedSec <= c.offsetSec + (c.durSec || 3))
+      : null;
+
+    if (active?.text) {
+      const padX = vertical ? 32 : 80;
+      const maxTextW = W - padX * 2 - 36;
+      g.font = `800 ${vertical ? 28 : 30}px "Plus Jakarta Sans", Inter, sans-serif`;
+      const lines = wrapLines(g, active.text, maxTextW);
+      if (lines.length) {
+        const lineH = vertical ? 36 : 38;
+        const boxH = lines.length * lineH + 26;
+        const boxY = H - boxH - (vertical ? 196 : 140);
+        g.fillStyle = 'rgba(7, 10, 18, 0.86)';
+        g.beginPath(); g.roundRect(padX, boxY, W - padX * 2, boxH, 16); g.fill();
+        g.strokeStyle = color; g.lineWidth = 2.5;
+        g.beginPath(); g.roundRect(padX, boxY, W - padX * 2, boxH, 16); g.stroke();
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#ffffff';
+        lines.forEach((ln, idx) => {
+          g.fillText(ln, W / 2, boxY + 13 + lineH * (idx + 0.5));
+        });
+        g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      }
+    }
+
+    const pad = vertical ? 28 : 32, h = vertical ? 112 : 94, y = H - h - (vertical ? 72 : 34);
+    g.fillStyle = 'rgba(7,10,18,0.78)'; g.beginPath(); g.roundRect(pad, y, W - pad * 2, h, 18); g.fill();
+    g.fillStyle = color; g.fillRect(pad, y, 6, h);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#fff'; g.font = `800 ${vertical ? 25 : 29}px "Plus Jakarta Sans", Inter, sans-serif`;
+    g.fillText(String(label || 'Highlight').slice(0, vertical ? 28 : 48), pad + 24, y + (vertical ? 48 : 42));
+    g.fillStyle = 'rgba(255,255,255,0.78)'; g.font = `600 ${vertical ? 16 : 18}px Inter, sans-serif`;
+    g.fillText(String(title || 'Live on gather').slice(0, 60), pad + 24, y + (vertical ? 84 : 74));
+  }
+
+  /** Fast single-file WebM assembly with optional timed burned-in captions. */
+  async function exportClip(m, aspect = '16:9', opts = {}) {
     if (!m?.blobs?.length) throw new Error('That moment wasn’t captured.');
-    if (m.blobs.length === 1 && aspect === '16:9') return m.blobs[0];
+    const captionLines = Array.isArray(opts?.captionLines) ? opts.captionLines : (Array.isArray(m.captionLines) ? m.captionLines : []);
+    if (m.blobs.length === 1 && aspect === '16:9' && !captionLines.length) return m.blobs[0];
     const vertical = aspect === '9:16';
     const W = vertical ? 540 : 1280, H = vertical ? 960 : 720;
     const out = document.createElement('canvas'); out.width = W; out.height = H;
@@ -105,15 +157,11 @@ export function createClipBuffer({ getCanvas, getMixStream, inStudio, isHost, ge
     const recOut = new MediaRecorder(outStream, { mimeType: outMime, videoBitsPerSecond: vertical ? 2_500_000 : 3_500_000 });
     const chunks = []; recOut.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const done = new Promise((res) => { recOut.onstop = res; });
-    const color = getBrandColor?.() || '#3b82f6', title = getTitle?.() || 'Live on gather';
-    const caption = () => {
-      const pad = vertical ? 28 : 32, h = vertical ? 118 : 96, y = H - h - (vertical ? 80 : 36);
-      g.fillStyle = 'rgba(7,10,18,0.78)'; g.beginPath(); g.roundRect(pad, y, W - pad * 2, h, 18); g.fill();
-      g.fillStyle = color; g.fillRect(pad, y, 6, h);
-      g.fillStyle = '#fff'; g.font = `800 ${vertical ? 26 : 30}px "Plus Jakarta Sans", Inter, sans-serif`; g.fillText(m.label.slice(0, vertical ? 28 : 48), pad + 24, y + (vertical ? 52 : 44));
-      g.fillStyle = 'rgba(255,255,255,0.78)'; g.font = `600 ${vertical ? 17 : 19}px Inter, sans-serif`; g.fillText(title.slice(0, 60), pad + 24, y + (vertical ? 90 : 76));
-    };
+    const color = getBrandColor?.() || '#3b82f6', title = opts?.title || getTitle?.() || 'Live on gather';
+    const clipLabel = opts?.label || m.label;
+
     recOut.start(500);
+    let elapsedOffset = 0;
     for (const blob of m.blobs) {
       const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.src = URL.createObjectURL(blob);
       let srcNode = null;
@@ -126,10 +174,14 @@ export function createClipBuffer({ getCanvas, getMixStream, inStudio, isHost, ge
           g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
           if (vertical) { const cw = Math.min(vw, vh * 9 / 16); g.drawImage(v, (vw - cw) / 2, 0, cw, vh, 0, 0, W, H); }
           else g.drawImage(v, 0, 0, vw, vh, 0, 0, W, H);
-          caption();
+          drawBurnedCaptions(g, W, H, vertical, color, title, clipLabel, captionLines, elapsedOffset + (v.currentTime || 0));
           raf = requestAnimationFrame(draw);
         };
-        const finish = () => { clearTimeout(timeout); cancelAnimationFrame(raf); res(); };
+        const finish = () => {
+          clearTimeout(timeout); cancelAnimationFrame(raf);
+          elapsedOffset += Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5;
+          res();
+        };
         v.onended = finish;
         v.onerror = finish;
         v.play().then(() => { raf = requestAnimationFrame(draw); }).catch(finish);
@@ -141,9 +193,66 @@ export function createClipBuffer({ getCanvas, getMixStream, inStudio, isHost, ge
     return chunks.length ? new Blob(chunks, { type: outMime.split(';')[0] }) : new Blob(m.blobs, { type: 'video/webm' });
   }
 
+  /** Cut and caption any [startSec .. endSec] window from a full session recording Blob. */
+  async function exportRecordingWindow(recBlob, { startSec = 0, endSec = 30, aspect = '9:16', label = 'Highlight', captionLines = [], title = '' } = {}) {
+    if (!recBlob) throw new Error('No recording available.');
+    const vertical = aspect === '9:16';
+    const W = vertical ? 540 : 1280, H = vertical ? 960 : 720;
+    const s0 = Math.max(0, Number(startSec) || 0);
+    const s1 = Math.max(s0 + 3, Number(endSec) || s0 + 30);
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const g = out.getContext('2d');
+    const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+    const outStream = new MediaStream([...out.captureStream(24).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const outMime = pickMime();
+    const recOut = new MediaRecorder(outStream, { mimeType: outMime, videoBitsPerSecond: vertical ? 2_500_000 : 3_500_000 });
+    const chunks = []; recOut.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise((res) => { recOut.onstop = res; });
+    const color = getBrandColor?.() || '#3b82f6', showTitle = title || getTitle?.() || 'Live on gather';
+
+    const v = document.createElement('video');
+    v.playsInline = true; v.muted = true; v.src = URL.createObjectURL(recBlob);
+    let srcNode = null;
+    try { srcNode = ac.createMediaElementSource(v); srcNode.connect(dest); } catch {}
+
+    await new Promise((res) => {
+      v.onloadedmetadata = () => {
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : s1;
+        v.currentTime = Math.min(s0, Math.max(0, dur - 3));
+      };
+      v.onseeked = () => res();
+      v.onerror = () => res();
+      setTimeout(res, 5000);
+    });
+
+    recOut.start(500);
+    await new Promise((res) => {
+      let raf = 0;
+      const maxWait = Math.min(45_000, (s1 - s0 + 4) * 1000);
+      const timeout = setTimeout(() => { cancelAnimationFrame(raf); res(); }, maxWait);
+      const finish = () => { clearTimeout(timeout); cancelAnimationFrame(raf); try { v.pause(); } catch {} res(); };
+      const draw = () => {
+        const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+        g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+        if (vertical) { const cw = Math.min(vw, vh * 9 / 16); g.drawImage(v, (vw - cw) / 2, 0, cw, vh, 0, 0, W, H); }
+        else g.drawImage(v, 0, 0, vw, vh, 0, 0, W, H);
+        drawBurnedCaptions(g, W, H, vertical, color, showTitle, label, captionLines, Math.max(0, (v.currentTime || s0) - s0));
+        if ((v.currentTime || 0) >= s1 || v.ended) return finish();
+        raf = requestAnimationFrame(draw);
+      };
+      v.onended = finish; v.onerror = finish;
+      v.play().then(() => { raf = requestAnimationFrame(draw); }).catch(finish);
+    });
+
+    try { srcNode?.disconnect(); } catch {}
+    URL.revokeObjectURL(v.src);
+    recOut.stop(); await done; ac.close().catch(() => {});
+    return chunks.length ? new Blob(chunks, { type: outMime.split(';')[0] }) : recBlob;
+  }
+
   // Run while the host is in the studio
   setInterval(() => { const want = inStudio() && isHost() && !document.hidden; if (want && !running) start(); else if (!want && running) stop(); settle(); }, 2000);
   /** The segments covering the last `ms` (instant replay), oldest first. */
   const recent = (ms = 30000) => { const from = Date.now() - ms; return segs.filter((s) => s.t1 >= from).map((s) => s.blob); };
-  return { mark, exportClip, moments, recent, get running() { return running; }, start, stop };
+  return { mark, exportClip, exportRecordingWindow, moments, recent, get running() { return running; }, start, stop };
 }

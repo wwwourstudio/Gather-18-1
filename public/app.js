@@ -25,6 +25,7 @@ import { createWebGpuStageProcessor } from './webgpu-stage.js';
 import { initStudioLifecycle } from './studio-lifecycle.js';
 import { createFaceVerifier, decryptFaceTemplate, encryptFaceTemplate, cosineSimilarity } from './face-verify.js';
 import { createSfuClient } from './sfu-client.js';
+import { initCreatorAI } from './creator-ai.js';
 let studioRt = null;
 let pollWake = null;
 let lifecycle = null;
@@ -198,9 +199,16 @@ function localState() {
   };
 }
 const isHost = () => !S.studio || S.host === S.id;
+const isProducer = () => !!S.studio && !isHost() && S.state?.roles?.[S.id] === 'producer';
+const canProduce = () => isHost() || isProducer();
 const myId = () => S.id || 'me';
+const DEFAULT_XP_REWARDS = [
+  { id: 'highlight', icon: '✨', label: 'Highlight message', cost: 100, hint: 'Your message, highlighted for everyone', enabled: true },
+  { id: 'song', icon: '🎵', label: 'Request a song', cost: 250, hint: 'Artist and song', enabled: true },
+];
 const WATCH_DEFAULTS = {
   chat: true, supers: false, bounties: true, join: false, queue: false, voice: true, badge: true, direct: true, cap: 6, slow: 0, min: 2,
+  rewards: true, xpRewards: DEFAULT_XP_REWARDS.map((r) => ({ ...r })),
   about: '', pin: '', lobby: '', rig: '', goal: { label: '', target: 0 }, reactsOnStream: true, links: [], turnAvg: 0,
   pay: { stripe: '', paypal: '', venmo: '', cashapp: '', kofi: '', patreon: '', bmc: '' },
   payOn: { stripe: false, paypal: false, venmo: false, cashapp: false, kofi: false, patreon: false, bmc: false },
@@ -208,6 +216,7 @@ const WATCH_DEFAULTS = {
 const watchCfg = () => ({
   ...WATCH_DEFAULTS,
   ...(S.state.watch || {}),
+  xpRewards: Array.isArray(S.state.watch?.xpRewards) && S.state.watch.xpRewards.length ? S.state.watch.xpRewards : DEFAULT_XP_REWARDS.map((r) => ({ ...r })),
   pay: { ...WATCH_DEFAULTS.pay, ...(S.state.watch?.pay || {}) },
   payOn: { ...WATCH_DEFAULTS.payOn, ...(S.state.watch?.payOn || {}) },
 });
@@ -1266,7 +1275,7 @@ async function join(code, opts = {}) {
   let r;
   // Only "Create studio" may open a studio; every other path (invite links, the Join box, reconnects) joins one.
   const intent = opts.create ? 'create' : 'join';
-  try { r = await api('join', { studio: code, dev: deviceId(), name: S.name || 'Guest', mic: S.local.micOn, cam: S.local.camOn, ready: !!S.local.ready, latencyMs: Number(S.local.latencyMs) || 0, acct: acct.token || undefined, pass, callin: opts.callin || undefined, intent }); }
+  try { r = await api('join', { studio: code, dev: deviceId(), name: S.name || 'Guest', mic: S.local.micOn, cam: S.local.camOn, ready: !!S.local.ready, latencyMs: Number(S.local.latencyMs) || 0, acct: acct.token || undefined, pass, callin: opts.callin || undefined, producer: !!opts.producer, intent }); }
   catch (e) {
     if (e.status === 423 && $('#enterDlg').open) { setPhase('offline'); startKnock(code, opts.callin); return; }
     if (e.status === 404 && intent === 'join' && !opts.callin && !opts.noWait && $('#enterDlg').open) { setPhase('offline'); waitForHost(code, e.message); return; }
@@ -1351,30 +1360,47 @@ async function onServer(m) {
       uploadAvatar(); S.local.offbgId = ''; uploadOffBg();
       $('#knockWait').hidden = true; $('#enterFields').hidden = false;
       if (S.host === S.id) { refreshLobby(); refreshSupers(); refreshVoice(); }
+      else if (canProduce()) { refreshVoice(); }
       lifecycle?.onJoined?.();
       preloadStudioAssets();
       renderAll();
       renderChatMood();
+      guestIso.checkRecovery().then((rec) => {
+        if (!rec?.blob?.size) return;
+        toast('Found an unsaved local ISO camera track from an earlier session.', {
+          ms: 14000,
+          action: ['Download ISO', () => {
+            const u = URL.createObjectURL(rec.blob);
+            const a = document.createElement('a');
+            a.href = u; a.download = `gather-recovered-iso.webm`; a.click();
+            setTimeout(() => URL.revokeObjectURL(u), 2000);
+            rec.discard?.();
+          }],
+        });
+      }).catch(() => {});
+      if (S.state?.rec?.on && !S.rec) startLocalIso();
       // No invite pop-up on entry: the header's Invite button and the footer's "Copy link" are one click away.
       // Keyboard users land on Invite rather than on the bare page.
-      toast(S.host === S.id ? (m.peers.length ? 'Studio ready.' : 'Studio ready. Invite guests from the Invite button.') : `You joined ${m.peers.length ? 'the studio' : 'an empty studio'}.`);
+      toast(S.host === S.id ? (m.peers.length ? 'Studio ready.' : 'Studio ready. Invite guests from the Invite button.') : isProducer() ? 'Joined backstage as Producer.' : `You joined ${m.peers.length ? 'the studio' : 'an empty studio'}.`);
       setTimeout(() => { const at = document.activeElement; if (!at || at === document.body) [$('#enterTop'), $('#micBtn')].find((b) => b && !b.hidden && b.offsetParent)?.focus({ preventScroll: true }); }, 350);
       tryPlayAll();
       break;
     }
     case 'peer-joined': {
       const p = addPeer(m.peer);
-      sysMsg(`${p.name} joined the studio`);
-      toast(`${p.name} joined`);
+      sysMsg(`${p.name} joined${p.producer ? ' as Producer' : ' the studio'}`);
+      toast(`${p.name} joined${p.producer ? ' (Producer)' : ''}`);
       chime();
       samChat?.onGuestJoin?.(p);
-      if (isHost() && m.peer.raised && S.autoStage?.has(m.peer.raised) && !S.state.stage.includes(p.id)) {
-        S.autoStage.delete(m.peer.raised);
-        setStage({ stage: [...S.state.stage, p.id] }); toast(`${p.name} is on the show.`);
-      } else if (isHost() && !S.state.stage.includes(p.id) && S.state.stage.length < MAX) {
-        // Guests wait backstage until the host brings them on (or straight on, if the host chose that).
-        if (store.get('autoStage', false)) setStage({ stage: [...S.state.stage, p.id] });
-        else { toast(`${p.name} is backstage`, { action: ['Put on stage', () => toggleStage(p.id)], ms: 10000 }); }
+      if (!m.peer.producer && !p.producer) {
+        if (canProduce() && m.peer.raised && S.autoStage?.has(m.peer.raised) && !S.state.stage.includes(p.id)) {
+          S.autoStage.delete(m.peer.raised);
+          setStage({ stage: [...S.state.stage, p.id] }); toast(`${p.name} is on the show.`);
+        } else if (canProduce() && !S.state.stage.includes(p.id) && S.state.stage.length < MAX) {
+          // Guests wait backstage until the host brings them on (or straight on, if the host chose that).
+          if (store.get('autoStage', false)) setStage({ stage: [...S.state.stage, p.id] });
+          else { toast(`${p.name} is backstage`, { action: ['Put on stage', () => toggleStage(p.id)], ms: 10000 }); }
+        }
       }
       renderAll();
       break;
@@ -1399,7 +1425,7 @@ async function onServer(m) {
       const p = S.peers.get(m.peer.id);
       if (!p) break;
       const startedSharing = m.peer.sharing && !p.sharing, stoppedSharing = !m.peer.sharing && p.sharing;
-      Object.assign(p, { name: m.peer.name, mic: m.peer.mic, cam: m.peer.cam, sharing: m.peer.sharing, hand: !!m.peer.hand, ready: !!m.peer.ready, latencyMs: Number(m.peer.latencyMs) || 0, avatar: m.peer.avatar || '', offbg: m.peer.offbg || '' });
+      Object.assign(p, { name: m.peer.name, mic: m.peer.mic, cam: m.peer.cam, sharing: m.peer.sharing, hand: !!m.peer.hand, producer: !!m.peer.producer, ready: !!m.peer.ready, latencyMs: Number(m.peer.latencyMs) || 0, avatar: m.peer.avatar || '', offbg: m.peer.offbg || '' });
       if (startedSharing) autoPresentScene(p.id);
       if (stoppedSharing) autoEndPresentScene();
       renderCrew();
@@ -1461,7 +1487,28 @@ async function onServer(m) {
       break;
     case 'knock': S.lobby = m.lobby || []; renderLobby(); setDeck('lobby'); chime(); toast(`${m.who?.name || 'Someone'} ${m.who?.callin ? 'is calling in' : 'is waiting to join'}.`, { action: ['Open', () => setDeck('lobby')] }); break;
     case 'lobby': S.lobby = m.lobby || []; renderLobby(); break;
-    case 'recording': toast(m.on ? `${m.by} started recording` : `${m.by} stopped recording`); break;
+    case 'recording': {
+      toast(m.on ? `${m.by} started recording` : `${m.by} stopped recording`);
+      if (!S.rec) {
+        if (m.on) startLocalIso();
+        else {
+          stopLocalIso().then((isoRec) => {
+            if (!isoRec?.blob?.size) return;
+            const url = URL.createObjectURL(isoRec.blob);
+            const ext = isoRec.blob.type?.includes('mp4') ? 'mp4' : 'webm';
+            toast(`Your local ISO camera track is ready (${(isoRec.blob.size / 1048576).toFixed(1)} MB).`, {
+              ms: 15000,
+              action: ['Download ISO', () => {
+                const a = document.createElement('a');
+                a.href = url; a.download = `gather-${S.studio || 'studio'}-iso.${ext}`; a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+              }],
+            });
+          });
+        }
+      }
+      break;
+    }
     case 'ctrlCmd': window.dispatchEvent(new CustomEvent('gather:remote-cmd', { detail: m })); break;
     case 'error':
       if ($('#enterDlg').open) { $('#enterErr').textContent = m.message; $('#enterErr').hidden = false; setPhase(S.studio ? 'online' : 'offline'); $('#enterGo').disabled = false; }
@@ -1475,7 +1522,7 @@ const cssId = (id) => String(id ?? '').replace(/[^a-z0-9_-]/gi, '');
 function addPeer(info) {
   let p = S.peers.get(info.id);
   if (!p) { p = { id: info.id, pc: null, stream: new MediaStream(), pending: [], meters: [], rtt: null, conn: 'new' }; S.peers.set(info.id, p); }
-  Object.assign(p, { name: info.name, mic: info.mic, cam: info.cam, sharing: info.sharing, hand: !!info.hand, ready: !!info.ready, latencyMs: Number(info.latencyMs) || 0, avatar: info.avatar || '', offbg: info.offbg || '', joinedAt: info.joinedAt });
+  Object.assign(p, { name: info.name, mic: info.mic, cam: info.cam, sharing: info.sharing, hand: !!info.hand, producer: !!info.producer, ready: !!info.ready, latencyMs: Number(info.latencyMs) || 0, avatar: info.avatar || '', offbg: info.offbg || '', joinedAt: info.joinedAt });
   return p;
 }
 function createPeer(info, offerer) {
@@ -1634,9 +1681,15 @@ setInterval(async () => {
   if (S.studio) { renderCrewSubs(); renderDockNote(); }
 }, 2000);
 
-// ---------------------------------------------------------------- stage state (host-owned)
+// ---------------------------------------------------------------- stage state (host or producer)
 function setStage(patch) {
-  if (!isHost()) return toast('Only the host can change the stage.', { err: true });
+  if (!canProduce()) return toast('Only the host or producer can change the stage.', { err: true });
+  if (!isHost() && ('locked' in patch || 'roles' in patch)) {
+    const clean = { ...patch };
+    delete clean.locked; delete clean.roles;
+    if (!Object.keys(clean).length) return toast('Only the host can change studio lock or roles.', { err: true });
+    patch = clean;
+  }
   if (patch.elements) patch = { ...patch, elements: ensureSystem(patch.elements, (patch.aspect || S.state.aspect) === '9:16', uid) };
   const next = { ...S.state, ...patch, brand: { ...S.state.brand, ...(patch.brand || {}) } };
   // Warm branding, overlay PNGs, and scene image canvases before capturing the crossfade snapshot
@@ -1654,14 +1707,16 @@ function setStage(patch) {
 }
 function toggleStage(id) {
   const on = S.state.stage.includes(id);
+  const person = participants().find((x) => x.id === id);
+  if (!on && person?.producer) return toast('Producers stay off-camera backstage.', { err: true });
   setStage({ stage: on ? S.state.stage.filter((x) => x !== id) : [...S.state.stage, id] });
 }
 
 // ---------------------------------------------------------------- participants model
 function participants() {
-  const me = { id: myId(), me: true, name: S.name || 'You', mic: S.local.micOn && !!S.local.audio, cam: !!outVideo(), sharing: !!S.local.pres, hand: !!S.local.hand, ready: !!S.local.ready, latencyMs: Number(S.local.latencyMs) || 0, avatar: S.local.avatarId || '', offbg: S.local.offbgId || '', joinedAt: S.local.joinedAt, level: localMeter?.level() || 0, meter: localMeter };
+  const me = { id: myId(), me: true, name: S.name || 'You', mic: S.local.micOn && !!S.local.audio, cam: !!outVideo(), sharing: !!S.local.pres, hand: !!S.local.hand, producer: isProducer(), ready: !!S.local.ready, latencyMs: Number(S.local.latencyMs) || 0, avatar: S.local.avatarId || '', offbg: S.local.offbgId || '', joinedAt: S.local.joinedAt, level: localMeter?.level() || 0, meter: localMeter };
   const list = [me];
-  for (const p of S.peers.values()) list.push({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, sharing: p.sharing, hand: !!p.hand, ready: !!p.ready, latencyMs: Number(p.latencyMs) || 0, avatar: p.avatar || '', offbg: p.offbg || '', joinedAt: p.joinedAt, peer: p, level: p.meters[0]?.level() || 0, meter: p.meters[0] || null });
+  for (const p of S.peers.values()) list.push({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, sharing: p.sharing, hand: !!p.hand, producer: !!(S.state?.roles?.[p.id] === 'producer' || p.producer), ready: !!p.ready, latencyMs: Number(p.latencyMs) || 0, avatar: p.avatar || '', offbg: p.offbg || '', joinedAt: p.joinedAt, peer: p, level: p.meters[0]?.level() || 0, meter: p.meters[0] || null });
   return list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 }
 function cardVideo(id) {
@@ -1675,6 +1730,69 @@ const canvas = $('#stageCanvas');
 const gpuCanvas = $('#stageGpuCanvas');
 const gpuStage = createWebGpuStageProcessor();
 const opfsIso = createOpfsIsoRecorder();
+const guestIso = createOpfsIsoRecorder('iso');
+let localIsoRec = null;
+let recChapterRun = { t0: 0, list: [] };
+function startRecChapters(t0 = Date.now()) {
+  const curId = activeSceneId();
+  const scName = sceneList().find((x) => x.id === curId)?.name || S.state.layout || 'Stage';
+  recChapterRun = { t0, list: [{ id: 'ch0', tSec: 0, kind: 'scene', icon: '🎬', label: scName }] };
+  const sh = S.state?.shop;
+  if (sh?.pinned) {
+    const it = sh.items?.find((x) => x.id === sh.pinned);
+    if (it) recChapterRun.list.push({ id: 'chp0', tSec: 0, kind: 'product', icon: '🛍️', label: it.title, itemId: it.id, price: it.price || '' });
+  }
+}
+function recordChapter(kind, label, meta = {}) {
+  if (!S.rec) return;
+  const t0 = recChapterRun.t0 || S.rec.t0 || Date.now();
+  const tSec = Math.max(0, Math.round((Date.now() - t0) / 1000));
+  const cleanLabel = String(label || '').trim().slice(0, 60);
+  if (!cleanLabel) return;
+  const last = recChapterRun.list[recChapterRun.list.length - 1];
+  if (last && last.kind === kind && last.label === cleanLabel && Math.abs(tSec - last.tSec) < 2) return;
+  recChapterRun.list.push({ id: 'ch' + uid().slice(0, 6), tSec, kind, icon: kind === 'product' ? '🛍️' : '🎬', label: cleanLabel, ...meta });
+  if (recChapterRun.list.length > 80) recChapterRun.list.shift();
+}
+function finishRecChapters() {
+  const out = [...recChapterRun.list];
+  recChapterRun = { t0: 0, list: [] };
+  return out;
+}
+async function startLocalIso(preferredMime = '') {
+  if (localIsoRec || !window.MediaRecorder) return;
+  const tracks = [outVideo() || S.local.cam, S.local.audio].filter((t) => t && t.readyState === 'live');
+  if (!tracks.length) return;
+  const stream = new MediaStream(tracks);
+  const opts = [preferredMime, 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'audio/webm'].filter(Boolean);
+  const mimeType = opts.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+  let rec;
+  try { rec = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 4_000_000, audioBitsPerSecond: 128_000 } : undefined); }
+  catch { return; }
+  const chunks = [];
+  await guestIso.beginSession?.({ studio: S.studio || 'local', mimeType: rec.mimeType || mimeType || 'video/webm' }).catch(() => {});
+  let doneResolve;
+  const done = new Promise((r) => { doneResolve = r; });
+  rec.ondataavailable = (e) => {
+    if (!e.data.size) return;
+    chunks.push(e.data);
+    guestIso.appendChunk?.(e.data);
+  };
+  rec.onstop = async () => {
+    await guestIso.finishSession?.().catch(() => {});
+    const blob = new Blob(chunks, { type: rec.mimeType || mimeType || 'video/webm' });
+    localIsoRec = null;
+    doneResolve({ blob });
+  };
+  rec.start(1000);
+  localIsoRec = { rec, done };
+}
+async function stopLocalIso() {
+  const cur = localIsoRec;
+  if (!cur) return null;
+  try { if (cur.rec.state !== 'inactive') cur.rec.stop(); } catch { return null; }
+  return Promise.race([cur.done, new Promise((r) => setTimeout(() => r(null), 3000))]);
+}
 const g0 = canvas.getContext('2d');
 // `g` is the context draw() paints on. It is a thin proxy so a second pass can paint the tall companion canvas
 // with the very same code (and modules that were handed `g` follow along). Bound methods are cached per context.
@@ -1761,7 +1879,7 @@ function editorOnly(paint) { editorLayers.push({ editorOnly: true, paint }); }
 function flushEditorLayers() {
   if (edCanvas.width !== W || edCanvas.height !== H) { edCanvas.width = W; edCanvas.height = H; }
   ed.clearRect(0, 0, W, H);
-  for (const l of editorLayers.splice(0)) if (l.editorOnly && isHost()) { ed.save(); l.paint(ed); ed.restore(); }
+  for (const l of editorLayers.splice(0)) if (l.editorOnly && canProduce()) { ed.save(); l.paint(ed); ed.restore(); }
 }
 function layoutRects(n, layout, area) {
   const { x, y, w, h } = area, gap = 4;
@@ -2101,7 +2219,7 @@ function draw(now = performance.now()) {
   const people = participants();
   const byId = new Map(people.map((p) => [p.id, p]));
   const stageIds = inStudio ? S.state.stage : [myId()];
-  const onStage = stageIds.map((id) => byId.get(id)).filter(Boolean);
+  const onStage = stageIds.map((id) => byId.get(id)).filter((p) => p && !p.producer);
   const onStageIds = new Set(onStage.map((p) => p.id));
   const lay = PASS ? PASS.layout : S.state.layout;
   const custom = lay === 'custom';
@@ -3784,9 +3902,15 @@ function drawTimerEl(e) {
   else label = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   g.save();
   if (e.bg) { g.fillStyle = e.bg; rr(r.x, r.y, r.w, r.h, 10); g.fill(); }
+  else {
+    const pw = Math.min(r.w, Math.max(128, e.size * 4.4)), ph = Math.min(r.h, Math.max(48, e.size * 1.75));
+    const px0 = r.x + (r.w - pw) / 2, py0 = r.y + (r.h - ph) / 2;
+    g.fillStyle = 'rgba(7,11,22,.44)'; rr(px0, py0, pw, ph, 14); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1; rr(px0 + .5, py0 + .5, pw - 1, ph - 1, 14); g.stroke();
+  }
   g.font = `800 ${e.size}px "JetBrains Mono", ui-monospace, monospace`; g.fillStyle = e.color; g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (!e.bg) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10; }
-  g.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 2);
+  if (!e.bg) { g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; }
+  g.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 1);
   g.restore();
 }
 function presenterOf() {
@@ -3799,13 +3923,27 @@ function drawMediaEl(e, t = performance.now()) {
   const sw = src ? (src.videoWidth || src.width) : 0, sh = src ? (src.videoHeight || src.height) : 0;
   g.save();
   rr(r.x, r.y, r.w, r.h, R); g.clip();
-  g.fillStyle = '#05070d'; g.fillRect(r.x, r.y, r.w, r.h);
   if (src && sw && sh && (src.readyState === undefined || src.readyState >= 2)) {
+    g.fillStyle = '#05070d'; g.fillRect(r.x, r.y, r.w, r.h);
     const k = Math.min(r.w / sw, r.h / sh), dw = sw * k, dh = sh * k;
     g.drawImage(src, r.x + (r.w - dw) / 2, r.y + (r.h - dh) / 2, dw, dh);
   } else {
+    const gr = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+    gr.addColorStop(0, 'rgba(13, 21, 42, 0.88)');
+    gr.addColorStop(1, 'rgba(7, 12, 26, 0.94)');
+    g.fillStyle = gr; g.fillRect(r.x, r.y, r.w, r.h);
+    g.strokeStyle = 'rgba(148, 163, 184, 0.2)'; g.lineWidth = 1.5;
+    rr(r.x + .75, r.y + .75, r.w - 1.5, r.h - 1.5, R); g.stroke();
     const hint = who ? `Waiting for ${who.name}'s screen…` : 'Click or drop a PDF, video or image here';
-    editorOnly((c) => { c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 17px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hint, r.x + r.w / 2, r.y + r.h / 2); });
+    editorOnly((c) => {
+      c.save();
+      c.strokeStyle = 'rgba(148, 163, 184, 0.28)'; c.lineWidth = 1.5; c.setLineDash([6, 6]);
+      rr(r.x + 14, r.y + 14, r.w - 28, r.h - 28, Math.max(6, R - 4)); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = 'rgba(226, 232, 240, 0.72)'; c.font = '600 16px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(hint, r.x + r.w / 2, r.y + r.h / 2);
+      c.restore();
+    });
   }
   g.restore();
   if (who && S.state.brand.names) {
@@ -3866,21 +4004,57 @@ const TIP_INFO = {
 };
 const qrCache = new Map();
 let qrLib = null;
+function makeQrObj(qrcode, url) {
+  if (typeof qrcode !== 'function' || !url) return null;
+  for (const level of ['M', 'L']) {
+    try { const q = qrcode(0, level); q.addData(String(url)); q.make(); return q; } catch {}
+  }
+  return null;
+}
+function loadQrLib() {
+  if (typeof window.qrcode === 'function') return Promise.resolve(window.qrcode);
+  return (qrLib ||= new Promise((res, rej) => {
+    const existing = document.querySelector('script[data-qr-lib="1"]');
+    if (existing) existing.remove();
+    const sc = document.createElement('script');
+    sc.dataset.qrLib = '1';
+    sc.src = '/vendor/qrcode.js';
+    sc.onload = () => (typeof window.qrcode === 'function' ? res(window.qrcode) : rej(new Error('qrcode missing')));
+    sc.onerror = () => rej(new Error('qrcode load failed'));
+    document.head.append(sc);
+  }));
+}
 function qrFor(url) {
-  if (qrCache.has(url)) return qrCache.get(url);
-  qrCache.set(url, null);
-  (qrLib ||= new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/vendor/qrcode.js'; sc.onload = () => res(window.qrcode); sc.onerror = rej; document.head.append(sc); }))
-    .then((qrcode) => { const q = qrcode(0, 'M'); q.addData(url); q.make(); qrCache.set(url, q); }).catch(() => { qrLib = null; });
+  const key = String(url || '').trim();
+  if (!key) return null;
+  if (qrCache.has(key)) return qrCache.get(key);
+  if (typeof window.qrcode === 'function') {
+    const q = makeQrObj(window.qrcode, key);
+    if (q) { qrCache.set(key, q); return q; }
+  }
+  qrCache.set(key, null);
+  loadQrLib()
+    .then((qrcode) => {
+      const q = makeQrObj(qrcode, key);
+      if (q) qrCache.set(key, q);
+      else setTimeout(() => { if (qrCache.get(key) === null) qrCache.delete(key); }, 2500);
+    })
+    .catch(() => {
+      qrLib = null;
+      setTimeout(() => { if (qrCache.get(key) === null) qrCache.delete(key); }, 2500);
+    });
   return null;
 }
 async function qrReadyFor(url) {
-  const cached = qrFor(url);
+  const key = String(url || '').trim();
+  if (!key) return null;
+  const cached = qrFor(key);
   if (cached) return cached;
   try {
-    const qrcode = await qrLib;
-    if (!qrcode) return null;
-    if (qrCache.get(url)) return qrCache.get(url);
-    const q = qrcode(0, 'M'); q.addData(url); q.make(); qrCache.set(url, q);
+    const qrcode = await loadQrLib();
+    if (qrCache.get(key)) return qrCache.get(key);
+    const q = makeQrObj(qrcode, key);
+    if (q) qrCache.set(key, q);
     return q;
   } catch { return null; }
 }
@@ -4048,9 +4222,9 @@ function freeSpot(e, els) {
   return false;
 }
 function setEditing(on) {
-  editor.on = on && isHost();
+  editor.on = on && canProduce();
   document.body.classList.toggle('editing', editor.on);
-  $('#editLayer').hidden = !(isHost() && (S.studio || editor.on));
+  $('#editLayer').hidden = !(canProduce() && (S.studio || editor.on));
   $('#editToggle')?.setAttribute('aria-pressed', String(editor.on));
   if ($('#editToggle')) $('#editToggle').textContent = editor.on ? 'Done editing' : 'Edit on stage';
   renderEditor();
@@ -4081,16 +4255,16 @@ function inUse(e) {
   }
 }
 function editableEls() {
-  const custom = S.state.layout === 'custom' || (isHost() && !!S.studio);
+  const custom = S.state.layout === 'custom' || (canProduce() && !!S.studio);
   return (S.state.elements || []).filter((e) => custom || !['slot', 'media'].includes(e.type));
 }
 function renderEditor() {
   const els = S.state.elements || [];
   if (editor.sel && !els.some((e) => e.id === editor.sel)) editor.sel = null;
-  if (editor.on && isHost() && els.length && ensureSystem(els, isVertical(), uid).length !== els.length) { setStage({ elements: els }); return; }
-  // Boxes on the stage, painted in the same order as the program. Always draggable in studio for the host.
+  if (editor.on && canProduce() && els.length && ensureSystem(els, isVertical(), uid).length !== els.length) { setStage({ elements: els }); return; }
+  // Boxes on the stage, painted in the same order as the program. Always draggable in studio for the host or producer.
   const layer = $('#editLayer');
-  const active = isHost() && (S.studio || editor.on);
+  const active = canProduce() && (S.studio || editor.on);
   layer.hidden = !active;
   if (active) {
     const boxes = drawOrder(editableEls().filter((e) => e.id === editor.sel || (inUse(e) && !e.hidden))).map((e) => {
@@ -4119,7 +4293,7 @@ function renderEditor() {
 function renderLayers() {
   const list = $('#elList');
   if (!list) return;
-  const els = editableEls(), host = isHost();
+  const els = editableEls(), host = canProduce();
   const rows = [];
   for (const tier of [...TIERS].reverse()) {
     const inTier = els.filter((e) => tierOf(e) === tier.id).reverse();
@@ -4194,7 +4368,7 @@ function resetEl(id) {
   if (blocker) { e.stack = true; toast(`${elName(e)} is back home, stacked over ${elName(blocker)}.`); }
   setStage({ elements: els });
 }
-function mkBtn(name, title, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn sm'; b.innerHTML = icon(name, { size: 'sm' }); b.setAttribute('aria-label', title); b.onclick = fn; b.disabled = !isHost(); return b; }
+function mkBtn(name, title, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn sm'; b.innerHTML = icon(name, { size: 'sm' }); b.setAttribute('aria-label', title); b.onclick = fn; b.disabled = !canProduce(); return b; }
 function moveEl(id, dir) {
   const els = elementsCopy(), i = els.findIndex((e) => e.id === id);
   if (i < 0) return;
@@ -4274,11 +4448,11 @@ function renderProps() {
   f.push(`<div class="row"><button type="button" class="btn sm" data-order="1">${icon('arrow-up', { size: 'sm' })}Bring forward</button><button type="button" class="btn sm" data-order="-1">${icon('arrow-down', { size: 'sm' })}Send back</button><button type="button" class="btn sm" data-reset ${e.home ? '' : 'disabled'}>${icon('rotate-ccw', { size: 'sm' })}Reset</button></div>`);
   if (!isSystem(e)) f.push(`<button type="button" class="btn sm danger" data-del>${icon('trash-2', { size: 'sm' })}Delete ${String(ELABEL[e.type] || e.type || 'element').toLowerCase()}</button>`);
   box.innerHTML = f.join('');
-  box.querySelectorAll('input, select, textarea').forEach((inp) => { inp.disabled = !isHost() && !inp.dataset.upload; });
+  box.querySelectorAll('input, select, textarea').forEach((inp) => { inp.disabled = !canProduce() && !inp.dataset.upload; });
 }
 $('#elProps').addEventListener('input', (ev) => {
   const e = selEl(), t = ev.target;
-  if (!e || !isHost()) return;
+  if (!e || !canProduce()) return;
   if (t.dataset.k) {
     const k = t.dataset.k, v = t.type === 'checkbox' ? t.checked : t.dataset.num !== undefined ? Number(t.value) : t.value;
     if (['hidden', 'locked', 'stack', 'pip'].includes(k)) {
@@ -4327,9 +4501,58 @@ function showGuides(guides, blocked) {
   $$('.ebox.blocking').forEach((b) => b.classList.remove('blocking'));
   if (blocked) $(`.ebox[data-id="${blocked.id}"]`)?.classList.add('blocking');
 }
-$('#editLayer').addEventListener('pointerdown', (ev) => {
+function hideStageCtx() {
+  const menu = $('#stageCtxMenu');
+  if (menu) menu.hidden = true;
+}
+let guideFlashTimer = 0;
+$('#editLayer').addEventListener('contextmenu', (ev) => {
   const box = ev.target.closest('.ebox');
-  if (!box || !isHost()) { editor.sel = null; renderEditor(); return; }
+  if (!box || !canProduce()) { hideStageCtx(); return; }
+  ev.preventDefault();
+  const e = (S.state.elements || []).find((x) => x.id === box.dataset.id);
+  if (!e) return;
+  editor.sel = e.id;
+  renderEditor();
+  const menu = $('#stageCtxMenu'), stageEl = $('#stage');
+  if (!menu || !stageEl) return;
+  const r = stageEl.getBoundingClientRect();
+  const lockBtn = menu.querySelector('[data-ctx="lock"]');
+  if (lockBtn) lockBtn.textContent = e.locked ? 'Unlock layer' : 'Lock layer';
+  const stackBtn = menu.querySelector('[data-ctx="stack"]');
+  if (stackBtn) stackBtn.textContent = e.stack ? 'Disable overlap' : 'Allow overlap';
+  const delBtn = menu.querySelector('[data-ctx="delete"]');
+  if (delBtn) delBtn.hidden = isSystem(e);
+  const resetBtn = menu.querySelector('[data-ctx="reset"]');
+  if (resetBtn) resetBtn.disabled = !e.home;
+  menu.hidden = false;
+  const left = Math.max(8, Math.min(r.width - 186, ev.clientX - r.left));
+  const top = Math.max(8, Math.min(r.height - 220, ev.clientY - r.top));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+});
+$('#stageCtxMenu')?.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-ctx]');
+  if (!btn) return;
+  const act = btn.dataset.ctx, e = selEl();
+  hideStageCtx();
+  if (!e || !canProduce()) return;
+  if (act === 'front') stageToolbarAction('layer-up');
+  else if (act === 'back') stageToolbarAction('layer-down');
+  else if (act === 'center-x') stageToolbarAction('align-cx');
+  else if (act === 'center-y') stageToolbarAction('align-cy');
+  else if (act === 'stack') stageToolbarAction('toggle-stack');
+  else if (act === 'lock') patchEl(e.id, { locked: !e.locked });
+  else if (act === 'reset') resetEl(e.id);
+  else if (act === 'delete' && !isSystem(e)) deleteEl(e.id);
+});
+document.addEventListener('pointerdown', (ev) => {
+  if (!ev.target.closest('#stageCtxMenu')) hideStageCtx();
+});
+$('#editLayer').addEventListener('pointerdown', (ev) => {
+  if (ev.button === 2) return;
+  const box = ev.target.closest('.ebox');
+  if (!box || !canProduce()) { editor.sel = null; renderEditor(); return; }
   const e = (S.state.elements || []).find((x) => x.id === box.dataset.id);
   if (!e) return;
   editor.sel = e.id;
@@ -4393,29 +4616,41 @@ function endDrag() {
 }
 $('#editLayer').addEventListener('pointerup', endDrag);
 $('#editLayer').addEventListener('pointercancel', endDrag);
-// Keyboard: arrows nudge the selected layer 8px (Shift: 40px), with the same snapping rules; Esc deselects.
+// Keyboard: arrows nudge the selected layer 8px (Shift: 40px), Delete removes unlocked non-system layer, Esc deselects.
 document.addEventListener('keydown', (ev) => {
-  if ((!editor.on && !S.studio) || !editor.sel || !isHost() || ev.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if ((!editor.on && !S.studio) || !editor.sel || !canProduce() || ev.target.closest?.('input, textarea, select, [contenteditable]')) return;
   const e = (S.state.elements || []).find((x) => x.id === editor.sel);
   if (!e) return;
-  if (ev.key === 'Escape') { editor.sel = null; renderEditor(); return; }
+  if (ev.key === 'Escape') { hideStageCtx(); editor.sel = null; renderEditor(); return; }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && !e.locked && !isSystem(e)) {
+    ev.preventDefault();
+    deleteEl(e.id);
+    return;
+  }
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
   if (!dir || e.locked || e.hidden) return;
   ev.preventDefault();
   const step = GRID * (ev.shiftKey ? 5 : 1);
   const cand = clampRect({ ...e, x: e.x + dir[0] * step / W, y: e.y + dir[1] * step / H });
   const others = (S.state.elements || []).filter((x) => x !== e);
+  const snapped = snapMove(cand, e, others, W, H);
   const { rect, blocked } = e.stack ? { rect: cand, blocked: null } : resolve(e, cand, e, others);
   if (blocked && rect.x === e.x && rect.y === e.y) return toast(`${elName(e)} would overlap ${elName(blocked)}.`);
   Object.assign(e, { x: rect.x, y: rect.y });
-  renderEditor(); commitElements(250);
+  renderEditor();
+  if (snapped.guides?.length || blocked) {
+    showGuides(snapped.guides || [], blocked);
+    clearTimeout(guideFlashTimer);
+    guideFlashTimer = setTimeout(() => showGuides([], null), 650);
+  }
+  commitElements(250);
 });
 
 // Stage Editing Toolbar & Panel Wiring
 function renderStageToolbar() {
   const bar = $('#stageToolbar');
   if (!bar) return;
-  const host = isHost(), e = selEl();
+  const host = canProduce(), e = selEl();
   bar.querySelectorAll('[data-tb]').forEach((b) => {
     const act = b.dataset.tb;
     if (act === 'toggle-stack') {
@@ -4431,7 +4666,7 @@ function renderStageToolbar() {
   });
 }
 function stageToolbarAction(act) {
-  if (!isHost()) return toast('Only the host can change the stage.', { err: true });
+  if (!canProduce()) return toast('Only the host or producer can change the stage.', { err: true });
   const e = selEl();
   if (!e) return toast('Select a layer in Layers or on the stage first.');
   if (act === 'layer-up') return moveEl(e.id, 1);
@@ -4498,8 +4733,8 @@ $('#safeGuidesBtn')?.addEventListener('click', () => {
 syncSafeGuidesBtn();
 
 $('#editToggle').onclick = () => setEditing(!editor.on);
-$('#resetScene').onclick = () => { if (isHost()) resetScene(); };
-$$('[data-add]').forEach((b) => b.addEventListener('click', () => { if (!isHost()) return toast('Only the host can change the stage.', { err: true }); addElement(b.dataset.add); }));
+$('#resetScene').onclick = () => { if (canProduce()) resetScene(); };
+$$('[data-add]').forEach((b) => b.addEventListener('click', () => { if (!canProduce()) return toast('Only the host or producer can change the stage.', { err: true }); addElement(b.dataset.add); }));
 let activeTplCat = 'all';
 function renderTemplates() {
   const wrap = $('#tplList');
@@ -4508,7 +4743,7 @@ function renderTemplates() {
     ? TEMPLATES
     : TEMPLATES.filter((t) => (t.cat || 'talk') === activeTplCat);
   replaceKids(wrap, ...list.map((tpl) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'tile tpl'; b.disabled = !isHost();
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tile tpl'; b.disabled = !canProduce();
     const pv = scenePreview(tpl);
     const nm = document.createElement('span'); nm.className = 'sc-name'; nm.textContent = tpl.name;
     if (tpl.desc) b.dataset.tip = tpl.desc;
@@ -4614,7 +4849,7 @@ function renderSaved() {
 
   replaceKids(ul, ...active.map((l) => {
     const li = document.createElement('li'); li.className = 'el-row saved-row';
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'menu-item compact el-pick'; b.disabled = !isHost();
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'menu-item compact el-pick'; b.disabled = !canProduce();
     const top = document.createElement('span'); top.className = 'saved-head-row';
     const ttl = document.createElement('span'); ttl.className = 'saved-ttl'; ttl.textContent = l.name;
     top.append(ttl);
@@ -4873,14 +5108,14 @@ $('#twitchForm').addEventListener('submit', (ev) => {
 });
 // One switch shows or hides the chat overlay; it carries every connected platform's chat.
 $('#overlaySwitch').addEventListener('change', (ev) => {
-  if (!isHost()) { ev.target.checked = !ev.target.checked; return toast('Only the host can change the stage.', { err: true }); }
+  if (!canProduce()) { ev.target.checked = !ev.target.checked; return toast('Only the host or producer can change the stage.', { err: true }); }
   const existing = (S.state.elements || []).find((e) => e.type === 'chat');
   if (!ev.target.checked && existing) setStage({ elements: elementsCopy().filter((e) => e.type !== 'chat') });
   if (ev.target.checked && !existing) { addElement('chat'); setEditing(false); toast('Chat overlay on. Move it in Layouts → Edit on stage.'); }
 });
 $('#rumbleForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  if (!isHost()) return toast('Only the host can connect platform chat.', { err: true });
+  if (!canProduce()) return toast('Only the host or producer can connect platform chat.', { err: true });
   if (store.get('rumbleUrl', '')) { store.set('rumbleUrl', ''); $('#rumbleInput').value = ''; syncRumble(); renderFeedUI(); return toast('Rumble chat disconnected.'); }
   const v = $('#rumbleInput').value.trim();
   if (!/^https:\/\/(www\.)?rumble\.com\/-livestream-api\//.test(v)) return toast('Paste the Live Stream API URL from Rumble → Account → Live Stream API.', { err: true });
@@ -4898,7 +5133,7 @@ $('#msgs')?.addEventListener('click', (e) => {
   li.classList.toggle('acts-open', !was);
 });
 function renderFeedUI() {
-  const host = isHost();
+  const host = canProduce();
   $('#twitchInput').disabled = !host;
   $('#twitchGo').disabled = !host;
   $('#twitchGo').textContent = S.state.feeds?.twitch ? 'Disconnect' : 'Connect';
@@ -4917,7 +5152,7 @@ function renderFeedUI() {
   if (S.state.featured) $('#featText').textContent = `${S.state.featured.name}: ${S.state.featured.text}`;
   $('#featHide').disabled = !host;
   $('#msgs').classList.toggle('is-host', host);
-  $$('#msgs .feat').forEach((b) => { b.textContent = S.state.featured?.id === b.closest('li')?.dataset.fid ? 'On stage' : 'Show on stage'; });
+  $$('#msgs .feat').forEach((b) => { b.textContent = S.state.featured?.id === b.closest('li')?.dataset.fid ? 'On stage' : 'Stage'; });
   applyModerationAll();
   setTwitchStatus(twitch.status);
   syncRumble();
@@ -4926,23 +5161,23 @@ function renderFeedUI() {
 }
 function renderLayoutsPanel() {
   renderTemplates(); renderSaved(); renderEditor();
-  $$('[data-add]').forEach((b) => (b.disabled = !isHost()));
-  $('#editToggle').disabled = !isHost();
-  $('#saveLayout').disabled = !isHost();
-  $('#layoutsHint').textContent = isHost() ? 'Drag and resize on the stage. Changes show for everyone and in recordings.' : 'Only the host can change layouts. You see them on your stage.';
-  if (!isHost() && editor.on) setEditing(false);
+  $$('[data-add]').forEach((b) => (b.disabled = !canProduce()));
+  $('#editToggle').disabled = !canProduce();
+  $('#saveLayout').disabled = !canProduce();
+  $('#layoutsHint').textContent = canProduce() ? 'Drag and resize on the stage. Changes show for everyone and in recordings.' : 'Only the host can change layouts. You see them on your stage.';
+  if (!canProduce() && editor.on) setEditing(false);
 }
 
 // ---------------------------------------------------------------- AI: one assistant that answers and runs the studio → ./assistant.js
 const assistant = createAssistant({
-  $, $$, store, S, isHost, toast, wsSend, setStage, stageElements, withDefaults, AI_NAME, plainMd,
+  $, $$, store, S, isHost: canProduce, toast, wsSend, setStage, stageElements, withDefaults, AI_NAME, plainMd,
   elementsCopy, freeSpot, patchEl, autoGrow, appendLog, setTab, offerOpen, askProducer, noteActions: (id) => samChat?.noteActions(id) || []
 });
 // Sam in the chat: starters, the Sam button, and notes as the show goes -> ./sam-chat.js
-const samChat = createSamChat({ $, $$, S, store, isHost, upsertAI: (...a) => assistant.upsertAI(...a), askProducer, setStage, setTab, autoGrow });
+const samChat = createSamChat({ $, $$, S, store, isHost: canProduce, upsertAI: (...a) => assistant.upsertAI(...a), askProducer, setStage, setTab, autoGrow });
 // Big moments (chat spikes, reaction bursts, super chats) clip themselves -> ./auto-moments.js
 const autoMoments = createAutoMoments({
-  store, isHost, inStudio: () => !!S.studio,
+  store, isHost: canProduce, inStudio: () => !!S.studio,
   mark: (label, kind) => window.__gatherAddMoment?.(label, kind),
   note: (...a) => samChat.note(...a),
   save: (m, aspect) => window.__gatherExportMoment?.(m, aspect),
@@ -5002,7 +5237,7 @@ function renderTips() {
         const clean = inp.value.trim();
         const all = store.get('tips', {}); all[id] = clean; store.set('tips', all);
         const card = (S.state.elements || []).find((e) => e.type === 'tip' && e.provider === id), url = tipUrl(id, clean);
-        if (card && url && card.url !== url && isHost()) patchEl(card.id, { url });
+        if (card && url && card.url !== url && canProduce()) patchEl(card.id, { url });
       };
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn sm tip-toggle';
       btn.onclick = () => toggleTip(id, name, inp.value);
@@ -5018,7 +5253,7 @@ function renderTips() {
     const btn = $('.tip-toggle', row);
     btn.textContent = !card ? 'On stage' : card.hidden ? 'Show' : 'Hide';
     btn.setAttribute('aria-pressed', String(!!card && !card.hidden));
-    btn.disabled = !isHost();
+    btn.disabled = !canProduce();
   }
 }
 function toggleTip(id, name, raw) {
@@ -5144,7 +5379,7 @@ function clearBrandImage(kind) {
   if (prevId) invalidateAssetVariants(prevId);
 }
 for (const [kind, pick, file, clear] of [['bgImage', '#bgImgPick', '#bgImgFile', '#bgImgClear'], ['overlay', '#overlayPick', '#overlayFile', '#overlayClear'], ['logo', '#logoPick', '#logoFile', '#logoClear']]) {
-  $(pick).onclick = () => { if (!isHost()) return toast('Only the host can change the brand.', { err: true }); $(file).click(); };
+  $(pick).onclick = () => { if (!canProduce()) return toast('Only the host or producer can change the brand.', { err: true }); $(file).click(); };
   $(file).onchange = (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -5157,7 +5392,7 @@ for (const [kind, pick, file, clear] of [['bgImage', '#bgImgPick', '#bgImgFile',
   $(clear).onclick = () => clearBrandImage(kind);
 }
 $('#logoCropBtn')?.addEventListener('click', () => {
-  if (!isHost()) return toast('Only the host can change the brand.', { err: true });
+  if (!canProduce()) return toast('Only the host or producer can change the brand.', { err: true });
   const b = S.state?.brand || {}, imgs = savedBrandImgs();
   const src = b.logo ? (assetImg(b.logo)?.src || imgs.logo || '') : '';
   if (src && typeof window.__gatherOpenLogoCrop === 'function') window.__gatherOpenLogoCrop(src);
@@ -5172,10 +5407,10 @@ function buildBgSvg(accent, promptText) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><radialGradient id="g1" cx="0.5" cy="0.5" r="0.65"><stop offset="0" stop-color="${col}" stop-opacity="0.46"/><stop offset="1" stop-color="#070c1a" stop-opacity="0"/></radialGradient><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060914"/><stop offset="0.55" stop-color="${darkAlt}"/><stop offset="1" stop-color="#090d1e"/></linearGradient></defs><rect width="1280" height="720" fill="url(#bg)"/><circle cx="${cx1}" cy="${cy1}" r="420" fill="url(#g1)"/><circle cx="${cx2}" cy="${cy2}" r="360" fill="${col}" fill-opacity="0.16"/><path d="M0 540 Q 420 420 820 560 T 1280 490 L 1280 720 L 0 720 Z" fill="${col}" fill-opacity="0.08"/></svg>`;
 }
 function segWire(sel, attr, key) {
-  $$(sel + ' button').forEach((b) => b.addEventListener('click', () => { if (!isHost()) return; brandPref({ [key]: b.dataset[attr] }); }));
+  $$(sel + ' button').forEach((b) => b.addEventListener('click', () => { if (!canProduce()) return; brandPref({ [key]: b.dataset[attr] }); }));
 }
 segWire('#tagSeg', 'tag', 'tag'); segWire('#bannerStyleSeg', 'bs', 'bannerStyle'); segWire('#frameSeg', 'frame', 'frame');
-$$('#logoPosSeg button').forEach((b) => b.addEventListener('click', () => { if (!isHost()) return; brandPref({ logoPos: b.dataset.lp }); placeLayer('logo', b.dataset.lp, S.state.brand.logoSize || .12); }));
+$$('#logoPosSeg button').forEach((b) => b.addEventListener('click', () => { if (!canProduce()) return; brandPref({ logoPos: b.dataset.lp }); placeLayer('logo', b.dataset.lp, S.state.brand.logoSize || .12); }));
 $('#fontSel').onchange = (e) => brandPref({ font: e.target.value });
 $('#animSel').onchange = (e) => { brandPref({ anim: e.target.value }); previewAnimation(); };
 $('#bgDim').oninput = (e) => brandPref({ dim: Number(e.target.value) });
@@ -5203,7 +5438,7 @@ function previewAnimation() {
 }
 $('#animPreview').onclick = previewAnimation;
 function renderBrandPanel() {
-  const b = S.state.brand, host = isHost(), imgs = savedBrandImgs();
+  const b = S.state.brand, host = canProduce(), imgs = savedBrandImgs();
   const segOn = (sel, attr, val) => $$(sel + ' button').forEach((x) => { x.classList.toggle('on', x.dataset[attr] === val); x.disabled = !host; });
   segOn('#tagSeg', 'tag', b.tag || 'solid'); segOn('#bannerStyleSeg', 'bs', b.bannerStyle || 'classic'); segOn('#frameSeg', 'frame', b.frame || 'none'); segOn('#logoPosSeg', 'lp', b.logoPos || 'tr');
   $('#fontSel').value = b.font || 'jakarta'; $('#fontSel').disabled = !host;
@@ -5412,8 +5647,12 @@ function drawCaptions(r) {
 
 // ---------------------------------------------------------------- guest view: invitees see only their own controls
 function renderGuestView() {
-  const guest = !!S.studio && !isHost();
+  const prod = isProducer();
+  const guest = !!S.studio && !canProduce();
+  const strictGuest = !!S.studio && !isHost();
   document.body.classList.toggle('is-guest', guest);
+  document.body.classList.toggle('is-producer', prod);
+  document.body.classList.toggle('is-strict-guest', strictGuest);
   const active = $(`.rail-btn[data-tab="${S.tab}"]`);
   if (guest && active?.classList.contains('host-only')) setTab('chat');
 }
@@ -5512,8 +5751,9 @@ $('#helpQuickGrid')?.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- recording → ./golive.js
 const liveMod = createGoLive({
-  $, $$, store, S, isHost, toast, fmtTime, copy, get recDest() { return recDest; }, audioCtx, api, creds,
+  $, $$, store, S, isHost, canProduce, toast, fmtTime, copy, get recDest() { return recDest; }, audioCtx, api, creds,
   wsSend, setStage, canvas, renderGoogle, renderDock, setTab, get watchLinkUrl() { return watchLinkUrl; }, tallCanvas, useTall, opfsIso,
+  setCam, setMic, outVideo, startLocalIso, stopLocalIso, startRecChapters, finishRecChapters,
 });
 const { liveDests, readyDests } = liveMod;
 function renderSocialMatrix(...args) { return liveMod.renderSocialMatrix(...args); }
@@ -5633,7 +5873,7 @@ function addMsg(msg) {
   chatShell(li, { id: msg.id, name: msg.name, ts: msg.ts });
   appendLog(li);
   applyModeration(li);
-  if (S.aiStrictMod && msg.text && !mine && isHost()) {
+  if (S.aiStrictMod && msg.text && !mine && canProduce()) {
     lifecycle?.moderateMessage?.(msg.text).then((res) => {
       if (res && res.allow === false) {
         li.hidden = true;
@@ -5684,7 +5924,7 @@ function appendLog(li) {
 }
 function renderChatOpts() {
   const opts = { guestFiles: true, defaultScope: 'every', ...(S.state.chatOpts || {}) };
-  const host = isHost(), inside = !!S.studio;
+  const host = canProduce(), inside = !!S.studio;
   const wc = watchCfg();
   if ($('#optGuestFiles')) { $('#optGuestFiles').checked = opts.guestFiles !== false; $('#optGuestFiles').disabled = !host; }
   if ($('#optWatchChat')) { $('#optWatchChat').checked = wc.chat !== false; $('#optWatchChat').disabled = !host; }
@@ -5717,24 +5957,24 @@ $('#chatOptsBtn')?.addEventListener('click', (ev) => {
   togglePopover($('#chatOptsPop'), ev.currentTarget, 'bottom');
 });
 $('#optGuestFiles')?.addEventListener('change', (e) => {
-  if (!isHost()) return;
+  if (!canProduce()) return;
   const chatOpts = { guestFiles: e.target.checked, defaultScope: S.state.chatOpts?.defaultScope === 'guests' ? 'guests' : 'every' };
   setStage({ chatOpts });
   toast(e.target.checked ? 'Studio guests can share files in chat.' : 'Guest file uploads paused.');
 });
 $('#optWatchChat')?.addEventListener('change', (e) => {
-  if (!isHost()) return;
+  if (!canProduce()) return;
   setWatch({ chat: e.target.checked });
   toast(e.target.checked ? 'Watch Party chat enabled.' : 'Watch Party chat paused.');
 });
 $$('#optDefaultScope [data-scope]').forEach((b) => b.addEventListener('click', () => {
-  if (!isHost()) return;
+  if (!canProduce()) return;
   const scope = b.dataset.scope === 'every' ? 'every' : 'guests';
   S.chatScope = scope;
   setStage({ chatOpts: { guestFiles: S.state.chatOpts?.guestFiles !== false, defaultScope: scope } });
 }));
 $$('#chatScopeSeg [data-scope]').forEach((b) => b.addEventListener('click', () => {
-  if (!isHost()) return;
+  if (!canProduce()) return;
   S.chatScope = b.dataset.scope === 'every' ? 'every' : 'guests';
   renderChatOpts();
 }));
@@ -5798,7 +6038,7 @@ function renderGuestBrief() {
     }
     body.append(wrap);
   }
-  if (isHost()) {
+  if (canProduce()) {
     const edBtn = document.createElement('button'); edBtn.type = 'button'; edBtn.className = 'btn sm ghost gb-edit-btn';
     edBtn.textContent = 'Edit guest brief';
     edBtn.onclick = openGuestBrief;
@@ -5832,7 +6072,7 @@ function renderBriefDraftFiles() {
   }));
 }
 function openGuestBrief() {
-  if (!isHost() || !S.studio) return toast('Enter a studio as host to share a guest brief.');
+  if (!canProduce() || !S.studio) return toast('Enter a studio as host or producer to share a guest brief.');
   try { $('#chatOptsPop')?.hidePopover?.(); } catch {}
   const b = S.brief || { note: '', links: [], files: [] };
   $('#gbNote').value = b.note || '';
@@ -5897,13 +6137,13 @@ $('#chatForm').addEventListener('submit', (e) => {
   const v = $('#chatInput').value.trim();
   if (!v && !S.pendingChatFile) return;
   if (!S.studio) return toast('Enter a studio to chat.');
-  // "@Sam …" in the chat goes to your AI instead (host only).
-  const at = isHost() && !S.pendingChatFile && new RegExp('^@' + (S.aiName || 'Sam').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[\\s,:]*', 'i').exec(v);
+  // "@Sam …" in the chat goes to your AI instead (host or producer).
+  const at = canProduce() && !S.pendingChatFile && new RegExp('^@' + (S.aiName || 'Sam').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[\\s,:]*', 'i').exec(v);
   if (at && v.length > at[0].length) {
     $('#chatInput').value = ''; autoGrow($('#chatInput'));
     $('#aiInput').value = v.slice(at[0].length); $('#aiForm').requestSubmit(); return;
   }
-  const scope = isHost() ? (S.chatScope || S.state.chatOpts?.defaultScope || 'every') : 'guests';
+  const scope = canProduce() ? (S.chatScope || S.state.chatOpts?.defaultScope || 'every') : 'guests';
   wsSend({ type: 'chat', text: v, scope, ...(S.pendingChatFile ? { file: S.pendingChatFile } : {}) });
   $('#chatInput').value = ''; autoGrow($('#chatInput'));
   if (S.pendingChatFile) { S.pendingChatFile = null; renderChatOpts(); }
@@ -5929,8 +6169,8 @@ function renderHeader() {
   const inside = !!S.studio || S.phase === 'reconnecting';
   $('#topTitle').hidden = !inside;
   if (document.activeElement !== $('#studioTitle')) $('#studioTitle').textContent = S.state.title || DEFAULT_TITLE;
-  $('#studioTitle').classList.toggle('editable', isHost());
-  $('#studioTitle').title = isHost() ? 'Click to rename the show' : '';
+  $('#studioTitle').classList.toggle('editable', canProduce());
+  $('#studioTitle').title = canProduce() ? 'Click to rename the show' : '';
   $('#enterTop').hidden = !S.studio;
   if ($('#watchTop')) $('#watchTop').hidden = !S.studio || !isHost();
   $('#liveTop').hidden = !S.studio || !isHost();
@@ -5945,7 +6185,7 @@ function renderHeader() {
 }
 function renderStageUI() {
   renderScenes();
-  $('#hostNote').hidden = isHost();
+  $('#hostNote').hidden = canProduce();
   evaluateSceneSuggestion();
 }
 const ICON = { stage: icon('monitor', { size: 'sm' }), mute: icon('mic-off', { size: 'sm' }), kick: icon('log-out', { size: 'sm' }) };
@@ -5957,7 +6197,7 @@ function renderCrew() {
   if ($('#inviteDlg')?.open && S.studio) renderInviteDialog();
   const keep = new Set(people.map((p) => 'card-' + cssId(p.id)));
   for (const li of $$('.crew-card', list)) if (!keep.has(li.id)) li.remove();
-  const host = isHost();
+  const host = isHost(), prod = canProduce();
   for (const p of people) {
     let li = $('#card-' + cssId(p.id));
     if (!li) {
@@ -5968,13 +6208,28 @@ function renderCrew() {
         + `<div class="crew-info"><div class="crew-name"><span class="nm"></span></div><div class="crew-sub"></div>`
         + `<div class="crew-acts host-only"><button type="button" class="crew-act-btn ct-stage" aria-pressed="false" title="Toggle on stage">${ICON.stage}<span>Stage</span></button>`
         + `<button type="button" class="crew-act-btn ct-mute" aria-label="Mute guest" title="Mute guest">${ICON.mute}<span>Mute</span></button>`
+        + `<button type="button" class="crew-act-btn ct-producer" aria-pressed="false" title="Grant or revoke Producer role"><span>Producer</span></button>`
         + `<button type="button" class="crew-act-btn danger ct-kick" aria-label="Remove from stream" title="Remove from stream">${ICON.kick}<span>Kick</span></button></div></div>`;
       const v = $('video', li);
       if (p.me) { v.muted = true; const ov = outVideo(); if (ov) v.srcObject = new MediaStream([ov]); v.classList.toggle('mirror', !!S.videoFx.mirror); playEl(v); }
       else if (p.peer.stream.getTracks().length) { v.srcObject = p.peer.stream; playEl(v); }
       $('.ct-stage', li).addEventListener('click', () => toggleStage(p.id));
-      $('.crew-thumb', li).addEventListener('click', () => { if (isHost()) toggleStage(p.id); });
+      $('.crew-thumb', li).addEventListener('click', () => { if (canProduce()) toggleStage(p.id); });
       $('.ct-mute', li).addEventListener('click', () => { wsSend({ type: 'mute', id: p.id }); toast(`Muted ${p.name}.`); });
+      $('.ct-producer', li).addEventListener('click', () => {
+        if (!isHost()) return;
+        const roles = { ...(S.state.roles || {}) };
+        const isCurrentlyProd = roles[p.id] === 'producer';
+        if (isCurrentlyProd) {
+          delete roles[p.id];
+          setStage({ roles });
+          toast(`${p.name} is now a regular guest.`);
+        } else {
+          roles[p.id] = 'producer';
+          setStage({ roles, stage: S.state.stage.filter((x) => x !== p.id) });
+          toast(`${p.name} is now an off-camera Producer.`);
+        }
+      });
       $('.ct-kick', li).addEventListener('click', () => {
         const btn = $('.ct-kick', li);
         if (!btn.classList.contains('confirm')) {
@@ -5991,9 +6246,10 @@ function renderCrew() {
     list.insertBefore(li, add); // keep join order
     $('.nm', li).textContent = p.name; li.classList.toggle('me', !!p.me);
     const nameRow = $('.crew-name', li);
-    nameRow.querySelector('.muted-ic')?.remove(); nameRow.querySelector('.host-tag')?.remove();
+    nameRow.querySelector('.muted-ic')?.remove(); nameRow.querySelectorAll('.host-tag').forEach((t) => t.remove());
     if (p.id === S.host) nameRow.insertAdjacentHTML('beforeend', '<span class="host-tag">Host</span>');
-    else if (p.me) nameRow.insertAdjacentHTML('beforeend', '<span class="host-tag you">You</span>');
+    else if (p.producer) nameRow.insertAdjacentHTML('beforeend', '<span class="host-tag producer">Producer</span>');
+    if (p.me && p.id !== S.host) nameRow.insertAdjacentHTML('beforeend', '<span class="host-tag you">You</span>');
     $('.crew-thumb .mic-off', li)?.remove();
     if (!p.mic) $('.crew-thumb', li).insertAdjacentHTML('beforeend', `<span class="mic-off" role="img" aria-label="Muted">${icon('mic-off', { size: 'sm' })}</span>`);
     const vu = $('.crew-vu', li);
@@ -6008,25 +6264,34 @@ function renderCrew() {
     const dot = $('.crew-dot', li);
     if (dot) {
       dot.classList.toggle('on', on);
-      dot.title = on ? 'On stage' : 'Backstage';
+      dot.title = p.producer ? 'Producer (off-camera)' : on ? 'On stage' : 'Backstage';
     }
-    $('.crew-thumb', li).classList.toggle('pickable', host);
-    $('.crew-thumb', li).title = host ? (on ? `Click to send ${p.me ? 'yourself' : p.name} backstage` : `Click to put ${p.me ? 'yourself' : p.name} on stage`) : '';
+    $('.crew-thumb', li).classList.toggle('pickable', prod && !p.producer);
+    $('.crew-thumb', li).title = (prod && !p.producer) ? (on ? `Click to send ${p.me ? 'yourself' : p.name} backstage` : `Click to put ${p.me ? 'yourself' : p.name} on stage`) : '';
     $('.crew-thumb .hand-badge', li)?.remove();
     if (p.hand) $('.crew-thumb', li).insertAdjacentHTML('beforeend', `<span class="hand-badge" role="status" aria-label="Hand raised"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-hand"/></svg><span>Hand</span></span>`);
     li.classList.toggle('hand-up', !!p.hand);
     li.classList.toggle('on-stage', on);
+    li.classList.toggle('is-producer-card', !!p.producer);
     const acts = $('.crew-acts', li);
-    if (acts) acts.hidden = !host;
+    if (acts) acts.hidden = !prod;
     const st = $('.ct-stage', li);
     if (st) {
       st.setAttribute('aria-label', on ? 'Take off stage' : 'Put on stage');
       st.setAttribute('aria-pressed', String(on));
       st.classList.toggle('on', on);
-      const sp = $('span', st); if (sp) sp.textContent = on ? 'On stage' : 'Stage';
+      st.disabled = !!p.producer;
+      const sp = $('span', st); if (sp) sp.textContent = p.producer ? 'Off-cam' : on ? 'On stage' : 'Stage';
     }
     const mt = $('.ct-mute', li); if (mt) { mt.hidden = !!p.me; mt.disabled = !p.mic; }
-    const kk = $('.ct-kick', li); if (kk) kk.hidden = !!p.me;
+    const pr = $('.ct-producer', li);
+    if (pr) {
+      pr.hidden = !host || !!p.me || p.id === S.host;
+      pr.classList.toggle('on', !!p.producer);
+      pr.setAttribute('aria-pressed', String(!!p.producer));
+      const sp = $('span', pr); if (sp) sp.textContent = p.producer ? 'Unset Prod' : 'Producer';
+    }
+    const kk = $('.ct-kick', li); if (kk) kk.hidden = !host || !!p.me;
   }
   renderCrewSubs();
   add.hidden = people.length >= MAX;
@@ -6041,7 +6306,7 @@ function renderCrewSubs() {
     const sub = card && $('.crew-sub', card);
     if (!sub) continue;
     const on = S.state.stage.includes(p.id);
-    const stageLbl = on ? 'On stage' : 'Backstage';
+    const stageLbl = p.producer ? 'Producer' : on ? 'On stage' : 'Backstage';
     if (p.me) {
       const autoMuted = !!S.local.autoMuted && !S.local.micOn;
       card.classList.toggle('auto-muted', autoMuted);
@@ -6083,8 +6348,8 @@ function renderDock() {
   $('#leaveBtn').disabled = !S.studio;
   const hand = $('#handBtn');
   if (hand) {
-    const raised = !!S.local.hand && !!S.studio && !isHost();
-    hand.disabled = !S.studio || isHost();
+    const raised = !!S.local.hand && !!S.studio && !canProduce();
+    hand.disabled = !S.studio || canProduce();
     hand.classList.toggle('active', raised);
     hand.setAttribute('aria-pressed', String(raised));
     $('#handLabel').textContent = raised ? 'Lower hand' : 'Raise hand';
@@ -6140,7 +6405,7 @@ function renderDockNote() {
   el.textContent = `${up.length} peer connection${up.length === 1 ? '' : 's'}${up.length < peers.length ? ` (${peers.length - up.length} connecting)` : ''}${avg}`;
 }
 function renderPanels() {
-  const host = isHost();
+  const host = canProduce();
   openGamerPanelDefault();
   for (const id of ['bannerShow', 'bannerHide', 'tickerShow', 'tickerHide', 'colorPick', 'namesChk']) $('#' + id).disabled = !host;
   $$('#swatches button, #bgs button, #bannerPresets .use').forEach((b) => (b.disabled = !host));
@@ -6176,7 +6441,7 @@ function renderPresets() {
     const li = document.createElement('li'); li.className = 'preset' + (live === text ? ' live' : '');
     const p = document.createElement('p'); p.textContent = text;
     const row = document.createElement('div'); row.className = 'row';
-    const use = document.createElement('button'); use.className = 'btn sm use'; use.textContent = live === text ? 'On stage' : 'Use banner'; use.disabled = !isHost();
+    const use = document.createElement('button'); use.className = 'btn sm use'; use.textContent = live === text ? 'On stage' : 'Use banner'; use.disabled = !canProduce();
     use.onclick = () => { $('#bannerText').value = text; $('#bannerSub').value = ''; showBanner(); };
     const del = document.createElement('button'); del.type = 'button'; del.className = 'icon-btn sm del'; del.innerHTML = icon('trash-2', { size: 'sm' }); del.setAttribute('aria-label', 'Delete preset');
     del.onclick = () => { const list = store.get('presets', DEFAULT_PRESETS); list.splice(i, 1); store.set('presets', list); renderPresets(); };
@@ -6192,7 +6457,7 @@ function openDlg(id) {
   const d = $('#' + id);
   if (!d.open) d.showModal();
   if (id === 'settingsDlg') { listDevices(); startSettingsCamPreview(); }
-  if (id === 'liveDlg') { renderLive(); wakeRelay(); }
+  if (id === 'liveDlg') { renderLive(); liveMod.runPreflight?.(); wakeRelay(); }
   if (id === 'helpDlg') { $('#helpSearch').value = ''; renderHelp(''); $('#helpSearch').focus(); }
 }
 function applyAudienceSub(sub) {
@@ -6273,7 +6538,7 @@ $$('.rail-btn').forEach((b) => b.addEventListener('click', () => { S.tabChosen =
  * move is. Only while the chat really is empty, and never over a panel the host has chosen.
  */
 function openGamerPanelDefault() {
-  if (S.gamerPanelDone || S.tabChosen || !isHost() || !S.studio) return;
+  if (S.gamerPanelDone || S.tabChosen || !canProduce() || !S.studio) return;
   if ((S.state?.streamType || 'live') !== 'gamer') return;
   if (S.tab !== 'chat' || $('#msgs')?.children.length) return;
   S.gamerPanelDone = true;
@@ -6337,10 +6602,11 @@ function emitGatherSceneSwitch(sc, source = 'deck') {
 function applyScene(sc, opts) {
   // A scene the host reached for in this session wins over anything the studio would choose for them.
   // Restores at boot and the studio's own suggestions don't count; `byHost` marks the ones that do.
-  if (isHost() && opts?.byHost) S.sceneChosen = true;
-  if (isHost()) guideMark('scened');
+  if (canProduce() && opts?.byHost) S.sceneChosen = true;
+  if (canProduce()) guideMark('scened');
   preloadSceneAssets(sc);
   emitGatherSceneSwitch(sc, opts?.source || 'deck');
+  if (S.rec && sc?.name) recordChapter('scene', sc.name);
   if (sc.kind === 'builtin') return setStage({ layout: sc.layout, scene: sc.id, elements: sceneElements(sc.id, []) });
   if (sc.kind === 'template') return applyTemplate(sc, { emitEvent: false });
   return loadLayout(sc.saved, { emitEvent: false });
@@ -6395,7 +6661,7 @@ syncSceneFilterUI();
 function renderScenes() {
   const strip = $('#sceneStrip');
   if (!strip) return;
-  const active = activeSceneId(), host = isHost();
+  const active = activeSceneId(), host = canProduce();
   const fullList = sceneList();
   const visible = fullList.filter((sc) => matchesSceneFilter(sc, activeSceneFilter));
   const chips = visible.map((sc) => {
@@ -6455,7 +6721,7 @@ function sceneSlotCapacity() {
   return (S.state.elements || []).filter((e) => e.type === 'slot' && !e.hidden).length;
 }
 function recommendedSceneForStage() {
-  if (!isHost() || !S.studio || editor.on || S.local.pres || hasMediaScene() || participants().some((p) => p.sharing)) return null;
+  if (!canProduce() || !S.studio || editor.on || S.local.pres || hasMediaScene() || participants().some((p) => p.sharing)) return null;
   const n = stageParticipantCount();
   const l = S.state.layout || 'solo';
   const cap = sceneSlotCapacity();
@@ -6498,8 +6764,8 @@ function evaluateSceneSuggestion() {
   const rec = recommendedSceneForStage();
   const box = $('#sceneSuggest');
   if (!rec) { hideSceneSuggestion(); return; }
-  // When Scene AI Context-Aware Switches (studio-tools.js) is active, let it own automatic transitions & Undo toasts.
-  if (window.__gatherSceneAi?.isEnabled?.()) {
+  // When Scene AI Context-Aware Switches (studio-tools.js) or AI Director suggestion bar is active, don't duplicate.
+  if (window.__gatherSceneAi?.isEnabled?.() || ($('#dirSuggestBar') && !$('#dirSuggestBar').hidden)) {
     hideSceneSuggestion();
     return;
   }
@@ -6543,7 +6809,7 @@ $('#sceneSuggestApply').onclick = () => {
   applyScene(sc, { byHost: true });
 };
 $('#sceneSuggestAuto').onclick = () => {
-  if (!isHost()) return;
+  if (!canProduce()) return;
   setStreamPref({ autoGrid: true }); setStage({ autoGrid: true });
   toast('Auto-grid enabled for 3+ speakers.');
 };
@@ -6574,9 +6840,9 @@ let colorT; $('#colorPick').addEventListener('input', (e) => { clearTimeout(colo
 $$('#bgs button').forEach((b) => b.addEventListener('click', () => setStage({ brand: { bg: b.dataset.bg } })));
 $('#namesChk').onchange = (e) => setStage({ brand: { names: e.target.checked } });
 $('#titleInput').addEventListener('change', (e) => setStage({ title: e.target.value.trim().slice(0, 60) }));
-// The show title in the header is editable in place by the host: click, type, Enter.
+// The show title in the header is editable in place by the host or producer: click, type, Enter.
 function editTitle() {
-  if (!isHost() || !S.studio) return;
+  if (!canProduce() || !S.studio) return;
   const t = $('#studioTitle');
   t.contentEditable = 'plaintext-only'; t.focus();
   getSelection()?.selectAllChildren(t);
@@ -6586,7 +6852,7 @@ $('#studioTitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { 
 $('#studioTitle').addEventListener('blur', (e) => {
   e.target.contentEditable = 'false';
   const v = e.target.textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
-  if (isHost() && S.studio && v && v !== (S.state.title || DEFAULT_TITLE)) setStage({ title: v });
+  if (canProduce() && S.studio && v && v !== (S.state.title || DEFAULT_TITLE)) setStage({ title: v });
   else e.target.textContent = S.state.title || DEFAULT_TITLE;
 });
 // the phone layout keeps the composer above the fixed dock, whatever the dock's height (the guide adds a row)
@@ -6957,7 +7223,7 @@ for (const k of ['turnUrl', 'turnUser', 'turnPass']) {
 $('#micBtn').onclick = () => setMic(!(S.local.micOn && S.local.audio));
 $('#camBtn').onclick = () => setCam(!S.local.camOn);
 $('#handBtn').onclick = () => {
-  if (!S.studio || isHost()) return;
+  if (!S.studio || canProduce()) return;
   S.local.hand = !S.local.hand;
   sendMeta({ hand: S.local.hand });
   renderDock(); renderCrew();
@@ -6976,6 +7242,7 @@ function leave(why) {
   if (!S.studio) return;
   const oldCode = S.studio;
   if (S.rec) S.rec.recorder.stop();
+  stopLocalIso();
   if (screenRec) { try { screenRec.recorder.stop(); } catch {} }
   if (S.live) stopLive();
   studioRt?.close?.(); studioRt = null;
@@ -7149,16 +7416,24 @@ function drawAds(r) {
 function drawQr(url, x, y, size) {
   const q = url ? qrFor(url) : null;
   if (!q) { g.fillStyle = '#e8edf6'; rr(x, y, size, size, 8); g.fill(); return; }
-  const n = q.getModuleCount(), cell = Math.max(1, Math.floor(size / n)), real = cell * n, ox = x + Math.floor((size - real) / 2), oy = y + Math.floor((size - real) / 2);
+  const n = q.getModuleCount(), cell = size / n;
   g.fillStyle = '#0b1020';
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) g.fillRect(ox + j * cell, oy + i * cell, cell, cell);
+  for (let i = 0; i < n; i++) {
+    const y0 = Math.floor(y + i * cell), y1 = Math.ceil(y + (i + 1) * cell);
+    for (let j = 0; j < n; j++) {
+      if (!q.isDark(i, j)) continue;
+      const x0 = Math.floor(x + j * cell), x1 = Math.ceil(x + (j + 1) * cell);
+      g.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    }
+  }
 }
 function drawCallinEl(e) {
   const r = px(e), pad = 16;
+  const qrUrl = e.url || (S.studio ? watchLinkUrl() : '');
   drawPanel(r.x, r.y, r.w, r.h, 16);
   const qs = r.h - pad * 2;
   g.fillStyle = '#ffffff'; rr(r.x + pad, r.y + pad, qs, qs, 10); g.fill();
-  drawQr(e.url, r.x + pad + 8, r.y + pad + 8, qs - 16);
+  drawQr(qrUrl, r.x + pad + 8, r.y + pad + 8, qs - 16);
   const tx = r.x + pad * 2 + qs, tw = r.w - (tx - r.x) - pad;
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.fillStyle = '#f43f5e'; g.beginPath(); g.arc(tx + 6, r.y + pad + 10, 5, 0, Math.PI * 2); g.fill();
@@ -7167,12 +7442,12 @@ function drawCallinEl(e) {
   wrapLines(e.label || 'Call in live', tw, 2).forEach((l, i) => g.fillText(l, tx, r.y + pad + 50 + i * 28));
   g.fillStyle = 'rgba(230,238,255,.85)'; g.font = '600 15px Inter, sans-serif';
   if (e.phone) g.fillText(wrapLines(e.phone, tw, 1)[0], tx, r.y + r.h - pad - 26);
-  g.fillText(wrapLines((e.url || '').replace(/^https?:\/\//, ''), tw, 1)[0] || '', tx, r.y + r.h - pad - 4);
+  g.fillText(wrapLines((qrUrl || '').replace(/^https?:\/\//, ''), tw, 1)[0] || '', tx, r.y + r.h - pad - 4);
 }
 
 // ---------------------------------------------------------------- deck: scenes and people swap under a fixed stage
 S.deck = 'scenes';
-function deckLayers() { return isHost() ? ['scenes', 'people', 'obs', ...(S.lobby?.length ? ['lobby'] : [])] : ['people']; }
+function deckLayers() { return canProduce() ? ['scenes', 'people', 'obs', ...(S.lobby?.length && isHost() ? ['lobby'] : [])] : ['people']; }
 function setDeck(name) {
   const layers = deckLayers();
   if (!layers.includes(name)) name = layers[0];
@@ -7358,12 +7633,12 @@ async function uploadOffBg(force) {
 }
 
 // ---------------------------------------------------------------- brand: panels, logo, sponsor ads
-$$('#panelSeg button').forEach((b) => b.addEventListener('click', () => { if (isHost()) brandPref({ panel: b.dataset.panel }); }));
-$('#panelColor').oninput = (e) => { if (isHost()) brandPref({ panelColor: e.target.value }); };
-$('#adsSwitch').onchange = (e) => { if (!isHost()) return; setStage({ ads: { ...S.state.ads, on: e.target.checked } }); };
+$$('#panelSeg button').forEach((b) => b.addEventListener('click', () => { if (canProduce()) brandPref({ panel: b.dataset.panel }); }));
+$('#panelColor').oninput = (e) => { if (canProduce()) brandPref({ panelColor: e.target.value }); };
+$('#adsSwitch').onchange = (e) => { if (!canProduce()) return; setStage({ ads: { ...S.state.ads, on: e.target.checked } }); };
 $('#adEvery').onchange = (e) => setStage({ ads: { ...S.state.ads, every: Number(e.target.value) } });
 $$('#adPosSeg button').forEach((b) => b.addEventListener('click', () => { setStage({ ads: { ...S.state.ads, pos: b.dataset.ap } }); placeLayer('ads', b.dataset.ap); }));
-$('#adPick').onclick = () => { if (!isHost()) return; $('#adFile').click(); };
+$('#adPick').onclick = () => { if (!canProduce()) return; $('#adFile').click(); };
 $('#adFile').onchange = async (e) => {
   const files = [...e.target.files].slice(0, 8); e.target.value = '';
   const items = [...(S.state.ads?.items || [])];
@@ -7375,7 +7650,7 @@ $('#adFile').onchange = async (e) => {
   toast(`${files.length} sponsor image${files.length === 1 ? '' : 's'} added.`);
 };
 function renderAds() {
-  const a = S.state.ads || { items: [] }, host = isHost();
+  const a = S.state.ads || { items: [] }, host = canProduce();
   $('#adsSwitch').checked = !!a.on; $('#adsSwitch').disabled = !host;
   $('#adEvery').value = String(a.every || 12);
   $$('#adPosSeg button').forEach((b) => { b.classList.toggle('on', b.dataset.ap === (a.pos || 'br')); b.disabled = !host; });
@@ -7624,7 +7899,7 @@ function renderLibrary() {
 
 // ---------------------------------------------------------------- AI producer: name it, talk to it, it runs the show → ./producer.js
 const producer = createProducer({
-  $, $$, store, S, isHost, toast, audioCtx, syncMedia, mixInMedia, stopPresentation, presentScreen, creds,
+  $, $$, store, S, isHost: canProduce, toast, audioCtx, syncMedia, mixInMedia, stopPresentation, presentScreen, creds,
   setStage, participants, g, mixHex, accentOf, hexA, uid, withDefaults, AI_NAME, plainMd, elementsCopy,
   upsertAI, actChip, renderAILog, renderAIPanel, setAiSetup, autoGrow, cap, sendCaption, showCaption, setTab,
   sceneList, activeSceneId, applyScene, renderOffBg, libLoad, presentLibrary, getCanvas: () => canvas,
@@ -7963,6 +8238,8 @@ function setEnterMode(m) {
   const onHome = !isStudioRoute();
   $$('#enterForm .seg button[data-mode]').forEach((b) => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('#codeFld').hidden = m !== 'join';
+  if ($('#enterProducerWrap')) $('#enterProducerWrap').hidden = m !== 'join' || !!S.callin;
+  if ($('#enterProducerChk') && m !== 'join') $('#enterProducerChk').checked = false;
   $('#enterGo').textContent = m === 'join' ? 'Join studio' : 'Go Live Now';
   $('#enterErr').hidden = true;
   // The host (creating) gets the device check over their own studio; a guest joining keeps the join form.
@@ -8014,7 +8291,7 @@ $('#enterForm').addEventListener('submit', async (e) => {
     return;
   }
   busy($('#enterGo'));
-  try { await join(code, { callin: S.callin && enterMode === 'join', create: enterMode !== 'join' }); }
+  try { await join(code, { callin: S.callin && enterMode === 'join', create: enterMode !== 'join', producer: enterMode === 'join' && !S.callin && !!$('#enterProducerChk')?.checked }); }
   catch (err) {
     if (err.handled) { toast(err.message, { err: true }); return; }
     setEnterMode(enterMode); showEnterErr(err.message); setPhase('offline');
@@ -8248,14 +8525,14 @@ addEventListener('keydown', (e) => {
     v: () => setCam(!S.local.camOn),
     s: () => S.studio && (S.local.pres ? stopPresentation() : presentScreen()),
     r: () => S.studio && toggleRecord(),
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, () => isHost() && sceneList()[n - 1] && applyScene(sceneList()[n - 1], { byHost: true })])),
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, () => canProduce() && sceneList()[n - 1] && applyScene(sceneList()[n - 1], { byHost: true })])),
     arrowright: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page + 1),
     arrowleft: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page - 1),
     pagedown: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page + 1),
     pageup: () => S.local.pres?.kind === 'pdf' && S.local.pres.go(S.local.pres.page - 1),
     delete: () => { if (editor.on && editor.sel) deleteEl(editor.sel); },
     backspace: () => { if (editor.on && editor.sel) deleteEl(editor.sel); },
-    '/': () => { if (isHost() && S.studio) setCmd(true); else { setTab('chat'); $('#chatInput').focus(); } },
+    '/': () => { if (canProduce() && S.studio) setCmd(true); else { setTab('chat'); $('#chatInput').focus(); } },
   }[k];
   if (act) { e.preventDefault(); act(); }
 });
@@ -8392,7 +8669,7 @@ function ensureAudience() {
     audienceLoadP = import('./audience.js?v=20261126h')
       .then(({ createAudience }) => {
         audience = createAudience({
-          $, smooth, $$, store, get W() { return W; }, get H() { return H; }, S, isHost, watchCfg, normalizeHex,
+          $, smooth, $$, store, get W() { return W; }, get H() { return H; }, S, isHost, canProduce, recordChapter, watchCfg, normalizeHex,
           hexLuminance, notifier, toast, fmtTime, copy, get recDest() { return recDest; }, audioCtx, mixInMedia, api,
           creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, get camRects() { return camRects; },
           chatShell, uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
@@ -8402,6 +8679,8 @@ function ensureAudience() {
         try { audience.renderWatchSec(); audience.renderBountyPanel(); } catch {}
         if (S.studio && S.host === S.id) {
           try { audience.refreshSupers(); audience.refreshVoice(); } catch {}
+        } else if (S.studio && canProduce()) {
+          try { audience.refreshVoice(); } catch {}
         }
         requestStageRender();
         return audience;
@@ -8765,9 +9044,9 @@ $('#brandKit')?.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- side panels: shared headers, finder, smooth sections, new tools
 initPanels({
-  isHost: () => isHost(), toast, setStage, brandImage, playMusicFile: (f) => playBgMusicFile(f),
+  isHost: () => canProduce(), toast, setStage, brandImage, playMusicFile: (f) => playBgMusicFile(f),
   designer: (t) => {
-    if (!isHost()) return toast('Only the host can use the AI designer.', { err: true });
+    if (!canProduce()) return toast('Only the host or producer can use the AI designer.', { err: true });
     const target = t === 'thumb' ? 'cover' : t;
     openDesigner({ target, targets: ['cover', 'backdrop', 'logo', 'overlay'], onUse: (k, data) => {
       if (k === 'cover') { const a = document.createElement('a'); a.href = data; a.download = (S.state.title || 'thumbnail').replace(/[^a-z0-9]+/gi, '-') + '.png'; a.click(); return toast('Thumbnail saved to your downloads.'); }
@@ -8784,7 +9063,7 @@ initPanels({
 
 // ---------------------------------------------------------------- upgraded audio workstation & studio tools
 const sharedToolsApi = {
-  isHost: () => isHost(),
+  isHost: () => canProduce(),
   toast,
   setStage,
   setWatch,
@@ -8911,7 +9190,7 @@ const sharedToolsApi = {
     })),
   getFeatured: () => S.state?.featured || null,
   featureMessage: (m) => {
-    if (!isHost()) return false;
+    if (!canProduce()) return false;
     if (!m) { setStage({ featured: null }); return true; }
     setStage({ featured: { id: m.id || uid(), src: m.src || 'studio', name: m.name || 'Viewer', text: String(m.text || '').slice(0, 200), color: m.color || '', ...(m.paid ? { paid: m.paid } : {}) } });
     return true;
@@ -9207,6 +9486,35 @@ const sharedToolsApi = {
   aidAddFiles,
   applyAdaptiveAccent,
   chime,
+  getLastRecording: () => liveMod.getLastRecording?.() || null,
+  getBrand: () => S.state?.brand || {},
+  elementsCopy: () => elementsCopy(),
+  materializeElements: (els) => ensureSystem(materialize((els || []).map(withDefaults), uid), isVertical(), uid),
+  saveCustomScene: async ({ name, desc = '', layout = 'custom', elements = [] }) => {
+    const cleanName = String(name || 'AI Scene').trim().slice(0, 40) || 'AI Scene';
+    const mats = ensureSystem(materialize((elements || []).map(withDefaults), uid), isVertical(), uid);
+    const now = Date.now();
+    const newScene = {
+      name: cleanName,
+      desc: String(desc || '').trim().slice(0, 50),
+      participants: [],
+      layout: layout || 'custom',
+      elements: mats,
+      media: '',
+      savedAt: now,
+      lastUsedAt: now,
+      archived: false,
+      autoArchived: false,
+    };
+    const all = savedLayouts().filter((l) => l.name !== cleanName);
+    all.unshift(newScene);
+    try { store.set('layouts', all.slice(0, 20)); } catch {}
+    window.gatherCloud?.saveScene?.(newScene).catch(() => {});
+    renderSaved();
+    renderScenes();
+    return newScene;
+  },
+  loadCustomScene: async (sc) => (sc ? loadLayout(sc, { emitEvent: true }) : null),
 };
 // ---------------------------------------------------------------- OBS Studio Integration (extracted to public/obs-deck.js)
 const obsStudio = (() => {
@@ -9222,6 +9530,7 @@ window.__gatherToolsApi = sharedToolsApi; // the console and the tests reach the
 
 const audioStudioApi = (() => { try { return initAudioStudio(sharedToolsApi); } catch (e) { console.warn('audio-studio init:', e); return null; } })();
 if (audioStudioApi) sharedToolsApi.audioClips = audioStudioApi.audioClips;
+try { initCreatorAI({ ...sharedToolsApi, store, toast, setStage, setTab, getMyName: () => S.name || 'Host' }); } catch (e) { console.warn('creator-ai init:', e); }
 try { liveEvents.initLiveEvents({ ...sharedToolsApi, send: wsSend, inStudio: () => !!S.studio, requestStageRender, externalLive: () => S.live?.phase === 'live' }); } catch (e) { console.warn('live-events init:', e); }
 lifecycle = (() => {
   try {

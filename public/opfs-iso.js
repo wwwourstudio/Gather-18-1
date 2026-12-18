@@ -1,31 +1,44 @@
 // Crash-safe ISO recording via Origin Private File System (OPFS) + rolling 30s replay ring buffer.
 // Falls back gracefully to IndexedDB chunk persistence when navigator.storage.getDirectory is unavailable.
 
-const META_KEY = 'gather:isoRecoveryMeta';
-const OPFS_FILE = 'gather-iso-active.bin';
-const IDB_NAME = 'gather-iso-recovery';
 const IDB_STORE = 'chunks';
 
-function readMeta() {
+function nsConfig(namespace = 'program') {
+  const ns = String(namespace || 'program').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'program';
+  if (ns === 'program') {
+    return {
+      metaKey: 'gather:isoRecoveryMeta',
+      opfsFile: 'gather-iso-active.bin',
+      idbName: 'gather-iso-recovery',
+    };
+  }
+  return {
+    metaKey: `gather:${ns}:isoRecoveryMeta`,
+    opfsFile: `gather-${ns}-iso-active.bin`,
+    idbName: `gather-${ns}-iso-recovery`,
+  };
+}
+
+function readMeta(metaKey) {
   try {
-    const raw = localStorage.getItem(META_KEY);
+    const raw = localStorage.getItem(metaKey);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-function writeMeta(meta) {
+function writeMeta(metaKey, meta) {
   try {
-    if (!meta) localStorage.removeItem(META_KEY);
-    else localStorage.setItem(META_KEY, JSON.stringify(meta));
+    if (!meta) localStorage.removeItem(metaKey);
+    else localStorage.setItem(metaKey, JSON.stringify(meta));
   } catch {}
 }
 
-function openIdb() {
+function openIdb(idbName) {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
-    const req = indexedDB.open(IDB_NAME, 1);
+    const req = indexedDB.open(idbName, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -37,9 +50,9 @@ function openIdb() {
   });
 }
 
-async function idbClear() {
+async function idbClear(idbName) {
   try {
-    const db = await openIdb();
+    const db = await openIdb(idbName);
     await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       tx.objectStore(IDB_STORE).clear();
@@ -50,8 +63,8 @@ async function idbClear() {
   } catch {}
 }
 
-async function idbAppend(buf) {
-  const db = await openIdb();
+async function idbAppend(idbName, buf) {
+  const db = await openIdb(idbName);
   await new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).add(buf);
@@ -61,8 +74,8 @@ async function idbAppend(buf) {
   db.close();
 }
 
-async function idbReadAll(mimeType) {
-  const db = await openIdb();
+async function idbReadAll(idbName, mimeType) {
+  const db = await openIdb(idbName);
   const list = await new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readonly');
     const req = tx.objectStore(IDB_STORE).getAll();
@@ -74,7 +87,8 @@ async function idbReadAll(mimeType) {
   return new Blob(list, { type: mimeType || 'video/webm' });
 }
 
-export function createOpfsIsoRecorder() {
+export function createOpfsIsoRecorder(namespace = 'program') {
+  const cfg = nsConfig(namespace);
   let writable = null;
   let opfsRoot = null;
   let usingOpfs = false;
@@ -98,6 +112,7 @@ export function createOpfsIsoRecorder() {
     const mode = await initStorage();
     usingOpfs = mode === 'opfs';
     sessionMeta = {
+      namespace,
       studio: String(studio || ''),
       mimeType: String(mimeType || 'video/webm'),
       startedAt: Date.now(),
@@ -105,13 +120,13 @@ export function createOpfsIsoRecorder() {
       active: true,
       backend: mode,
     };
-    writeMeta(sessionMeta);
+    writeMeta(cfg.metaKey, sessionMeta);
     writeChain = (async () => {
       if (usingOpfs && opfsRoot) {
-        const fh = await opfsRoot.getFileHandle(OPFS_FILE, { create: true });
+        const fh = await opfsRoot.getFileHandle(cfg.opfsFile, { create: true });
         writable = await fh.createWritable({ keepExistingData: false });
       } else if (mode === 'idb') {
-        await idbClear();
+        await idbClear(cfg.idbName);
       }
     })().catch(() => {});
     await writeChain;
@@ -132,10 +147,10 @@ export function createOpfsIsoRecorder() {
         if (writable) {
           await writable.write(buf);
         } else if (sessionMeta?.backend === 'idb') {
-          await idbAppend(buf);
+          await idbAppend(cfg.idbName, buf);
         }
         sessionMeta.bytes += buf.byteLength;
-        writeMeta(sessionMeta);
+        writeMeta(cfg.metaKey, sessionMeta);
       })
       .catch(() => {});
   }
@@ -167,34 +182,34 @@ export function createOpfsIsoRecorder() {
     }
     if (sessionMeta) {
       sessionMeta.active = false;
-      writeMeta(sessionMeta);
+      writeMeta(cfg.metaKey, sessionMeta);
       sessionMeta = null;
     }
   }
 
   async function clearRecovery() {
-    writeMeta(null);
+    writeMeta(cfg.metaKey, null);
     ring.length = 0;
     try {
       const root = opfsRoot || (navigator.storage?.getDirectory ? await navigator.storage.getDirectory() : null);
-      if (root) await root.removeEntry(OPFS_FILE).catch(() => {});
+      if (root) await root.removeEntry(cfg.opfsFile).catch(() => {});
     } catch {}
-    await idbClear();
+    await idbClear(cfg.idbName);
   }
 
   function checkRecovery() {
-    const meta = readMeta();
+    const meta = readMeta(cfg.metaKey);
     if (!meta || !meta.active || !meta.bytes) return null;
     return meta;
   }
 
   async function recoverBlob() {
-    const meta = readMeta();
+    const meta = readMeta(cfg.metaKey);
     if (!meta) return null;
     try {
       if (meta.backend === 'opfs' && navigator.storage?.getDirectory) {
         const root = await navigator.storage.getDirectory();
-        const fh = await root.getFileHandle(OPFS_FILE);
+        const fh = await root.getFileHandle(cfg.opfsFile);
         const file = await fh.getFile();
         if (file && file.size > 0) {
           return {
@@ -204,7 +219,7 @@ export function createOpfsIsoRecorder() {
         }
       }
       if (meta.backend === 'idb') {
-        const blob = await idbReadAll(meta.mimeType);
+        const blob = await idbReadAll(cfg.idbName, meta.mimeType);
         if (blob && blob.size > 0) return { blob, meta };
       }
     } catch {}

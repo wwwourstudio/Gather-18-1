@@ -34,8 +34,10 @@ export function createWatchParty(app) {
     // Prefer authoritative server XP when signed in so Your Status and Spend XP never disagree.
     const signed = !!app.sess?.named;
     const shownXp = signed && typeof W.serverXp === 'number' ? W.serverXp : W.xp;
-    $('#wPtXp').textContent = `${shownXp.toLocaleString()} ${signed ? 'XP' : 'guest XP'}`;
+    const xpLabel = `${shownXp.toLocaleString()} ${signed ? 'XP' : 'guest XP'}`;
+    $('#wPtXp').textContent = xpLabel;
     $('#wPtXp').title = signed ? 'Your banked show XP' : 'Guest XP is kept on this device. Sign in to keep it on the show.';
+    if ($('#wXpBadge')) $('#wXpBadge').textContent = `${shownXp.toLocaleString()} XP`;
     const i = BADGES.filter(([m]) => W.watched >= m).length - 1, [m0, ic, name] = BADGES[i], nxt = BADGES[i + 1];
     $('#wPtBadgeIc').textContent = ic; $('#wPtBadgeName').textContent = name;
     $('#wPtBadgeNext').textContent = nxt ? `${nxt[0] - W.watched} min to “${nxt[2]}”` : `${W.watched} min watched · top badge`;
@@ -208,7 +210,8 @@ export function createWatchParty(app) {
       const body = $('#wModeBody'); body.dataset.k = ''; replaceKids(body);
       if (type) { $('#wModeIcon').setAttribute('href', '/icons.svg#' + MODE_CFG[type].icon); $('#wModeTitle').textContent = MODE_CFG[type].title; }
       $('#wModeTabs').hidden = true; $('#wBagBtn').hidden = true; W.shopTab = 'drop'; W.shopChatSub = 'chat';
-      $('#wXpBadge').hidden = type !== 'gamer'; $('#wXpBadge').textContent = `${W.xp.toLocaleString()} XP`;
+      const shownXp = app.sess?.named && typeof W.serverXp === 'number' ? W.serverXp : W.xp;
+      $('#wXpBadge').hidden = type !== 'gamer'; $('#wXpBadge').textContent = `${shownXp.toLocaleString()} XP`;
       $('#wTabShop').classList.toggle('mode-hidden', type === 'shopping');
       if (type === 'gamer') {
         body.innerHTML = `<div class="wv-arena-top" id="wArenaTop"></div><div class="wv-play-lull" id="wModeLull" hidden></div><div class="wv-play" id="wModePlay">

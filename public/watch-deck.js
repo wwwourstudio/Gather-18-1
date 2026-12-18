@@ -708,7 +708,11 @@ export function createStreamDeck(app) {
 
   function awardXp(n) {
     W.xp = Math.max(0, W.xp + n); store.set(xpKey(), W.xp);
-    const b = $('#wXpBadge'); if (b) { b.textContent = `${W.xp.toLocaleString()} XP`; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    if (typeof W.serverXp === 'number') W.serverXp = Math.max(0, W.serverXp + n);
+    const shown = typeof W.serverXp === 'number' ? W.serverXp : W.xp;
+    const label = `${shown.toLocaleString()} XP`;
+    const b = $('#wXpBadge'); if (b) { b.textContent = label; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    const srv = $('#wXpServer'); if (srv && typeof W.serverXp === 'number') srv.textContent = label;
     renderPartyMe();
     const px = $('#wPtXp'); if (px) { px.classList.remove('bump'); void px.offsetWidth; px.classList.add('bump'); }
   }

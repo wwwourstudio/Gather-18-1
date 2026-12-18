@@ -398,6 +398,8 @@ body { background: var(--bg, #08090c); color: var(--ink); }
 .wv-type-badge .i { width: 14px; height: 14px; }
 .wv-type-badge[data-type="shopping"] { color: #fde68a; }
 .wv-type-badge[data-type="gamer"] { color: #7dd3fc; }
+:root[data-theme="light"] .wv-type-badge[data-type="shopping"] { color: #b45309; }
+:root[data-theme="light"] .wv-type-badge[data-type="gamer"] { color: #0369a1; }
 /* Offline reads quiet; on air, the header's ON AIR pill carries the red. */
 .wv-type-badge:not([data-on="1"]) { color: var(--ink-3); }
 .wv-opt-btn {
@@ -2766,6 +2768,8 @@ html.chat-only .wv > :not(.wv-main):not(.wv-backdrop):not(dialog):not(.wv-drawer
 @keyframes wv-paid-glow { 0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, .45); } 100% { box-shadow: 0 0 0 14px rgba(250, 204, 21, 0); } }
 @media (prefers-reduced-motion: reduce) { .wv-msgs > li, .wv-msgs > li.paid, .wv-typing i { animation: none; } }
 .wv-tool.sam .i { color: #a5b4fc; }
+:root[data-theme="light"] .wv-tool.sam .i { color: #4f46e5; }
+:root[data-theme="light"] .wv-typing i { background: #4f46e5; }
 
 /* Before the picture arrives (or when the show plays on another platform) the page still glows like the studio:
    a slow wash of the host's brand colour behind the frosted panels. The live picture fades in over it. */
@@ -4157,6 +4161,32 @@ html.studio-chat #wMe { display: none !important; }
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+:root[data-theme="light"] .wv-rewards-card .wv-reward em,
+:root[data-theme="light"] .wv-reward em {
+  color: #b45309;
+}
+:root[data-theme="light"] .wv-rewards-card .wv-reward.on,
+:root[data-theme="light"] .wv-reward.on {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #0f172a;
+}
+:root[data-theme="light"] .wv-reward-chip {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #78350f;
+}
+:root[data-theme="light"] #wMsgs li.row.hl {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.04));
+}
+:root[data-theme="light"] #wMsgs li.row.song {
+  background: linear-gradient(90deg, rgba(147, 51, 234, 0.12), rgba(147, 51, 234, 0.03));
+}
+:root[data-theme="light"] .wv-xp {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.25);
+  color: #1d4ed8;
+}
 
 /* ============================================================================
    V8: DISTINCT WATCH PAGE MODES (STREAMER / GAMER / SHOPPER) + 3D STAGE
@@ -4395,10 +4425,12 @@ html.studio-chat #wMe { display: none !important; }
   }
   .wv:is([data-mode="shopping"], [data-mode="gamer"]) .wv-msgs,
   .wv[data-mode="shopping"] .wv-qa-pane {
-    flex: 1 0 auto;
-    min-height: clamp(440px, calc(100dvh - 180px), 780px);
-    max-height: 75dvh;
+    flex: 1 1 0;
+    min-height: 260px;
+    max-height: none;
     overflow-y: auto;
+    padding-bottom: 14px;
+    scroll-padding-bottom: 14px;
   }
   .wv:is([data-mode="shopping"], [data-mode="gamer"]) .wv-compose {
     position: sticky;

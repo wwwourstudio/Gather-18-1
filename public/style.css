@@ -14,6 +14,7 @@
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-1) 0; width: 100%; }
 .media-sink { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; left: 0; bottom: 0; }
 .is-guest .host-only { display: none !important; }
+.is-strict-guest .strict-host-only { display: none !important; }
 body:not(.is-guest) .guest-only { display: none !important; }
 
 /* ---------------------------------------------------------------- header */
@@ -1403,6 +1404,7 @@ body:not(.pre) .top-actions > #liveTop { order: 3; margin-right: var(--sp-2); }
 body:not(.pre) .top-actions > #helpTop { order: 4; position: relative; margin-left: var(--sp-2); }
 body:not(.pre) .top-actions > #helpTop::before { content: ""; position: absolute; left: calc(-1 * var(--sp-2) - 1px); top: 7px; bottom: 7px; width: 1px; background: var(--line-2); }
 body:not(.pre) .top-actions > #settingsTop { order: 5; }
+body:not(.pre) .top-actions > #userMenuWrap,
 body:not(.pre) .top-actions > #userBtn { order: 6; }
 /* The focus ring is for keyboard users: after a mouse click (or a dialog closing) the header doesn't keep a ring. */
 body:not(.kbd) .top :focus-visible { box-shadow: none; outline: none; }
@@ -7727,6 +7729,11 @@ body.is-guest #msgs .msg .mact {
   border-color: rgba(239, 68, 68, 0.45);
   color: #fca5a5;
 }
+:root[data-theme="light"] #msgs .msg .mact .mact-btn.danger:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
 #msgs .msg:not(.modded) .mact .mod-restore {
   display: none;
 }
@@ -10433,11 +10440,12 @@ body.pre .app > .dock {
 #deck .deck-layer[data-layer="scenes"] .scenes {
   flex: 1 1 auto;
   min-height: 0;
+  padding: 3px 0 6px;
 }
 #deck:not(.collapsed) .deck-body:has(.deck-layer[data-layer="scenes"].on) {
-  height: 148px !important;
-  min-height: 148px;
-  max-height: 148px;
+  height: 168px !important;
+  min-height: 168px;
+  max-height: 168px;
 }
 .deck-ai-suggest {
   display: flex;
@@ -13770,9 +13778,9 @@ body:not(.pre) .app > .top {
   .pay-prov-row .input { min-height: 44px; }
 
 body:not(.pre):not(.deck-closed) #deck:not(.collapsed) .deck-body:has(.deck-layer[data-layer="scenes"].on) {
-    height: 122px !important;
-    min-height: 122px !important;
-    max-height: 122px !important;
+    height: 136px !important;
+    min-height: 136px !important;
+    max-height: 136px !important;
   }
   .das-ctx { display: none; }
 
@@ -13898,26 +13906,41 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
 .rail-phases {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 2px;
-  margin-bottom: 4px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  padding: 3px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
   border: 1px solid var(--glass-border);
 }
 .rp-btn {
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--ink-3);
-  font: 600 10px/1.2 var(--font-ui);
-  padding: 4px 2px;
+  font: 600 10px/1.15 var(--font-ui);
+  padding: 4px 1px;
   cursor: pointer;
+  transition: background-color 140ms, color 140ms, border-color 140ms;
+}
+.rp-btn:hover {
+  color: var(--ink);
+  background: var(--fill);
 }
 .rp-btn.on {
-  background: color-mix(in srgb, var(--accent) 24%, var(--surface-3));
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface-3));
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   color: var(--ink);
+}
+:root[data-theme="light"] .rail-phases {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .rp-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
 .rail-btn[data-phase-hidden="1"] {
   display: none !important;
@@ -14759,25 +14782,25 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
 }
 [data-panel="chat"] .ph-tools #chatFilter {
   margin: 0 !important;
-  padding: 0 !important;
-  gap: 14px !important;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  padding: 0 4px 0 0 !important;
+  gap: 10px !important;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent);
 }
 [data-panel="chat"] .ph-tools #chatFilter > [role="tab"] {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 36px !important;
   min-height: 36px !important;
-  padding: 0 2px !important;
+  padding: 0 1px !important;
   border: 0 !important;
   border-bottom: 2px solid transparent !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--ink-3) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 600 !important;
 }
 [data-panel="chat"] .ph-tools #chatFilter > [role="tab"] .cf-cnt {
@@ -15617,9 +15640,9 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(.deck-layer.on .obs-deck) 
     overscroll-behavior: contain;
   }
   body:not(.pre):not(.deck-closed) #deck:not(.collapsed) .deck-body:has(.deck-layer[data-layer="scenes"].on) {
-    height: 112px !important;
-    min-height: 112px !important;
-    max-height: 112px !important;
+    height: 136px !important;
+    min-height: 136px !important;
+    max-height: 136px !important;
     overflow: hidden !important;
   }
   body:not(.pre) #deck .deck-layer {
@@ -17316,6 +17339,534 @@ body:not(.pre) .app > .top .top-actions {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+
+/* Creator AI Suite: AI Director, Scene Builder & Post-Show Magic Clips */
+.sb-presets {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sb-presets .btn {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+.mc-launch-btn {
+  margin-top: 8px;
+}
+.mc-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 680px;
+}
+.mc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 32px;
+}
+.mc-head h2 {
+  margin: 0 0 4px;
+}
+.mc-head .sub {
+  margin: 0;
+}
+.mc-summary {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.mc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.mc-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 8px;
+}
+.mc-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mc-score {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.mc-title-in {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-weight: 700;
+}
+.mc-time {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.mc-reason {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.mc-cap-fld {
+  margin: 0;
+}
+.mc-cap-in {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mc-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mc-tags {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.mc-card-acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mc-foot {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="light"] .mc-card {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+:root[data-theme="light"] .mc-summary {
+  background: rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.25);
+}
+:root[data-theme="light"] .mc-foot {
+  border-top-color: rgba(15, 23, 42, 0.1);
+}
+
+/* ================================================================ V16: Broadcast Reliability, Producer Role, Stage Context Menu, XP Config & Light Mode */
+/* 1. Pre-flight Go Live Readiness Check */
+.live-preflight {
+  display: grid;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--surface-2) 64%, transparent);
+}
+.pf-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pf-head .live-label {
+  margin: 0 auto 0 0;
+}
+.pf-overall {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--ink-2);
+  border: 1px solid var(--glass-border);
+}
+.pf-overall[data-state="ok"] {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+}
+.pf-overall[data-state="warn"] {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
+}
+.pf-overall[data-state="err"] {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+  color: var(--danger);
+}
+.pf-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.pf-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  min-width: 0;
+}
+.pf-item > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.pf-item b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pf-item small {
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-item .btn {
+  flex: none;
+}
+.pf-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--ink-3);
+}
+.pf-item[data-state="ok"] .pf-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+}
+.pf-item[data-state="warn"] .pf-dot {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent);
+}
+.pf-item[data-state="err"] .pf-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent);
+}
+.pf-item[data-state="checking"] .pf-dot {
+  background: var(--accent);
+  animation: blink 1s infinite;
+}
+
+/* 2. Local ISO Track & Shoppable Replay Chapters */
+.rec-iso-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+}
+.rec-iso-card > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rec-iso-card b {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.rec-iso-card small {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.rec-chapters {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+.rec-chapters-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rec-chapters-h b {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.rec-chapters-h em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-left: 6px;
+}
+.rec-chapters-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+.rec-ch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--fill);
+  color: var(--ink);
+  font: 600 11.5px/1.2 var(--font-ui);
+  cursor: pointer;
+  max-width: 100%;
+  transition: background-color 140ms, border-color 140ms;
+}
+.rec-ch-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.rec-ch-btn[data-kind="product"] {
+  border-color: rgba(16, 185, 129, 0.36);
+}
+.rec-ch-btn em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--accent-text);
+}
+
+/* 3. Stage Context Menu */
+.stage-ctx {
+  position: absolute;
+  z-index: 45;
+  min-width: 184px;
+  padding: 5px;
+  display: grid;
+  gap: 2px;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background: var(--glass-bg-raised);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-pop);
+}
+.stage-ctx[hidden] {
+  display: none;
+}
+.stage-ctx button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 12px/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.stage-ctx button:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.stage-ctx button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.stage-ctx button.danger {
+  color: var(--danger);
+}
+.stage-ctx button.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+/* 4. Off-Camera Producer Role & Green-Room Toggle */
+.host-tag.producer {
+  background: rgba(168, 85, 247, 0.18);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.36);
+}
+#deck .crew-card .host-tag.producer {
+  background: rgba(168, 85, 247, 0.18);
+  color: #d8b4fe;
+}
+#deck .crew-card .crew-act-btn.ct-producer.on {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #e9d5ff;
+}
+.enter-producer {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: var(--fill);
+  cursor: pointer;
+}
+.enter-producer[hidden] {
+  display: none;
+}
+.enter-producer > span {
+  display: grid;
+  gap: 2px;
+}
+.enter-producer b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.enter-producer small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+
+/* 5. Host-Configurable XP Rewards in Audience Panel */
+.wp-rewards-edit {
+  display: grid;
+  gap: 8px;
+}
+.wp-rewards-edit[hidden] {
+  display: none;
+}
+.wp-rew-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wp-rew-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+}
+.wp-rew-row.off {
+  opacity: 0.55;
+}
+.wp-rew-emoji {
+  font-size: 14px;
+  flex: none;
+}
+.wp-rew-row b {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-rew-row small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-text);
+  flex: none;
+}
+.wp-rew-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wp-rew-ic {
+  width: 44px;
+  text-align: center;
+  flex: none;
+}
+.wp-rew-cost {
+  width: 72px;
+  flex: none;
+}
+
+/* 6. Studio Light-Mode Token Audit & Overrides */
+:root[data-theme="light"] .live-preflight,
+:root[data-theme="light"] .rec-iso-card,
+:root[data-theme="light"] .rec-chapters {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.11);
+}
+:root[data-theme="light"] .pf-item,
+:root[data-theme="light"] .wp-rew-row,
+:root[data-theme="light"] .enter-producer {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .pf-overall[data-state="ok"] {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+:root[data-theme="light"] .pf-overall[data-state="warn"] {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+:root[data-theme="light"] .pf-overall[data-state="err"] {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+:root[data-theme="light"] .stage-ctx {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+}
+:root[data-theme="light"] .stage-ctx button {
+  color: #0f172a;
+}
+:root[data-theme="light"] .stage-ctx button:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+}
+:root[data-theme="light"] .host-tag.producer,
+:root[data-theme="light"] #deck .crew-card .host-tag.producer {
+  background: #f3e8ff;
+  color: #7e22ce;
+  border-color: #d8b4fe;
+}
+:root[data-theme="light"] #deck .crew-card .crew-act-btn.ct-producer.on {
+  background: #f3e8ff;
+  border-color: #c084fc;
+  color: #6b21a8;
+}
+:root[data-theme="light"] .rec-ch-btn {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+:root[data-theme="light"] .backdrop {
+  background: radial-gradient(90% 60% at 40% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%), var(--bg);
+}
+@media (max-width: 600px) {
+  .pf-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 
 

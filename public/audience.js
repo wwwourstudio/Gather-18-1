@@ -6,7 +6,7 @@ import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
 // Created by app.js through createAudience(app): `app` carries the studio state and helpers this part uses.
 export function createAudience(app) {
   const {
-    $, smooth, $$, store, S, isHost, watchCfg, normalizeHex, hexLuminance, notifier, toast, fmtTime, copy,
+    $, smooth, $$, store, S, isHost, canProduce = isHost, recordChapter, watchCfg, normalizeHex, hexLuminance, notifier, toast, fmtTime, copy,
     audioCtx, mixInMedia, api, creds, wsSend, setStage, canvas, g, speaking, rr, stageElements, chatShell,
     uid, withDefaults, assetImg, setAssetData, storeAsset, compressImage, wrapLines, px, superAlert,
     playScVoice, elementsCopy, freeSpot, acct, acctApi, setUser, openAccount, parseHashtags,
@@ -835,12 +835,73 @@ export function createAudience(app) {
       payOn: { ...cur.payOn, ...(patch.payOn || {}) },
     };
     store.set('watchPrefs', cfg); // keep the handles for the next show
-    if (isHost() && S.studio) setStage({ watch: cfg });
-    if ('pay' in patch || 'payOn' in patch || 'supers' in patch || 'bounties' in patch || 'min' in patch) {
+    if (canProduce() && S.studio) setStage({ watch: cfg });
+    if (isHost() && ('pay' in patch || 'payOn' in patch || 'supers' in patch || 'bounties' in patch || 'min' in patch)) {
       queueCloudPaySave(cfg);
     }
     renderWatchSec();
   }
+  function xpRewardsList(cfg = watchCfg()) {
+    if (Array.isArray(cfg.xpRewards) && cfg.xpRewards.length) return cfg.xpRewards;
+    return [
+      { id: 'highlight', icon: '✨', label: 'Highlight message', cost: 100, hint: 'Your message, highlighted for everyone', enabled: true },
+      { id: 'song', icon: '🎵', label: 'Request a song', cost: 250, hint: 'Artist and song', enabled: true },
+    ];
+  }
+  function renderRewardsConfig() {
+    const cfg = watchCfg();
+    const prod = canProduce();
+    if ($('#wpRewardsSwitch') && document.activeElement !== $('#wpRewardsSwitch')) {
+      $('#wpRewardsSwitch').checked = cfg.rewards !== false;
+    }
+    if ($('#wpRewardsSwitch')) $('#wpRewardsSwitch').disabled = !prod;
+    if ($('#wpRewardsConfig')) $('#wpRewardsConfig').hidden = cfg.rewards === false;
+    const ul = $('#wpRewardsList');
+    if (!ul) return;
+    const list = xpRewardsList(cfg);
+    replaceKids(ul, ...list.map((r, idx) => {
+      const li = document.createElement('li');
+      li.className = 'wp-rew-row' + (r.enabled === false ? ' off' : '');
+      const tog = document.createElement('input');
+      tog.type = 'checkbox'; tog.className = 'toggle sm'; tog.checked = r.enabled !== false; tog.disabled = !prod;
+      tog.setAttribute('aria-label', `Enable ${r.label}`);
+      tog.onchange = () => {
+        const next = xpRewardsList().map((x, j) => (j === idx ? { ...x, enabled: tog.checked } : x));
+        setWatch({ xpRewards: next });
+      };
+      const ic = document.createElement('span'); ic.className = 'wp-rew-emoji'; ic.textContent = r.icon || '🎁';
+      const lbl = document.createElement('b'); lbl.textContent = r.label;
+      const cost = document.createElement('small'); cost.className = 'num'; cost.textContent = `${r.cost} XP`;
+      li.append(tog, ic, lbl, cost);
+      if (r.id !== 'highlight' && r.id !== 'song') {
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'icon-btn sm'; del.disabled = !prod;
+        del.setAttribute('aria-label', `Remove ${r.label}`);
+        del.innerHTML = icon('x', { size: 'sm' });
+        del.onclick = () => {
+          const next = xpRewardsList().filter((_, j) => j !== idx);
+          setWatch({ xpRewards: next });
+        };
+        li.append(del);
+      }
+      return li;
+    }));
+    if ($('#wpRewAdd')) $('#wpRewAdd').disabled = !prod || list.length >= 8;
+  }
+  $('#wpRewardsSwitch')?.addEventListener('change', (e) => { if (canProduce()) setWatch({ rewards: e.target.checked }); });
+  $('#wpRewAdd')?.addEventListener('click', () => {
+    if (!canProduce()) return;
+    const list = xpRewardsList();
+    if (list.length >= 8) return toast('Up to 8 rewards allowed.', { err: true });
+    const iconTxt = ($('#wpRewIcon')?.value || '🎁').trim().slice(0, 4) || '🎁';
+    const labelTxt = ($('#wpRewLabel')?.value || '').trim().slice(0, 40);
+    const costNum = Math.max(10, Math.min(50000, Math.round(Number($('#wpRewCost')?.value) || 150)));
+    if (!labelTxt) return toast('Enter a reward name first.', { err: true });
+    const id = 'rew_' + uid().slice(0, 6);
+    setWatch({ rewards: true, xpRewards: [...list, { id, icon: iconTxt, label: labelTxt, cost: costNum, hint: labelTxt, enabled: true }] });
+    if ($('#wpRewLabel')) $('#wpRewLabel').value = '';
+    toast(`Added "${labelTxt}" (${costNum} XP) to Watch Party rewards.`);
+  });
   function renderWatchSec() {
     if (!window.__watchReady || !$('#watchSec')) return; // renderAll can run before this part of the module loads
     const cfg = watchCfg(), on = !!S.studio;
@@ -859,6 +920,7 @@ export function createAudience(app) {
     if (document.activeElement !== $('#wpLinks')) $('#wpLinks').value = (cfg.links || []).map((l) => `${l.label} | ${l.url}`).join('\n');
     if (document.activeElement !== $('#wpMin')) $('#wpMin').value = String(cfg.min);
     renderDirectPayouts();
+    renderRewardsConfig();
     if (S.studio && isHost() && (!CARD.checked || CARD.studio !== S.studio)) cardStatus();
     syncPayStatusCopy();
     if (document.activeElement !== $('#wpQueue')) $('#wpQueue').checked = !!cfg.queue;
@@ -1097,7 +1159,7 @@ export function createAudience(app) {
   let pendingNoticeImg = '';
   function renderShowcaseSec() {
     if (!$('#wpStreamType')) return;
-    const host = isHost();
+    const prod = canProduce();
     if (document.activeElement !== $('#wpStreamType')) $('#wpStreamType').value = S.state.streamType || 'live';
     if (document.activeElement !== $('#wpHashtags')) $('#wpHashtags').value = (S.state.hashtags || []).join(', ');
     const list = S.state.notices || [];
@@ -1108,7 +1170,7 @@ export function createAudience(app) {
         const top = document.createElement('div'); top.className = 'showcase-item-top';
         const k = document.createElement('span'); k.className = 'pill caps'; k.textContent = n.kind || 'notice';
         const b = document.createElement('b'); b.textContent = n.head || 'Notice';
-        const del = document.createElement('button'); del.type = 'button'; del.className = 'icon-btn sm'; del.disabled = !host;
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'icon-btn sm'; del.disabled = !prod;
         del.innerHTML = icon('trash-2', { size: 'sm' }); del.setAttribute('aria-label', 'Remove notice');
         del.onclick = () => { const next = [...list]; next.splice(i, 1); store.set('notices', next); setStage({ notices: next }); };
         top.append(k, b, del); li.append(top);
@@ -1130,7 +1192,7 @@ export function createAudience(app) {
     if (document.activeElement !== $('#wpSpotLinks')) $('#wpSpotLinks').value = (sp.links || []).map((l) => `${l.label} | ${l.url}`).join('\n');
   }
   function applyStreamTypeChange(nextType) {
-    if (!isHost()) return;
+    if (!canProduce()) return;
     const prevType = S.state.streamType || 'live';
     store.set('streamType', nextType);
     const patch = { streamType: nextType };
@@ -1200,7 +1262,7 @@ export function createAudience(app) {
     }
   }
   $('#wpStreamType')?.addEventListener('change', (e) => applyStreamTypeChange(e.target.value));
-  $('#wpHashtags')?.addEventListener('change', (e) => { if (!isHost()) return; const h = parseHashtags(e.target.value); store.set('hashtags', h); setStage({ hashtags: h }); });
+  $('#wpHashtags')?.addEventListener('change', (e) => { if (!canProduce()) return; const h = parseHashtags(e.target.value); store.set('hashtags', h); setStage({ hashtags: h }); });
   $('#wpNoticeImgBtn')?.addEventListener('click', () => $('#wpNoticeImgFile').click());
   $('#wpNoticeImgClear')?.addEventListener('click', () => {
     pendingNoticeImg = '';
@@ -1218,7 +1280,7 @@ export function createAudience(app) {
     } catch (err) { toast(err.message, { err: true }); }
   });
   $('#wpNoticeAdd')?.addEventListener('click', () => {
-    if (!isHost()) return;
+    if (!canProduce()) return;
     const head = $('#wpNoticeHead').value.trim();
     const body = $('#wpNoticeBody').value.trim();
     let ctaUrl = $('#wpNoticeUrl').value.trim();
@@ -1244,7 +1306,7 @@ export function createAudience(app) {
     toast('Notice published to Watch Party.');
   });
   $('#wpNextSave')?.addEventListener('click', () => {
-    if (!isHost()) return;
+    if (!canProduce()) return;
     const title = $('#wpNextTitle').value.trim();
     const when = $('#wpNextWhen').value ? new Date($('#wpNextWhen').value).getTime() : 0;
     const whatNext = title ? { title, when: Number.isFinite(when) ? when : 0, desc: $('#wpNextDesc').value.trim() } : null;
@@ -1253,7 +1315,7 @@ export function createAudience(app) {
     toast('What’s Next updated.');
   });
   $('#wpSpotSave')?.addEventListener('click', () => {
-    if (!isHost()) return;
+    if (!canProduce()) return;
     const head = $('#wpSpotHead').value.trim();
     const bullets = $('#wpSpotBullets').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6);
     const links = $('#wpSpotLinks').value.split('\n').map((line) => {
@@ -1352,16 +1414,21 @@ export function createAudience(app) {
       zoom: cur.zoom || 1,
       updatedAt: Date.now(),
     } : null;
-    if (isHost() && S.studio) setStage({ shop: shopNext, showcase3d: sc });
+    if (canProduce() && S.studio) setStage({ shop: shopNext, showcase3d: sc });
     else { S.state.shop = shopNext; S.state.showcase3d = sc; }
     const ctrlMsg = { type: '3d', open, itemId: sc?.itemId || '', pinned: shopNext.pinned || '', preset: sc?.preset || preset, finish: sc?.finish || 'obsidian', camPreset: sc?.camPreset || '3/4', exploded: !!sc?.exploded, autoSpin: sc?.autoSpin !== false };
     broadcastCtrl(ctrlMsg);
-    if (isHost() && S.studio) wsSend({ type: 'ctrl', payload: ctrlMsg });
+    if (canProduce() && S.studio) wsSend({ type: 'ctrl', payload: ctrlMsg });
   }
   function setShop(patch, scPatch = {}) {
+    const prevPinned = shopCfg().pinned || '';
     const next = { ...shopCfg(), ...patch };
     store.set('shopItems', next.items); // the catalogue follows the host to their next show
     push3dSync(scPatch, next);
+    if (patch.pinned && patch.pinned !== prevPinned) {
+      const pinnedItem = next.items.find((x) => x.id === patch.pinned);
+      if (pinnedItem) recordChapter?.('product', pinnedItem.title, { itemId: pinnedItem.id, price: pinnedItem.price });
+    }
     renderShop();
   }
   const imgCache = new Map();
@@ -1591,7 +1658,7 @@ export function createAudience(app) {
     if ($('#pollQCount') && $('#pollQ')) $('#pollQCount').textContent = `${$('#pollQ').value.length} / 120`;
   }
   function launchPoll({ kind = pollKind, q, opts, mins = Number($('#pollMins')?.value || 2), hiddenOnStage = !($('#pollShowStage')?.checked ?? true) }) {
-    if (!isHost()) return toast('Only the host can launch polls.', { err: true });
+    if (!canProduce()) return toast('Only the host or producer can launch polls.', { err: true });
     const cleanQ = String(q || '').trim().slice(0, 120);
     const cleanOpts = (opts || []).map((x) => String(x || '').trim().slice(0, 48)).filter(Boolean).slice(0, 4);
     if (!cleanQ || cleanOpts.length < 2) return toast('Add a question and at least two choices.', { err: true });
@@ -1788,7 +1855,7 @@ export function createAudience(app) {
   setInterval(async () => {
     if (!S.state.poll) return;
     pollTick++;
-    if (isHost() && S.studio && pollTick % 2 === 0) {
+    if (canProduce() && S.studio && pollTick % 2 === 0) {
       try { const f = await (await fetch(`/api/studio?action=wfeed&studio=${encodeURIComponent(S.studio)}`)).json(); if (f.poll?.id === S.state.poll.id) S.pollCounts = f.poll.counts; } catch {}
     }
     renderPoll();
@@ -1972,7 +2039,7 @@ export function createAudience(app) {
   }
   $('#emoteAdd').onclick = () => { if (!/^[a-z0-9_]{2,20}$/i.test($('#emoteName').value.trim())) return toast('Name the emote first: 2–20 letters or numbers.', { err: true }); $('#emoteFile').click(); };
   $('#emoteAiBtn')?.addEventListener('click', async () => {
-    if (!isHost()) return toast('Only the host can add emotes.', { err: true });
+    if (!canProduce()) return toast('Only the host or producer can add emotes.', { err: true });
     const name = $('#emoteName').value.trim().toLowerCase();
     if (!/^[a-z0-9_]{2,20}$/i.test(name)) return toast('Name the emote first: 2–20 letters or numbers.', { err: true });
     if (!S.studio) return toast('Enter a studio first to save custom emotes.', { err: true });
@@ -2004,7 +2071,7 @@ export function createAudience(app) {
   // ---------------------------------------------------------------- vertical: tell the watch page where the speaker is
   let lastFocus = 0.5;
   setInterval(() => {
-    if (!isHost() || !S.studio || !app.camRects.length) return;
+    if (!canProduce() || !S.studio || !app.camRects.length) return;
     const now = performance.now(), ids = S.state.stage || [];
     let best = -1, bestT = -1;
     ids.forEach((id, i) => { const t = speaking.get(id) || -1; if (app.camRects[i] && t > bestT && now - t < 1500) { bestT = t; best = i; } });
@@ -2014,7 +2081,7 @@ export function createAudience(app) {
   }, 2000);
 
   window.__shopReady = true;
-  setInterval(() => { if (isHost() && !$('[data-panel="shop"]')?.hidden) renderShop(); }, 1000);
+  setInterval(() => { if (canProduce() && !$('[data-panel="shop"]')?.hidden) renderShop(); }, 1000);
 
   // ---------------------------------------------------------------- voice questions: raised hands from the watch page
   // A viewer records up to 45 s; their browser transcribes it. The host reads the transcript first, then previews it
@@ -2029,7 +2096,7 @@ export function createAudience(app) {
     renderVoice();
   }
   function dropVoice(id) { S.vms.delete(id); vmAudio.delete(id); renderVoice(); }
-  async function refreshVoice() { if (!S.studio || !isHost()) return; try { for (const x of (await api('vmList', creds())).items) gotVoice(x, false); } catch {} }
+  async function refreshVoice() { if (!S.studio || !canProduce()) return; try { for (const x of (await api('vmList', creds())).items) gotVoice(x, false); } catch {} }
   async function voiceData(id) {
     if (!vmAudio.has(id)) vmAudio.set(id, (await api('vmGet', { ...creds(), vm: id })).data);
     return vmAudio.get(id);
