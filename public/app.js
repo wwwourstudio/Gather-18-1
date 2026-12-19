@@ -5642,6 +5642,11 @@ const HELP = [
   ['Switch to light mode', 'light dark theme appearance', 'settings', '#themeSeg', 'Settings → Appearance'],
   ['Auto-mute silent microphones', 'auto mute silence inactive quiet noise mic', 'settings', '#autoMuteChk', 'Settings → Microphone → Auto-mute when silent'],
   ['Smart Highlights playlist editor', 'highlights playlist clips reel export drag drop overlay 30s', 'highlights', '#hlSeqList', 'Clips → Smart Highlights'],
+  ['Post-show analytics report', 'analytics report revenue conversion orders export csv json post show', 'analytics', '#anPanelReportBtn', 'Analytics → Full report'],
+  ['Show schedule & replay library', 'schedule upcoming show rsvp replay library archive publish', 'show:watch', '#schedTitle', 'Audience → Watch page → Show schedule'],
+  ['Run of show presets', 'run of show rundown segments presets template timing', null, '#rosPresets', 'Green room → Run of show'],
+  ['Backstage crew log', 'crew log whisper history backstage notes off air', null, '#rosCrewLogWrap', 'Green room → Crew log'],
+  ['Show checklist & pre-flight', 'checklist preflight pre-flight ready camera mic relay test go live', null, '#livePreflight', 'Go live → Show checklist'],
   ['Keyboard shortcuts', 'shortcuts hotkeys keybindings keyboard accessibility', null, '#shortcutsRoot', 'Your account → Shortcuts'],
 ];
 const POPULAR = [3, 2, 5, 10, 14, 17];
@@ -5652,10 +5657,14 @@ function helpGo(row) {
   if (tab) setTab(tab);
   if (sel === '#userBtn') return openAccount();
   if (sel === '#shortcutsRoot') return openShortcutsLightbox();
+  if (sel === '#anPanelReportBtn') { $('#anPanelReportBtn')?.click(); return; }
+  if (sel === '#livePreflight') { openDlg('liveDlg'); setTimeout(() => $('#livePfRecheck')?.focus(), 100); return; }
   if (sel === '#wizOpen') { setTab('stream'); return openWizard(); }
   const el = $(sel);
   if (!el) return;
   setTimeout(() => {
+    let d = el.closest('details');
+    while (d) { d.open = true; d = d.parentElement?.closest('details'); }
     el.scrollIntoView({ behavior: smooth(), block: 'center' });
     const box = el.closest('.fld, .toggle-row, .toggle-inline, .icon-btn, .btn, .seg') || el;
     box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
@@ -6059,7 +6068,7 @@ $('#gbFileInput')?.addEventListener('change', async (e) => {
   } catch (err) { toast(err.message, { err: true }); }
   finally { busy($('#gbPickFile'), false); }
 });
-$('#gbClear')?.addEventListener('click', () => {
+$('#briefClear')?.addEventListener('click', () => {
   wsSend({ type: 'guestBrief', brief: null });
   $('#guestBriefDlg').close();
   toast('Guest brief cleared.');
@@ -6105,7 +6114,7 @@ function setPhase(p) {
   renderAll();
 }
 function renderAll() {
-  renderScorePanel(); renderBountyPanel(); renderBrandKit(); renderHeader(); renderStageUI(); renderCrew(); renderDock(); renderPanels(); renderFeedUI(); renderChatOpts(); renderGuestBrief(); renderLayoutsPanel(); renderAIPanel(); renderTips(); renderBrandPanel(); renderStreamPanel(); renderGuestView(); syncTwitch(); syncCaptions(); renderDeck(); renderAds(); renderProducerUI(); renderGreenRoom(); renderLive(); renderWatchSec();
+  renderScorePanel(); renderBountyPanel(); renderBrandKit(); renderHeader(); renderStageUI(); renderCrew(); renderDock(); renderPanels(); renderFeedUI(); renderChatOpts(); renderGuestBrief(); renderLayoutsPanel(); renderAIPanel(); renderTips(); renderBrandPanel(); renderStreamPanel(); renderGuestView(); syncTwitch(); syncCaptions(); renderDeck(); renderRundown(); renderWhisper(); renderCrewLog(); renderSchedule(); renderPresetsUI(); renderAds(); renderProducerUI(); renderGreenRoom(); renderLive(); renderWatchSec();
   for (const fn of stateSyncSubs) { try { fn(S.state); } catch {} }
 }
 function renderHeader() {
@@ -6484,7 +6493,7 @@ $$('.rail-btn').forEach((b) => b.addEventListener('click', () => { S.tabChosen =
 function openGamerPanelDefault() {
   if (S.gamerPanelDone || S.tabChosen || !canProduce() || !S.studio) return;
   if ((S.state?.streamType || 'live') !== 'gamer') return;
-  if (S.tab !== 'chat' || $('#msgs')?.children.length) return;
+  if (S.tab !== 'chat' || $$('#msgs > li:not(.sys):not(.sam-note)').length) return;
   S.gamerPanelDone = true;
   setTab('show:gaming');
 }
@@ -7383,7 +7392,7 @@ function drawCallinEl(e) {
 
 // ---------------------------------------------------------------- deck: scenes and people swap under a fixed stage
 S.deck = 'scenes';
-function deckLayers() { return canProduce() ? ['scenes', 'people', 'obs', ...(S.lobby?.length && isHost() ? ['lobby'] : [])] : ['people']; }
+function deckLayers() { return canProduce() ? ['scenes', 'rundown', 'people', 'obs', ...(S.lobby?.length && isHost() ? ['lobby'] : [])] : ['people']; }
 function setDeck(name) {
   const layers = deckLayers();
   if (!layers.includes(name)) name = layers[0];
@@ -7481,6 +7490,443 @@ function renderDeck() {
   $('#lobbyCount').textContent = n;
   if (!deckLayers().includes(S.deck)) setDeck(deckLayers()[0]); else setDeck(S.deck);
 }
+
+// ---------------------------------------------------------------- synced run-of-show rundown (host <-> producer)
+function fmtRosClock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function getRundown() { return Array.isArray(S.state?.rundown) ? S.state.rundown : []; }
+function setRundown(list) {
+  const cleanList = (Array.isArray(list) ? list : []).slice(0, 40);
+  if (canProduce() && S.studio) setStage({ rundown: cleanList });
+  else S.state.rundown = cleanList;
+  renderRundown();
+}
+function syncRosSceneSelect() {
+  const sel = $('#rosScene');
+  if (!sel) return;
+  const scenes = typeof sceneList === 'function' ? sceneList() : [];
+  const prev = sel.value;
+  const sig = scenes.map((sc) => `${sc.id}:${sc.name}`).join('|');
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
+  replaceKids(
+    sel,
+    Object.assign(document.createElement('option'), { value: '', textContent: 'No scene' }),
+    ...scenes.map((sc) => Object.assign(document.createElement('option'), { value: sc.id, textContent: sc.name })),
+  );
+  if (prev && scenes.some((sc) => sc.id === prev)) sel.value = prev;
+}
+function activateRundownSeg(id) {
+  const list = getRundown();
+  const target = list.find((seg) => seg.id === id);
+  if (!target) return;
+  const now = Date.now();
+  const next = list.map((seg) => seg.id === id
+    ? { ...seg, active: true, startedAt: now, done: false }
+    : { ...seg, active: false, startedAt: 0 });
+  setRundown(next);
+  if (target.sceneId && typeof sceneList === 'function' && typeof applyScene === 'function') {
+    const sc = sceneList().find((x) => x.id === target.sceneId);
+    if (sc) applyScene(sc, { byHost: true });
+  }
+}
+function renderRundown() {
+  const ul = $('#rosList');
+  const tab = $('#rundownDeckTab');
+  if (tab) tab.hidden = !canProduce();
+  const list = getRundown();
+  const cnt = $('#rundownTabCount');
+  if (cnt) {
+    cnt.textContent = String(list.length);
+    cnt.hidden = !list.length;
+  }
+  if (!ul) return;
+  syncRosSceneSelect();
+  const totalMins = list.reduce((a, seg) => a + (Number(seg.mins) || 5), 0);
+  const doneCount = list.filter((seg) => seg.done).length;
+  const sumEl = $('#rosSummaryText');
+  if (sumEl) sumEl.textContent = `${list.length} segment${list.length === 1 ? '' : 's'} · ${totalMins} min planned${doneCount ? ` · ${doneCount} done` : ''}`;
+  const nextBtn = $('#rosNextBtn');
+  if (nextBtn) nextBtn.hidden = list.length < 2;
+  const scenes = typeof sceneList === 'function' ? sceneList() : [];
+  const editable = canProduce();
+  if (!list.length) {
+    const empty = document.createElement('li');
+    empty.className = 'ros-empty';
+    empty.textContent = 'Plan your show beats here — synced live between host and producer.';
+    replaceKids(ul, empty);
+    return;
+  }
+  replaceKids(ul, ...list.map((seg, idx) => {
+    const li = document.createElement('li');
+    li.className = 'ros-item' + (seg.active ? ' active' : '') + (seg.done ? ' done' : '');
+    li.dataset.id = seg.id;
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = !!seg.done;
+    chk.disabled = !editable;
+    chk.setAttribute('aria-label', `Mark ${seg.title} done`);
+    chk.onchange = () => {
+      const next = getRundown().map((x) => x.id === seg.id ? { ...x, done: chk.checked, ...(chk.checked ? { active: false, startedAt: 0 } : {}) } : x);
+      setRundown(next);
+    };
+
+    const meta = document.createElement('div');
+    meta.className = 'ros-meta';
+    const b = document.createElement('b');
+    b.textContent = seg.title;
+    const sub = document.createElement('small');
+    const scName = seg.sceneId ? scenes.find((x) => x.id === seg.sceneId)?.name : '';
+    const bits = [`${seg.mins || 5} min`];
+    if (scName) bits.push(`Scene: ${scName}`);
+    if (seg.active && seg.startedAt) {
+      const clock = document.createElement('span');
+      clock.className = 'ros-clock num';
+      clock.dataset.rosStart = String(seg.startedAt);
+      clock.dataset.rosMins = String(seg.mins || 5);
+      clock.textContent = ` · ${fmtRosClock(Date.now() - seg.startedAt)} elapsed`;
+      sub.append(bits.join(' · '), clock);
+    } else {
+      sub.textContent = bits.join(' · ');
+    }
+    meta.append(b, sub);
+
+    const acts = document.createElement('div');
+    acts.className = 'ros-acts';
+    if (editable) {
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'btn sm ' + (seg.active ? 'ghost' : 'primary');
+      go.textContent = seg.active ? 'Live' : 'Go live';
+      go.disabled = !!seg.active;
+      go.onclick = () => activateRundownSeg(seg.id);
+      const up = document.createElement('button');
+      up.type = 'button'; up.className = 'btn sm ghost'; up.textContent = '↑'; up.disabled = idx === 0; up.setAttribute('aria-label', 'Move up');
+      up.onclick = () => {
+        const cur = getRundown().slice();
+        if (idx <= 0) return;
+        [cur[idx - 1], cur[idx]] = [cur[idx], cur[idx - 1]];
+        setRundown(cur);
+      };
+      const dn = document.createElement('button');
+      dn.type = 'button'; dn.className = 'btn sm ghost'; dn.textContent = '↓'; dn.disabled = idx === list.length - 1; dn.setAttribute('aria-label', 'Move down');
+      dn.onclick = () => {
+        const cur = getRundown().slice();
+        if (idx >= cur.length - 1) return;
+        [cur[idx], cur[idx + 1]] = [cur[idx + 1], cur[idx]];
+        setRundown(cur);
+      };
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'btn sm ghost'; del.textContent = '×'; del.setAttribute('aria-label', 'Delete segment');
+      del.onclick = () => setRundown(getRundown().filter((x) => x.id !== seg.id));
+      acts.append(go, up, dn, del);
+    }
+    li.append(chk, meta, acts);
+    if (editable) {
+      const noteIn = document.createElement('input');
+      noteIn.type = 'text';
+      noteIn.className = 'input sm ros-note';
+      noteIn.maxLength = 200;
+      noteIn.placeholder = 'Cue / talking points…';
+      noteIn.value = seg.notes || '';
+      noteIn.setAttribute('aria-label', `Notes for ${seg.title}`);
+      noteIn.onchange = () => {
+        setRundown(getRundown().map((x) => x.id === seg.id ? { ...x, notes: noteIn.value.trim().slice(0, 200) } : x));
+      };
+      li.append(noteIn);
+    } else if (seg.notes) {
+      const noteTxt = document.createElement('small');
+      noteTxt.className = 'ros-note-ro';
+      noteTxt.textContent = seg.notes;
+      li.append(noteTxt);
+    }
+    return li;
+  }));
+}
+function addRundownFromForm() {
+  if (!canProduce()) return;
+  const titleEl = $('#rosTitle');
+  const title = (titleEl?.value || '').trim().slice(0, 80);
+  if (!title) return toast('Add a segment title first.', { err: true });
+  const mins = Math.max(1, Math.min(180, Math.round(Number($('#rosMins')?.value) || 5)));
+  const sceneId = $('#rosScene')?.value || '';
+  const list = getRundown();
+  const isFirst = list.length === 0;
+  setRundown([...list, { id: uid(), title, mins, notes: '', done: false, active: isFirst, startedAt: isFirst ? Date.now() : 0, sceneId }]);
+  if (titleEl) titleEl.value = '';
+}
+$('#rosAddBtn')?.addEventListener('click', addRundownFromForm);
+$('#rosTitle')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addRundownFromForm(); } });
+$('#rosNextBtn')?.addEventListener('click', () => {
+  if (!canProduce()) return;
+  const list = getRundown();
+  if (!list.length) return;
+  const idx = list.findIndex((seg) => seg.active);
+  const nextIdx = idx >= 0 ? list.findIndex((seg, i) => i > idx && !seg.done) : list.findIndex((seg) => !seg.done);
+  const target = nextIdx >= 0 ? list[nextIdx] : null;
+  if (!target) {
+    setRundown(list.map((seg, i) => i === idx ? { ...seg, done: true, active: false, startedAt: 0 } : seg));
+    toast('Run of show complete.');
+    return;
+  }
+  const now = Date.now();
+  const updated = list.map((seg, i) => {
+    if (i === idx) return { ...seg, done: true, active: false, startedAt: 0 };
+    if (seg.id === target.id) return { ...seg, active: true, startedAt: now, done: false };
+    return { ...seg, active: false, startedAt: 0 };
+  });
+  setRundown(updated);
+  if (target.sceneId && typeof sceneList === 'function' && typeof applyScene === 'function') {
+    const sc = sceneList().find((x) => x.id === target.sceneId);
+    if (sc) applyScene(sc, { byHost: true });
+  }
+});
+setInterval(() => {
+  for (const el of $$('[data-ros-start]')) {
+    const started = Number(el.dataset.rosStart) || 0;
+    const planMs = (Number(el.dataset.rosMins) || 5) * 60e3;
+    const elapsed = Math.max(0, Date.now() - started);
+    el.textContent = ` · ${fmtRosClock(elapsed)} elapsed`;
+    el.classList.toggle('over', elapsed > planMs);
+  }
+}, 1000);
+
+// ---------------------------------------------------------------- backstage host <-> producer whisper cues (never on air)
+let dismissedWhisperId = '';
+function renderWhisper() {
+  const bar = $('#whisperBanner');
+  if (!bar) return;
+  const wh = S.state?.whisper;
+  const show = canProduce() && wh && wh.text && wh.id !== dismissedWhisperId && (Date.now() - (Number(wh.ts) || 0) < 120_000);
+  bar.hidden = !show;
+  if (!show) return;
+  bar.dataset.tone = wh.tone || 'info';
+  if ($('#whFrom')) $('#whFrom').textContent = wh.from || 'Producer';
+  if ($('#whText')) $('#whText').textContent = wh.text;
+}
+function sendWhisper(text, tone = 'info') {
+  if (!canProduce()) return;
+  const msg = String(text || '').trim().slice(0, 160);
+  if (!msg) return toast('Enter a backstage cue first.', { err: true });
+  const wh = { id: uid(), from: S.name || (isHost() ? 'Host' : 'Producer'), text: msg, tone, ts: Date.now() };
+  const nextLog = [...(Array.isArray(S.state?.crewLog) ? S.state.crewLog : []), wh].slice(-30);
+  dismissedWhisperId = '';
+  if (S.studio) setStage({ whisper: wh, crewLog: nextLog });
+  else { S.state.whisper = wh; S.state.crewLog = nextLog; }
+  renderWhisper();
+  renderCrewLog();
+  toast('Backstage cue sent.');
+}
+function renderCrewLog() {
+  const ul = $('#rosCrewLog');
+  const cnt = $('#crewLogCount');
+  const list = Array.isArray(S.state?.crewLog) ? S.state.crewLog : [];
+  if (cnt) cnt.textContent = String(list.length);
+  if (!ul) return;
+  if (!list.length) {
+    replaceKids(ul, Object.assign(document.createElement('li'), { className: 'ros-crew-empty hint', textContent: 'No off-air cues yet.' }));
+    return;
+  }
+  replaceKids(ul, ...list.slice().reverse().map((wh) => {
+    const li = document.createElement('li');
+    li.className = 'ros-crew-item';
+    li.dataset.tone = wh.tone || 'info';
+    const top = document.createElement('div');
+    top.className = 'ros-crew-meta';
+    const who = document.createElement('b');
+    who.textContent = wh.from || 'Crew';
+    const tm = document.createElement('time');
+    tm.textContent = new Date(wh.ts || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    top.append(who, tm);
+    const body = document.createElement('span');
+    body.textContent = wh.text || '';
+    li.append(top, body);
+    return li;
+  }));
+}
+$('#crewLogClear')?.addEventListener('click', () => {
+  if (!canProduce()) return;
+  if (S.studio) setStage({ crewLog: [] });
+  else S.state.crewLog = [];
+  renderCrewLog();
+  toast('Crew log cleared.');
+});
+
+// ---------------------------------------------------------------- built-in show presets & saved template
+const ROS_PRESETS = {
+  drop: [
+    { title: 'Welcome & drop teaser', mins: 3, note: 'Tease flash code and limited stock' },
+    { title: 'Hero product spotlight', mins: 8, note: 'Pin item #1 and demo close-up' },
+    { title: 'Bundle deal & flash sale', mins: 6, note: 'Turn on 15% bundle promo' },
+    { title: 'Live Q&A & last call', mins: 5, note: 'Check low-stock badges' },
+  ],
+  qa: [
+    { title: 'Intro & topic poll', mins: 4, note: 'Launch opening viewer poll' },
+    { title: 'Viewer questions round 1', mins: 12, note: 'Pull top-liked chat questions' },
+    { title: 'Hot seat guest check-in', mins: 10, note: 'Bring caller up from lobby' },
+    { title: 'Recap & next show', mins: 4, note: 'Share upcoming schedule & RSVP' },
+  ],
+  gaming: [
+    { title: 'Lobby warm-up & squad intro', mins: 5, note: 'Check mic & capture FPS' },
+    { title: 'Match 1 + viewer prediction', mins: 18, note: 'Open prediction before queue' },
+    { title: 'Highlight replay & hype break', mins: 5, note: 'Mark clip on clutch play' },
+    { title: 'Match 2 & raid outro', mins: 15, note: 'Trigger post-show raid' },
+  ],
+};
+function renderPresetsUI() {
+  const loadBtn = $('#rosLoadPresetBtn');
+  if (!loadBtn) return;
+  const saved = store.get('rosPreset', null);
+  loadBtn.hidden = !(Array.isArray(saved) && saved.length > 0);
+}
+function applyRundownPreset(rows, label) {
+  if (!canProduce()) return;
+  const list = rows.map((r) => ({
+    id: uid(),
+    title: String(r.title || '').trim().slice(0, 80),
+    mins: Math.max(1, Math.min(180, Number(r.mins) || 5)),
+    sceneId: '',
+    note: String(r.note || '').slice(0, 140),
+    done: false,
+    active: false,
+    startedAt: 0,
+  })).filter((r) => r.title);
+  if (!list.length) return;
+  setRundown(list);
+  toast(`Loaded preset: ${label}`);
+}
+$('#rosPresets')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ros-preset]');
+  if (!btn) return;
+  const key = btn.dataset.rosPreset;
+  const rows = ROS_PRESETS[key];
+  if (!rows) return;
+  applyRundownPreset(rows, btn.textContent.trim());
+});
+$('#rosSavePresetBtn')?.addEventListener('click', () => {
+  const cur = getRundown();
+  if (!cur.length) return toast('Add at least one segment before saving.', { err: true });
+  store.set('rosPreset', cur.map((x) => ({ title: x.title, mins: x.mins, note: x.note || '' })));
+  renderPresetsUI();
+  toast('Saved your rundown template.');
+});
+$('#rosLoadPresetBtn')?.addEventListener('click', () => {
+  const saved = store.get('rosPreset', null);
+  if (!Array.isArray(saved) || !saved.length) return toast('No saved template yet.', { err: true });
+  applyRundownPreset(saved, 'My saved template');
+});
+
+// ---------------------------------------------------------------- show schedule & replay library
+function renderSchedule() {
+  const schedList = $('#schedList');
+  const repList = $('#replayLibList');
+  const cnt = $('#schedCount');
+  const sched = Array.isArray(S.state?.schedule) ? S.state.schedule : [];
+  const replays = Array.isArray(S.state?.replays) ? S.state.replays : [];
+  if (cnt) cnt.textContent = sched.length || replays.length ? `${sched.length} upcoming · ${replays.length} replay${replays.length === 1 ? '' : 's'}` : '';
+  if (schedList) {
+    if (!sched.length) {
+      replaceKids(schedList, Object.assign(document.createElement('li'), { className: 'sched-empty hint', textContent: 'No upcoming shows scheduled yet.' }));
+    } else {
+      replaceKids(schedList, ...sched.map((sh) => {
+        const li = document.createElement('li');
+        li.className = 'sched-item';
+        const meta = document.createElement('div');
+        meta.className = 'grow';
+        const b = document.createElement('b');
+        b.textContent = sh.title || 'Upcoming show';
+        const sm = document.createElement('small');
+        const dt = sh.startsAt ? new Date(sh.startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'TBD';
+        sm.textContent = `${dt} · ${sh.mins || 60} min`;
+        meta.append(b, sm);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn sm ghost';
+        del.textContent = 'Remove';
+        del.onclick = () => {
+          if (!canProduce()) return;
+          setStage({ schedule: sched.filter((x) => x.id !== sh.id) });
+        };
+        li.append(meta, del);
+        return li;
+      }));
+    }
+  }
+  if (repList) {
+    if (!replays.length) {
+      replaceKids(repList, Object.assign(document.createElement('li'), { className: 'sched-empty hint', textContent: 'Published replays appear here automatically.' }));
+    } else {
+      replaceKids(repList, ...replays.map((rp) => {
+        const li = document.createElement('li');
+        li.className = 'replay-lib-item';
+        const meta = document.createElement('div');
+        meta.className = 'grow';
+        const b = document.createElement('b');
+        b.textContent = rp.title || 'Show replay';
+        const sm = document.createElement('small');
+        const chCount = Array.isArray(rp.chapters) ? rp.chapters.length : 0;
+        const when = rp.publishedAt ? new Date(rp.publishedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        sm.textContent = [chCount ? `${chCount} chapters` : '', rp.durSec ? fmtRosClock(rp.durSec * 1000) : '', when].filter(Boolean).join(' · ') || 'Replay';
+        meta.append(b, sm);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn sm ghost';
+        del.textContent = 'Remove';
+        del.onclick = () => {
+          if (!canProduce()) return;
+          setStage({ replays: replays.filter((x) => x.publishedAt !== rp.publishedAt || x.title !== rp.title) });
+        };
+        li.append(meta, del);
+        return li;
+      }));
+    }
+  }
+}
+$('#schedAddBtn')?.addEventListener('click', () => {
+  if (!canProduce()) return;
+  const titleEl = $('#schedTitle');
+  const minsEl = $('#schedMins');
+  const atEl = $('#schedAt');
+  const title = (titleEl?.value || '').trim().slice(0, 80);
+  if (!title) return toast('Enter a show title first.', { err: true });
+  const mins = Math.max(5, Math.min(480, Math.round(Number(minsEl?.value) || 60)));
+  const rawAt = atEl?.value ? Date.parse(atEl.value) : NaN;
+  const startsAt = Number.isFinite(rawAt) && rawAt > 0 ? rawAt : (Date.now() + 24 * 3600_000);
+  const cur = Array.isArray(S.state?.schedule) ? S.state.schedule : [];
+  const next = [...cur, { id: uid(), title, startsAt, mins, desc: '' }]
+    .sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
+    .slice(0, 12);
+  setStage({ schedule: next });
+  if (titleEl) titleEl.value = '';
+  if (atEl) atEl.value = '';
+  toast(`Scheduled “${title}”.`);
+});
+$('#rosWhisperBar')?.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-wh]');
+  if (chip) sendWhisper(chip.dataset.wh, chip.dataset.whTone || 'info');
+});
+$('#whSendBtn')?.addEventListener('click', () => {
+  const inp = $('#whInput');
+  if (!inp) return;
+  sendWhisper(inp.value, 'info');
+  inp.value = '';
+});
+$('#whInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    sendWhisper(e.target.value, 'info');
+    e.target.value = '';
+  }
+});
+$('#whDismiss')?.addEventListener('click', () => {
+  if (S.state?.whisper?.id) dismissedWhisperId = S.state.whisper.id;
+  if (canProduce() && S.studio) setStage({ whisper: null });
+  else S.state.whisper = null;
+  renderWhisper();
+});
 
 // ---------------------------------------------------------------- waiting room + call-in line
 S.lobby = [];

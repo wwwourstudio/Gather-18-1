@@ -15,9 +15,14 @@ let wasmPromise = null;
 
 async function loadWasmVerifier() {
   if (wasmPromise !== null) return wasmPromise;
+  const wasmUrl = typeof window !== 'undefined' ? String(window.__GATHER_VERIFY_WASM_URL || '') : '';
+  if (!wasmUrl) {
+    wasmPromise = Promise.resolve(null);
+    return wasmPromise;
+  }
   wasmPromise = (async () => {
     try {
-      const mod = await import('/vendor/verify-wasm/gather_verify_wasm.js');
+      const mod = await import(wasmUrl);
       if (typeof mod.default === 'function') await mod.default();
       return mod;
     } catch {

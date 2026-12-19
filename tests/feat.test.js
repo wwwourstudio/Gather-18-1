@@ -5,17 +5,18 @@ let pages = []; // for the timing dump on failure
   // Two windows in one headless browser overlap, and Chrome then treats the one underneath as hidden: it slows its
   // timers and stops drawing frames. In CI that made the guest check in every 3-4 s instead of every second (the app's
   // background-tab rate) and stalled frame-based waits. Real users each have their own visible window.
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--enable-unsafe-swiftshader'] });
   // Every studio request is timed in the page, so a slow step can show which side was late (see the template step).
   const NET = () => { const f = window.fetch; window.__net = []; window.fetch = function (u, o) { const a = (String(u).match(/action=(\w+)/) || [])[1]; if (!a) return f.apply(this, arguments); const t0 = performance.now(), row = { a, t0: Math.round(t0) }; window.__net.push(row); if (window.__net.length > 80) window.__net.shift(); return f.apply(this, arguments).then((r) => { row.ms = Math.round(performance.now() - t0); return r; }, (e) => { row.ms = -1; throw e; }); }; };
   // Host and guest each get their own browser process, as on two real devices: one shared headless browser has a
   // single software-graphics process, and the host's studio drawing starved the guest's page in CI.
-  const browserB = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+  const browserB = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--enable-unsafe-swiftshader'] });
   const mk = async (br = browser) => { const c = await br.newContext({ viewport: { width: 1600, height: 1000 } }); await c.addInitScript(NET); const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text())); return p; };
   const a = await mk(), b = await mk(browserB);
   pages = [['host', a], ['guest', b]];
   await a.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/'); await a.click('#enterStage'); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.fill('#enterName', 'Alex Morgan'); await a.click('#enterGo');
-  await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); const code = await a.evaluate(() => window.__gather.studio); await b.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/s/' + code); await b.waitForSelector('#enterDlg[open]');
+  await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); const code = await a.evaluate(() => window.__gather.studio);
+  await b.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/s/' + code); await b.waitForSelector('#enterDlg[open]');
   // Picking a background in the green room must not turn an invited guest's "Join studio" into "Create studio".
   // Any chip triggered that bug, so "Real" is enough. "Blur" would load and compile the background model on the
   // guest's main thread just as it joins; on CI's GPU-less machines that stalled the guest for seconds and made
@@ -25,7 +26,11 @@ let pages = []; // for the timing dump on failure
   console.log('guest still joins after picking a background:', goLabel === 'Join studio', `(${goLabel})`);
   if (goLabel !== 'Join studio') console.log('FAIL a background chip switched the guest to', goLabel);
   await b.fill('#enterName', 'Jordan Lee'); await b.click('#enterGo');
-  await b.waitForFunction(() => [...window.__gather.peers.values()].some(p => p.conn === 'connected'), null, { timeout: 15000, polling: 100 });
+  await b.waitForFunction(() => [...window.__gather.peers.values()].some(p => p.conn === 'connected'), null, { timeout: 25000, polling: 100 }).catch(async (e) => {
+    const info = await Promise.all([a, b].map((p) => p.evaluate(() => ({ id: window.__gather?.id, peers: [...(window.__gather?.peers?.values() || [])].map((x) => ({ id: x.id, conn: x.conn, ice: x.pc?.iceConnectionState, sig: x.pc?.signalingState })) }))));
+    console.log('  peer timeout info:', JSON.stringify(info));
+    throw e;
+  });
   // 0. backstage: the guest waits off stage until the host clicks their picture; the deck folds away and back
   const bid = await b.evaluate(() => window.__gather.id);
   const offFirst = await a.evaluate((id) => !window.__gather.state.stage.includes(id), bid);

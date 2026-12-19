@@ -33,7 +33,10 @@ const FONT_CARDS = [
 const PANEL_SWATCHES = ['#0f172a', '#111827', '#1e1b4b', '#172554', '#064e3b', '#3f1d2e', '#f8fafc', '#ffffff'];
 
 // ---------------------------------------------------------------- 1. PRE-LIVE CHECKLIST (#liveDlg)
-function initPreLiveChecklist(api) {
+// Unified into #livePreflight inside public/index.html + public/golive.js to avoid duplicate checklists.
+function initPreLiveChecklist() { return; }
+
+function initPreLiveChecklistLegacy(api) {
   const dlg = $('#liveDlg');
   if (!dlg || $('#preLiveBox')) return;
   const body = $('.modal-body', dlg) || $('.form', dlg);

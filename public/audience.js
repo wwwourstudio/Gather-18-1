@@ -1379,7 +1379,7 @@ export function createAudience(app) {
   renderWatchSec();
 
   // ---------------------------------------------------------------- shop: sell products live (checkout on the store's own site)
-  const shopCfg = () => ({ items: [], pinned: '', sale: null, store: '', showcase3d: true, ...(S.state.shop || {}) });
+  const shopCfg = () => ({ items: [], pinned: '', sale: null, store: '', showcase3d: true, coupons: [], bundle: { active: false, label: 'Bundle & save', minQty: 2, pct: 15 }, ...(S.state.shop || {}) });
   const sc3dCfg = () => ({ active: true, itemId: '', preset: 'cube', finish: 'obsidian', camPreset: '3/4', exploded: false, autoSpin: true, ...(S.state.showcase3d || {}) });
   function infer3dPreset(p) {
     if (!p) return 'cube';
@@ -1462,12 +1462,26 @@ export function createAudience(app) {
       const txt = document.createElement('div'); txt.className = 'shop-meta'; const t = document.createElement('b'); t.textContent = p.title; const sm = document.createElement('small');
       const onSale = sh.sale?.id === p.id && sh.sale.until > Date.now();
       const mLabel = typeof p.model3d === 'string' ? p.model3d : p.model3d?.preset;
+      const hasStock = p.stock != null && p.stock !== '';
+      const stockNum = hasStock ? Math.max(0, Math.round(Number(p.stock) || 0)) : null;
       sm.textContent = [p.price, mLabel && mLabel !== 'auto' ? `3D: ${mLabel}` : '', p.src === 'shopify' ? 'Shopify' : p.src === 'etsy' ? 'Etsy' : 'Link', onSale ? `Flash sale ${sh.sale.pct ? sh.sale.pct + '% off' : ''} · ${sh.sale.code} · ${fmtTime(sh.sale.until - Date.now())} left` : ''].filter(Boolean).join(' · ');
       txt.append(t, sm);
+      if (stockNum != null) {
+        const stBadge = document.createElement('span');
+        stBadge.className = 'stock-badge' + (stockNum === 0 ? ' out' : stockNum <= 5 ? ' low' : '');
+        stBadge.textContent = stockNum === 0 ? 'Sold out' : stockNum <= 5 ? `Low stock: ${stockNum} left` : `${stockNum} in stock`;
+        txt.append(stBadge);
+      }
       const acts = document.createElement('div'); acts.className = 'acts';
-      const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = label; b.onclick = fn; return b; };
+      const btn = (label, cls, fn, aria) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.textContent = label; if (aria) b.setAttribute('aria-label', aria); b.onclick = fn; return b; };
+      const adjStock = (delta) => {
+        const nextVal = Math.max(0, Math.min(9999, (stockNum ?? 0) + delta));
+        setShop({ items: sh.items.map((x) => x.id === p.id ? { ...x, stock: nextVal } : x) });
+      };
       acts.append(
         btn(sh.pinned === p.id ? 'Unpin' : 'Pin', sh.pinned === p.id ? '' : 'primary', () => setShop({ pinned: sh.pinned === p.id ? '' : p.id })),
+        btn('−1', 'ghost', () => adjStock(-1), `Decrease stock for ${p.title}`),
+        btn('+5', 'ghost', () => adjStock(5), `Increase stock for ${p.title}`),
         btn(onSale ? 'End sale' : flashEditId === p.id ? 'Close' : 'Flash sale', '', () => {
           if (onSale) { flashEditId = ''; return setShop({ sale: null }); }
           flashEditId = flashEditId === p.id ? '' : p.id;
@@ -1507,7 +1521,154 @@ export function createAudience(app) {
       }
       return li;
     }));
+    const bOn = $('#shopBundleOn'), bQty = $('#shopBundleQty'), bPct = $('#shopBundlePct'), bLbl = $('#shopBundleLabel');
+    const bundle = sh.bundle || { active: false, label: 'Bundle & save', minQty: 2, pct: 15 };
+    if (bOn) bOn.checked = !!bundle.active;
+    if (bQty && document.activeElement !== bQty) bQty.value = String(bundle.minQty || 2);
+    if (bPct && document.activeElement !== bPct) bPct.value = String(bundle.pct || 15);
+    if (bLbl && document.activeElement !== bLbl) bLbl.value = bundle.label || 'Bundle & save';
+    const cList = $('#shopCouponList');
+    if (cList) {
+      const coupons = Array.isArray(sh.coupons) ? sh.coupons : [];
+      replaceKids(cList, ...coupons.map((cp) => {
+        const li = document.createElement('li');
+        li.className = 'shop-coupon-row' + (cp.active === false ? ' off' : '');
+        const codeEl = document.createElement('code'); codeEl.textContent = cp.code;
+        const meta = document.createElement('span'); meta.className = 'grow';
+        meta.textContent = `${cp.pct}% off${cp.minItems > 1 ? ` · ${cp.minItems}+ items` : ''}${cp.until && cp.until < Date.now() ? ' · expired' : ''}`;
+        const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'btn sm ghost';
+        tog.textContent = cp.active === false ? 'Enable' : 'Pause';
+        tog.onclick = () => setShop({ coupons: coupons.map((x) => x.id === cp.id ? { ...x, active: cp.active === false } : x) });
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn sm ghost';
+        del.textContent = '×'; del.setAttribute('aria-label', `Remove coupon ${cp.code}`);
+        del.onclick = () => setShop({ coupons: coupons.filter((x) => x.id !== cp.id) });
+        li.append(codeEl, meta, tog, del);
+        return li;
+      }));
+    }
   }
+  async function refreshShopSales() {
+    if (!S.studio || !canProduce() || !$('#shopSalesStrip')) return;
+    try {
+      const d = await api('shopSales', creds());
+      if ($('#ssGross')) $('#ssGross').textContent = money((Number(d.gross) || 0) / 100);
+      if ($('#ssOrders')) $('#ssOrders').textContent = String((d.sales?.count || 0) + (d.auctions?.count || 0));
+      if ($('#ssBuyers')) $('#ssBuyers').textContent = String(d.buyers || 0);
+    } catch {}
+  }
+  function saveBundle() {
+    setShop({
+      bundle: {
+        active: !!$('#shopBundleOn')?.checked,
+        minQty: Math.max(2, Math.min(10, Math.round(Number($('#shopBundleQty')?.value) || 2))),
+        pct: Math.max(5, Math.min(75, Math.round(Number($('#shopBundlePct')?.value) || 15))),
+        label: ($('#shopBundleLabel')?.value || '').trim().slice(0, 40) || 'Bundle & save',
+      },
+    });
+  }
+  $('#shopBundleOn')?.addEventListener('change', saveBundle);
+  $('#shopBundleQty')?.addEventListener('change', saveBundle);
+  $('#shopBundlePct')?.addEventListener('change', saveBundle);
+  $('#shopBundleLabel')?.addEventListener('change', saveBundle);
+  $('#shopCouponAdd')?.addEventListener('click', () => {
+    const code = ($('#shopCouponCode')?.value || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+    if (!code) return toast('Enter a coupon code (letters/numbers).', { err: true });
+    const pct = Math.max(1, Math.min(90, Math.round(Number($('#shopCouponPct')?.value) || 20)));
+    const minItems = Math.max(1, Math.min(20, Math.round(Number($('#shopCouponMin')?.value) || 1)));
+    const cur = Array.isArray(shopCfg().coupons) ? shopCfg().coupons : [];
+    const next = [...cur.filter((c) => c.code !== code), { id: uid(), code, pct, minItems, label: `${pct}% off`, until: 0, active: true }].slice(0, 6);
+    setShop({ coupons: next });
+    if ($('#shopCouponCode')) $('#shopCouponCode').value = '';
+    toast(`Coupon ${code} ready (${pct}% off).`);
+  });
+  $('#ssRefresh')?.addEventListener('click', refreshShopSales);
+
+  // Post-Show Analytics Report Modal (#analyticsDlg)
+  let lastAnalytics = null;
+  function renderAnalyticsChart(timeline = []) {
+    const host = $('#anChart');
+    if (!host) return;
+    const rows = Array.isArray(timeline) && timeline.length ? timeline : Array.from({ length: 6 }, (_, i) => ({ label: `B${i + 1}`, chat: 0, cents: 0 }));
+    const maxChat = Math.max(1, ...rows.map((r) => Number(r.chat) || 0));
+    const maxCents = Math.max(100, ...rows.map((r) => Number(r.cents) || 0));
+    const W = 540, H = 140, padB = 22, barW = 28, gap = 22;
+    const innerH = H - padB - 14;
+    const bars = rows.map((r, i) => {
+      const x = 36 + i * (barW * 2 + gap);
+      const chatH = Math.max(2, Math.round(((Number(r.chat) || 0) / maxChat) * innerH));
+      const revH = Math.max(2, Math.round(((Number(r.cents) || 0) / maxCents) * innerH));
+      return `<g>
+        <rect x="${x}" y="${H - padB - chatH}" width="${barW}" height="${chatH}" rx="4" fill="#3b82f6" opacity="0.82"><title>${r.label}: ${r.chat || 0} chats</title></rect>
+        <rect x="${x + barW + 4}" y="${H - padB - revH}" width="${barW}" height="${revH}" rx="4" fill="#10b981" opacity="0.88"><title>${r.label}: $${((Number(r.cents) || 0) / 100).toFixed(2)}</title></rect>
+        <text x="${x + barW + 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.7">${r.label}</text>
+      </g>`;
+    }).join('');
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="an-svg" role="presentation">${bars}</svg><div class="an-legend"><span><i class="dot chat"></i>Chat</span><span><i class="dot rev"></i>Revenue</span></div>`;
+  }
+  function renderAnList(el, items, fmt) {
+    if (!el) return;
+    if (!items?.length) {
+      replaceKids(el, Object.assign(document.createElement('li'), { className: 'an-empty', textContent: 'No data yet.' }));
+      return;
+    }
+    replaceKids(el, ...items.map((x) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span'); name.textContent = fmt.name(x);
+      const val = document.createElement('b'); val.className = 'num'; val.textContent = fmt.val(x);
+      li.append(name, val);
+      return li;
+    }));
+  }
+  async function loadAnalyticsReport() {
+    if (!S.studio || !canProduce()) return;
+    try {
+      const d = await api('showAnalytics', creds());
+      lastAnalytics = d;
+      if ($('#anGross')) $('#anGross').textContent = money((Number(d.gross) || 0) / 100);
+      if ($('#anOrders')) $('#anOrders').textContent = String(d.orders || 0);
+      if ($('#anAov')) $('#anAov').textContent = money((Number(d.avgOrderCents) || 0) / 100);
+      if ($('#anConv')) $('#anConv').textContent = `${Number(d.conversionPct || 0).toFixed(1)}%`;
+      if ($('#anChat')) $('#anChat').textContent = String(d.chatCount || 0);
+      if ($('#anVotes')) $('#anVotes').textContent = String(d.pollVotes || 0);
+      renderAnalyticsChart(d.timeline);
+      renderAnList($('#anTopItems'), d.topItems, { name: (x) => x.title || 'Item', val: (x) => `${x.count}× · ${money((Number(x.cents) || 0) / 100)}` });
+      renderAnList($('#anTopBuyers'), d.topBuyers, { name: (x) => x.name || 'Viewer', val: (x) => money((Number(x.cents) || 0) / 100) });
+      renderAnList($('#anPromos'), d.promoStats, { name: (x) => x.label, val: (x) => `${x.count} used` });
+    } catch (e) {
+      toast(e.message || 'Could not load show report.', { err: true });
+    }
+  }
+  function openAnalyticsReport() {
+    if (!canProduce()) return;
+    if ($('#recDlg')?.open) $('#recDlg').close();
+    const dlg = $('#analyticsDlg');
+    if (dlg && !dlg.open) dlg.showModal();
+    loadAnalyticsReport();
+  }
+  function downloadBlobFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $('#shopAnalyticsBtn')?.addEventListener('click', openAnalyticsReport);
+  $('#recAnalyticsBtn')?.addEventListener('click', openAnalyticsReport);
+  $('#anPanelReportBtn')?.addEventListener('click', openAnalyticsReport);
+  $('#anRefreshBtn')?.addEventListener('click', loadAnalyticsReport);
+  $('#anExportJson')?.addEventListener('click', () => {
+    if (!lastAnalytics) return toast('Load the report first.', { err: true });
+    downloadBlobFile(`gather-report-${S.studio || 'show'}.json`, JSON.stringify(lastAnalytics, null, 2), 'application/json');
+  });
+  $('#anExportCsv')?.addEventListener('click', () => {
+    if (!lastAnalytics) return toast('Load the report first.', { err: true });
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Kind', 'Timestamp', 'Buyer', 'Title', 'AmountUSD', 'Status'],
+      ...(lastAnalytics.rows || []).map((r) => [r.kind, new Date(r.ts || 0).toISOString(), r.name, r.title, ((Number(r.cents) || 0) / 100).toFixed(2), r.status]),
+    ];
+    downloadBlobFile(`gather-report-${S.studio || 'show'}.csv`, rows.map((r) => r.map(esc).join(',')).join('\n'), 'text/csv');
+  });
   $('#shopShowcase3d')?.addEventListener('change', (e) => setShop({ showcase3d: !!e.target.checked }));
   $('#shop3dFinish')?.addEventListener('change', (e) => { push3dSync({ finish: e.target.value }); renderShop(); });
   $('#shop3dCam')?.addEventListener('change', (e) => { push3dSync({ camPreset: e.target.value }); renderShop(); });
@@ -1517,10 +1678,13 @@ export function createAudience(app) {
     let url = $('#shopUrl').value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
     const title = $('#shopTitle').value.trim(), img = $('#shopImg').value.trim();
     const model3d = $('#shopModel3d')?.value || '';
+    const stockRaw = $('#shopStock')?.value.trim() ?? '';
+    const stock = stockRaw === '' ? null : Math.max(0, Math.min(9999, Math.round(Number(stockRaw) || 0)));
     if (!title || !/^https:\/\//.test(url)) return toast('Add a name and an https:// product link.', { err: true });
     const src = /etsy\.com/i.test(url) ? 'etsy' : /myshopify\.com|shopify/i.test(url) ? 'shopify' : 'link';
-    setShop({ items: [...shopCfg().items, { id: uid(), title, price: $('#shopPrice').value.trim(), url, img: /^https:\/\//.test(img) ? img : '', model3d: model3d === 'auto' ? '' : model3d, src }].slice(0, 24) });
-    for (const id of ['#shopTitle', '#shopPrice', '#shopUrl', '#shopImg']) $(id).value = '';
+    const item = { id: uid(), title, price: $('#shopPrice').value.trim(), url, img: /^https:\/\//.test(img) ? img : '', model3d: model3d === 'auto' ? '' : model3d, src, ...(stock != null ? { stock } : {}) };
+    setShop({ items: [...shopCfg().items, item].slice(0, 24) });
+    for (const id of ['#shopTitle', '#shopPrice', '#shopUrl', '#shopImg', '#shopStock']) if ($(id)) $(id).value = '';
   };
   // Shopify's Storefront API is made for browsers (public token, CORS allowed), so products load straight from the store.
   $('#shopDomain').value = store.get('shopDomain', ''); $('#shopToken').value = store.get('shopToken', '');

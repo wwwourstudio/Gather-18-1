@@ -59,7 +59,8 @@ const signUp = async (page, name) => {
     check('host: it reports where the price is and what unlocks next',
       await wait(a, () => /0 in at \$40 · 2 more for \$35/.test(document.querySelector('#gbState').textContent || '')),
       await a.textContent('#gbState'));
-    await a.evaluate(() => { window.confirm = () => true; });
+    // armConfirm buttons require a two-tap inline confirmation
+    await a.click('#gbCancel');
     await a.click('#gbCancel');
     check('host: cancelling says nobody was charged', await wait(a, () => /Nobody was charged/.test(document.querySelector('#gbState').textContent || '')), await a.textContent('#gbState'));
     await a.click('#gbClear');
@@ -68,6 +69,7 @@ const signUp = async (page, name) => {
     await a.fill('#drTitle', 'Limited tee'); await a.fill('#drStock', '3'); await a.fill('#drPer', '1');
     await a.click('#drGo');
     check('host: the drop goes live with its stock', await wait(a, () => !document.querySelector('#drLive').hidden && /3 left/.test(document.querySelector('#drLeft').textContent || '')), await a.textContent('#drLeft'));
+    await a.click('#drClose');
     await a.click('#drClose');
     check('host: closing the drop says so', await wait(a, () => /Closed/.test(document.querySelector('#drState').textContent || '')), await a.textContent('#drState'));
     await a.click('#drClear');
@@ -204,7 +206,7 @@ const signUp = async (page, name) => {
       await wait(v2, () => /outbid/i.test(document.querySelector('#toasts')?.textContent || '')), await v2.textContent('#toasts'));
     await v2.close();
 
-    await a.click('#auCancel').catch(() => {}); await a.click('#auClear').catch(() => {});
+    await a.click('#auCancel').catch(() => {}); await a.click('#auCancel').catch(() => {}); await a.click('#auClear').catch(() => {});
 
     // ---------------------------------------------------------------- flash sale, from the Format select
     // The suite has no catalogue of its own, so one item is added through the same op the Shop panel sends.

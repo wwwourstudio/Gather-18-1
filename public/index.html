@@ -65,9 +65,9 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <!-- Stage brand fonts (used in Typography preview cards and drawn into the program canvas). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@600;700&family=JetBrains+Mono:wght@600;800&family=Playfair+Display:wght@700;800&family=Bebas+Neue&family=DM+Serif+Display&display=swap">
-<link rel="stylesheet" href="/tokens.css?v=20261209d">
-<link rel="stylesheet" href="/ui.css?v=20261209d">
-<link rel="stylesheet" href="/style.css?v=20261209d">
+<link rel="stylesheet" href="/tokens.css?v=20261219d">
+<link rel="stylesheet" href="/ui.css?v=20261219d">
+<link rel="stylesheet" href="/style.css?v=20261219d">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -262,6 +262,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 
         <div class="stage-wrap">
           <div class="stage" id="stage">
+          <div class="whisper-banner" id="whisperBanner" role="status" aria-live="assertive" hidden>
+            <span class="wh-badge">Backstage</span>
+            <b id="whFrom">Producer</b>
+            <span id="whText" class="grow"></span>
+            <button type="button" class="btn sm ghost" id="whDismiss" aria-label="Dismiss cue">Dismiss</button>
+          </div>
             <canvas id="stageCanvas" width="1280" height="720" aria-label="Studio stage"></canvas>
             <canvas id="stageGpuCanvas" class="stage-gpu" width="1280" height="720" aria-hidden="true" hidden></canvas>
             <canvas id="editorCanvas" width="1280" height="720" aria-hidden="true"></canvas>
@@ -315,6 +321,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <div class="deck-head">
           <div class="seg sm deck-tabs" role="tablist">
             <button type="button" role="tab" class="host-only" data-deck="scenes">Scenes</button>
+            <button type="button" role="tab" class="host-only" data-deck="rundown" id="rundownDeckTab">Run of show <i class="count" id="rundownTabCount" hidden>0</i></button>
             <button type="button" role="tab" data-deck="people">In the studio <i class="count" id="peopleTabCount"></i></button>
             <button type="button" role="tab" class="host-only" data-deck="obs" id="obsDeckTab">OBS <i class="obs-tab-dot" id="obsTabDot" data-state="off" aria-hidden="true"></i></button>
             <button type="button" role="tab" data-deck="lobby" id="lobbyTab" hidden>Waiting <i class="count hot" id="lobbyCount">0</i></button>
@@ -434,6 +441,48 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <div class="obs-empty" id="obsEmpty">
                   <span class="obs-empty-copy" id="obsHint">Connect to local OBS Studio 28+ (Tools → WebSocket Server Settings · port 4455) to switch OBS scenes from this deck.</span>
                 </div>
+              </div>
+            </div>
+          </div>
+          <div class="deck-layer" data-layer="rundown" id="rundownDeckLayer">
+            <div class="ros-wrap">
+              <div class="ros-presets" id="rosPresets" role="group" aria-label="Show rundown presets">
+                <span class="hint">Presets:</span>
+                <button type="button" class="btn sm ghost" data-ros-preset="drop">Product Drop</button>
+                <button type="button" class="btn sm ghost" data-ros-preset="qa">Live Q&amp;A</button>
+                <button type="button" class="btn sm ghost" data-ros-preset="gaming">Gaming Stream</button>
+                <button type="button" class="btn sm ghost" id="rosSavePresetBtn">Save mine</button>
+                <button type="button" class="btn sm ghost" id="rosLoadPresetBtn" hidden>Load saved</button>
+              </div>
+              <div class="ros-add">
+                <input type="text" class="input sm grow" id="rosTitle" maxlength="80" placeholder="Segment title (e.g. Intro & hook)" aria-label="Segment title">
+                <input type="number" class="input sm num ros-mins" id="rosMins" min="1" max="180" value="5" aria-label="Planned minutes">
+                <select class="input sm ros-scene" id="rosScene" aria-label="Link scene (optional)"><option value="">No scene</option></select>
+                <button type="button" class="btn sm primary" id="rosAddBtn">Add</button>
+              </div>
+              <div class="ros-summary">
+                <span id="rosSummaryText" class="hint num">0 segments · 0 min planned</span>
+                <button type="button" class="btn sm ghost" id="rosNextBtn" hidden>Advance next →</button>
+              </div>
+              <ul class="ros-list" id="rosList" aria-label="Run of show segments"></ul>
+              <div class="ros-whisper" id="rosWhisperBar">
+                <div class="ros-whisper-chips" role="group" aria-label="Quick backstage cues">
+                  <button type="button" class="btn sm ghost" data-wh="Wrap up in 1 min" data-wh-tone="warn">Wrap up</button>
+                  <button type="button" class="btn sm ghost" data-wh="Pin featured product" data-wh-tone="go">Pin product</button>
+                  <button type="button" class="btn sm ghost" data-wh="Check your mic level" data-wh-tone="warn">Check mic</button>
+                  <button type="button" class="btn sm ghost" data-wh="Q&A segment next" data-wh-tone="info">Q&amp;A next</button>
+                </div>
+                <div class="ros-whisper-send">
+                  <input type="text" class="input sm grow" id="whInput" maxlength="160" placeholder="Whisper cue to host/producer (off-air only)" aria-label="Backstage whisper cue">
+                  <button type="button" class="btn sm primary" id="whSendBtn">Whisper</button>
+                </div>
+                <details class="ros-crew-log-wrap" id="rosCrewLogWrap">
+                  <summary><span>Crew log (off-air history)</span><span class="hint num" id="crewLogCount">0</span></summary>
+                  <div class="ros-crew-log-body">
+                    <ul class="ros-crew-log" id="rosCrewLog" aria-label="Private backstage crew log"></ul>
+                    <button type="button" class="btn sm ghost" id="crewLogClear">Clear log</button>
+                  </div>
+                </details>
               </div>
             </div>
           </div>
@@ -883,6 +932,21 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <label class="fld"><span>Links</span><textarea id="wpLinks" rows="3" maxlength="1200" spellcheck="false" placeholder="One per line, e.g.&#10;Merch | https://shop.example.com"></textarea></label>
                 </div>
               </details>
+            </div></details>
+
+            <details class="psec" data-sec="schedule" data-aud-group="watch" open><summary><b>Show schedule &amp; replay library</b><span class="hint" id="schedCount"></span></summary><div class="psec-body form">
+              <div class="row2">
+                <label class="fld grow"><span>Upcoming show</span><input class="input sm" id="schedTitle" maxlength="80" placeholder="Friday Drop Live"></label>
+                <label class="fld" style="max-width:84px"><span>Mins</span><input class="input sm num" id="schedMins" type="number" min="5" max="480" value="60"></label>
+              </div>
+              <div class="row2">
+                <label class="fld grow"><span>Date &amp; time</span><input class="input sm" id="schedAt" type="datetime-local"></label>
+                <button type="button" class="btn sm primary" id="schedAddBtn">Schedule</button>
+              </div>
+              <ul class="sched-list" id="schedList" aria-label="Scheduled upcoming shows"></ul>
+              <hr>
+              <b class="sub-h">Published replay library</b>
+              <ul class="replay-lib-list" id="replayLibList" aria-label="Published replay library"></ul>
             </div></details>
 
             <details class="psec" data-sec="showcase" data-aud-group="watch" open><summary><b>Watch party hub &amp; notices</b><span class="hint" id="wpNoticeCount"></span></summary><div class="psec-body">
@@ -1481,10 +1545,37 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <label class="fld grow"><span>Product link</span><input id="shopUrl" maxlength="400" placeholder="https://www.etsy.com/listing/…" spellcheck="false"></label>
                   <label class="fld"><span>3D Model</span><select id="shopModel3d"><option value="auto">Auto</option><option value="watch">Watch</option><option value="headphones">Headphones</option><option value="speaker">Speaker</option><option value="merch">Merch</option><option value="emblem">Emblem</option></select></label>
                 </div>
-                <label class="fld"><span>Image link <em>optional</em></span><input id="shopImg" maxlength="400" placeholder="https://…/photo.jpg" spellcheck="false"></label>
+                <div class="row2">
+                  <label class="fld grow"><span>Image link <em>optional</em></span><input id="shopImg" maxlength="400" placeholder="https://…/photo.jpg" spellcheck="false"></label>
+                  <label class="fld" style="max-width:105px"><span>Stock <em>opt</em></span><input id="shopStock" type="number" min="0" max="9999" placeholder="∞"></label>
+                </div>
                 <button type="button" class="btn sm" id="shopAdd">Add product</button>
               </div>
             </details>
+          </div></details>
+
+          <details class="psec" data-sec="shop-promos" open><summary><b>Coupons &amp; bundle deals</b><span class="hint">boost cart value live</span></summary><div class="psec-body form">
+            <div class="shop-sales-strip" id="shopSalesStrip" aria-live="polite">
+              <div><small>Gross</small><b class="num" id="ssGross">$0</b></div>
+              <div><small>Orders</small><b class="num" id="ssOrders">0</b></div>
+              <div><small>Buyers</small><b class="num" id="ssBuyers">0</b></div>
+              <button type="button" class="btn sm ghost" id="ssRefresh" aria-label="Refresh sales snapshot">Refresh</button>
+              <button type="button" class="btn sm primary shop-report-btn" id="shopAnalyticsBtn">Full report</button>
+            </div>
+            <label class="toggle-row"><span><b>Bundle deal (Buy N+, save %)</b><small>Auto-applies on Watch bag checkout.</small></span><input type="checkbox" class="toggle sm" id="shopBundleOn" role="switch"></label>
+            <div class="row3" id="shopBundleRow">
+              <label class="fld"><span>Min qty</span><input type="number" class="input sm num" id="shopBundleQty" min="2" max="10" value="2"></label>
+              <label class="fld"><span>% off</span><input type="number" class="input sm num" id="shopBundlePct" min="5" max="75" value="15"></label>
+              <label class="fld"><span>Label</span><input class="input sm" id="shopBundleLabel" maxlength="40" value="Bundle & save"></label>
+            </div>
+            <hr>
+            <ul class="shop-coupon-list" id="shopCouponList"></ul>
+            <div class="row3">
+              <label class="fld"><span>Code</span><input class="input sm" id="shopCouponCode" maxlength="20" placeholder="SAVE20"></label>
+              <label class="fld"><span>% off</span><input type="number" class="input sm num" id="shopCouponPct" min="1" max="90" value="20"></label>
+              <label class="fld"><span>Min qty</span><input type="number" class="input sm num" id="shopCouponMin" min="1" max="20" value="1"></label>
+            </div>
+            <button type="button" class="btn sm primary" id="shopCouponAdd">Add coupon</button>
           </div></details>
 
           <details class="psec" data-sec="shop-shopify" open><summary><b>Connect Shopify</b><span class="hint">import your storefront</span></summary><div class="psec-body">
@@ -2104,7 +2195,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 
       <!-- Analytics -->
       <section class="panel host-only analytics-panel" data-panel="analytics" id="analyticsPanel" hidden>
-        <header class="panel-head"><h2>Analytics</h2></header>
+        <header class="panel-head"><h2>Analytics</h2><button type="button" class="btn sm" id="anPanelReportBtn">Full report</button></header>
         <div class="panel-body analytics-body" id="analyticsMount"></div>
       </section>
 
@@ -2118,7 +2209,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <button type="button" class="rp-btn" data-phase-filter="post" aria-pressed="false">Post</button>
       </div>
       <button class="icon-btn stacked rail-btn on" data-tab="chat" data-phases="air"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-message-square"/></svg><span class="caption">Chat</span><b class="dot-badge" id="chatBadge" hidden></b></button>
-      <button class="icon-btn stacked rail-btn host-only" data-tab="look" data-phases="pre air"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-palette"/></svg><span class="caption">Stage</span></button>
+      <button class="icon-btn stacked rail-btn host-only" data-tab="look" data-phases="pre air" aria-label="Stage — layouts, scene AI, brand, overlays &amp; music" data-tip="Stage — layouts, scene AI, brand, overlays &amp; music"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-palette"/></svg><span class="caption">Stage</span></button>
       <button class="icon-btn stacked rail-btn host-only" data-tab="highlights" data-phases="post air" id="highlightsTabBtn" aria-label="Smart Highlights Playlist Editor" data-tip="Smart Highlights — drag 30s clips into a playlist, preview, export or send to stream overlay"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-scissors"/></svg><span class="caption">Clips</span><b class="dot-badge" id="hlTabBadge" hidden></b></button>
       <button class="icon-btn stacked rail-btn host-only" data-tab="analytics" data-phases="pre air post" id="analyticsTabBtn" aria-label="Analytics" data-tip="Analytics — viewer growth and super chat activity"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-bar-chart-2"/></svg><span class="caption">Analytics</span></button>
       <button class="icon-btn stacked rail-btn host-only" data-tab="gaming" data-phases="air"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><span class="caption">Gaming</span></button>
@@ -2178,17 +2269,21 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     <form method="dialog"><button class="icon-btn sm modal-close" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form>
     <h2 id="liveH">Go live</h2>
     <div class="form live-body">
-      <section class="live-sec live-preflight" id="livePreflight" aria-label="Pre-flight check">
+      <section class="live-sec live-preflight" id="livePreflight" aria-label="Show checklist and pre-flight check">
         <div class="pf-head">
-          <h3 class="live-label">1. Pre-flight check</h3>
-          <span class="pf-overall pill" id="livePfOverall" data-state="checking">Checking…</span>
+          <h3 class="live-label">1. Show checklist</h3>
+          <span class="pf-count num" id="pfCount" aria-live="polite">Checking…</span>
+          <span class="pf-overall" id="livePfOverall" data-state="checking">Checking…</span>
           <button type="button" class="btn sm ghost" id="livePfRecheck">Re-check</button>
         </div>
+        <div class="pf-progress" role="progressbar" aria-label="Show readiness" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="pfProgress"><span class="pf-progress-fill" id="pfProgressFill"></span></div>
         <ul class="pf-grid" id="livePfList">
           <li class="pf-item" id="pfCam" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Camera</b><small id="pfCamVal">Checking…</small></div><button type="button" class="btn sm" id="pfCamFix" hidden>Turn on</button></li>
           <li class="pf-item" id="pfMic" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Microphone</b><small id="pfMicVal">Checking…</small></div><button type="button" class="btn sm" id="pfMicFix" hidden>Unmute</button></li>
           <li class="pf-item" id="pfNet" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Relay &amp; network</b><small id="pfNetVal">Measuring…</small></div></li>
           <li class="pf-item" id="pfDest" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Destinations</b><small id="pfDestVal">Checking…</small></div><button type="button" class="btn sm" id="pfDestFix" hidden>Pick platform</button></li>
+          <li class="pf-item" id="pfTitle" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Show title</b><small id="pfTitleVal">Checking…</small></div><button type="button" class="btn sm" id="pfTitleFix" hidden>Set title</button></li>
+          <li class="pf-item" id="pfWatch" data-state="checking"><i class="pf-dot" aria-hidden="true"></i><div><b>Watch page &amp; link</b><small id="pfWatchVal">Checking…</small></div><button type="button" class="btn sm" id="pfWatchFix">Copy link</button></li>
         </ul>
       </section>
       <section class="live-sec" id="liveSec" aria-label="Where to stream">
@@ -3316,6 +3411,41 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
   </form>
 </dialog>
 
+<!-- ================= POST-SHOW ANALYTICS REPORT ================= -->
+<dialog class="modal" id="analyticsDlg" aria-labelledby="anH">
+  <form method="dialog" class="modal-card glass raised an-card">
+    <button type="button" class="icon-btn sm modal-close" value="cancel" data-close aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button>
+    <div class="an-head">
+      <div>
+        <span class="eyebrow">Post-Show Report</span>
+        <h2 id="anH">Revenue &amp; engagement</h2>
+      </div>
+      <div class="an-acts">
+        <button type="button" class="btn sm ghost" id="anRefreshBtn">Refresh</button>
+        <button type="button" class="btn sm" id="anExportCsv">Export CSV</button>
+        <button type="button" class="btn sm primary" id="anExportJson">Export JSON</button>
+      </div>
+    </div>
+    <div class="an-kpis" id="anKpis" aria-live="polite">
+      <div class="an-kpi"><small>Gross revenue</small><b class="num" id="anGross">$0.00</b></div>
+      <div class="an-kpi"><small>Orders</small><b class="num" id="anOrders">0</b></div>
+      <div class="an-kpi"><small>Avg order</small><b class="num" id="anAov">$0.00</b></div>
+      <div class="an-kpi"><small>Conversion</small><b class="num" id="anConv">0%</b></div>
+      <div class="an-kpi"><small>Chat msgs</small><b class="num" id="anChat">0</b></div>
+      <div class="an-kpi"><small>Poll votes</small><b class="num" id="anVotes">0</b></div>
+    </div>
+    <div class="an-chart-wrap">
+      <div class="an-chart-head"><b>Activity timeline</b><span class="hint">Chat messages &amp; revenue buckets</span></div>
+      <div class="an-chart" id="anChart" role="img" aria-label="Show activity and revenue timeline chart"></div>
+    </div>
+    <div class="an-grid">
+      <section class="an-box"><h3>Top items</h3><ul class="an-list" id="anTopItems"></ul></section>
+      <section class="an-box"><h3>Top buyers</h3><ul class="an-list" id="anTopBuyers"></ul></section>
+      <section class="an-box"><h3>Promos used</h3><ul class="an-list" id="anPromos"></ul></section>
+    </div>
+  </form>
+</dialog>
+
 <!-- ================= RECORDING SAVED ================= -->
 <dialog class="modal" id="recDlg" aria-labelledby="recH">
   <form method="dialog" class="modal-card glass raised">
@@ -3334,8 +3464,15 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <button type="button" class="btn sm ghost" id="recChaptersDownload">Export JSON</button>
       </div>
       <div class="rec-chapters-list" id="recChaptersList"></div>
+      <div class="rec-replay-pub">
+        <input class="input sm grow" id="recReplayUrl" type="url" maxlength="400" placeholder="Optional hosted replay URL (https://…)" aria-label="Optional hosted replay video URL">
+        <button type="button" class="btn sm primary" id="recPublishReplay">Publish to Watch Page</button>
+      </div>
     </div>
-    <button type="button" class="btn lg block mc-launch-btn" id="recMagicClipsBtn">Open Post-Show Magic Clips (9:16 + Captions)</button>
+    <div class="rec-report-row">
+      <button type="button" class="btn lg grow mc-launch-btn" id="recMagicClipsBtn">Open Post-Show Magic Clips (9:16 + Captions)</button>
+      <button type="button" class="btn lg" id="recAnalyticsBtn">Show Report</button>
+    </div>
     <div class="meter" id="recDriveBar" hidden><i></i></div>
     <p class="hint num" id="recDriveNote" hidden style="margin:0"></p>
     <p class="fine" id="recFine">Saved only on this computer. Close this and the recording is discarded unless you download it or save it to Drive.</p>
@@ -3382,7 +3519,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <div class="gb-files-edit" id="gbFilesEdit"></div>
       </div>
       <div class="row between">
-        <button type="button" class="btn ghost sm" id="gbClear">Clear brief</button>
+        <button type="button" class="btn ghost sm" id="briefClear">Clear brief</button>
         <div class="row">
           <button type="button" class="btn" value="cancel" data-close>Cancel</button>
           <button type="submit" class="btn primary" id="gbSave">Save for guests</button>
@@ -3424,7 +3561,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
-<script src="/app.js?v=20261209d" type="module"></script>
-<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261209d'; tiltPreview(); startLandingPreview(); startHero3D();</script>
+<script src="/app.js?v=20261219d" type="module"></script>
+<script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261219d'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>
 </html>

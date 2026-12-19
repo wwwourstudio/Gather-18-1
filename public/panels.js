@@ -30,6 +30,120 @@ const PANEL_INFO = {
 };
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/icons.svg#i-${n}"/></svg>`;
 
+function goTab(tab, sub) {
+  const railBtn = $(`.rail-btn[data-tab="${tab}"]`);
+  if (railBtn) railBtn.click();
+  if (sub && tab === 'look') {
+    requestAnimationFrame(() => {
+      const target = $$(`.look-seg [data-look="${sub}"]`).find((x) => x.offsetParent) || $(`.look-seg [data-look="${sub}"]`);
+      target?.click();
+    });
+  } else if (sub && tab === 'show') {
+    requestAnimationFrame(() => {
+      const target = $$(`.aud-seg [data-aud="${sub}"]`).find((x) => x.offsetParent) || $(`.aud-seg [data-aud="${sub}"]`);
+      target?.click();
+    });
+  }
+}
+
+const SYNERGIES = {
+  chat: [
+    ['bar-chart-2', 'Polls', () => goTab('show', 'polls')],
+    ['sparkles', 'Ask AI', () => goTab('ai')],
+    ['scissors', 'Clips', () => goTab('highlights')],
+  ],
+  ai: [
+    ['palette', 'Overlays', () => goTab('look', 'overlays')],
+    ['bar-chart-2', 'Analytics', () => goTab('analytics')],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+  ],
+  show: [
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+    ['bar-chart-2', 'Full report', () => $('#anPanelReportBtn')?.click()],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+  ],
+  polls: [
+    ['message-square', 'Chat', () => goTab('chat')],
+    ['gamepad-2', 'Gaming', () => goTab('gaming')],
+    ['bar-chart-2', 'Analytics', () => goTab('analytics')],
+  ],
+  layouts: [
+    ['sparkles', 'Brand', () => goTab('look', 'brand')],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+  ],
+  'scene-ai': [
+    ['palette', 'Overlays', () => goTab('look', 'overlays')],
+    ['sparkles', 'AI co-host', () => goTab('ai')],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+  ],
+  brand: [
+    ['palette', 'Overlays', () => goTab('look', 'overlays')],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+  ],
+  overlays: [
+    ['palette', 'Brand', () => goTab('look', 'brand')],
+    ['scissors', 'Clips', () => goTab('highlights')],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+  ],
+  music: [
+    ['palette', 'Layouts', () => goTab('look', 'layouts')],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+    ['layout-dashboard', 'Control', () => goTab('controller')],
+  ],
+  shop: [
+    ['bar-chart-2', 'Full report', () => $('#anPanelReportBtn')?.click()],
+    ['clapperboard', 'Schedule', () => { goTab('show', 'watch'); setTimeout(() => $('#schedTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); }],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+  ],
+  gaming: [
+    ['bar-chart-2', 'Polls', () => goTab('show', 'polls')],
+    ['scissors', 'Clips', () => goTab('highlights')],
+    ['bar-chart-2', 'Analytics', () => goTab('analytics')],
+  ],
+  controller: [
+    ['palette', 'Stage', () => goTab('look', 'layouts')],
+    ['scissors', 'Clips', () => goTab('highlights')],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+  ],
+  highlights: [
+    ['clapperboard', 'Replays', () => { goTab('show', 'watch'); setTimeout(() => $('#schedTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); }],
+    ['bar-chart-2', 'Analytics', () => goTab('analytics')],
+    ['monitor-play', 'Watch page', () => $('#watchTop')?.click()],
+  ],
+  analytics: [
+    ['shopping-bag', 'Shop', () => goTab('shop')],
+    ['clapperboard', 'Schedule', () => { goTab('show', 'watch'); setTimeout(() => $('#schedTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); }],
+    ['radio', 'Checklist', () => $('#liveTop')?.click()],
+  ],
+};
+
+function addSynergies(p) {
+  const key = p.dataset.panel || '';
+  const items = SYNERGIES[key];
+  if (!items?.length || $('.panel-synergy', p)) return;
+  const body = $('.panel-body', p);
+  if (!body) return;
+  const nav = document.createElement('nav');
+  nav.className = 'panel-synergy';
+  nav.setAttribute('aria-label', 'Related studio tools');
+  const lbl = document.createElement('span');
+  lbl.className = 'ps-label';
+  lbl.textContent = 'Next';
+  nav.append(lbl);
+  for (const [ic, label, fn] of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ps-link';
+    b.innerHTML = `${icon(ic)}<span></span>`;
+    $('span', b).textContent = label;
+    b.addEventListener('click', fn);
+    nav.append(b);
+  }
+  body.append(nav);
+}
+
 function getPanelJumpTargets(p) {
   const detailsSecs = $$('details.psec', p).filter((d) => !d.parentElement.closest('details.psec'));
   const jumpSecs = $$('[data-jump]', p).filter((el) => !el.closest('details.psec'));
@@ -65,6 +179,7 @@ function upgradeHeaders() {
     // Remove static subtitles now covered by the unified header line
     const meta = $('.panel-meta', head); if (meta && !meta.id) meta.remove();
     addFinder(p, getPanelJumpTargets(p));
+    addSynergies(p);
   }
 }
 
@@ -76,6 +191,18 @@ function saveSectionState(d, open) {
   store.set('secOpen', s);
 }
 
+function syncFoldBtn(p) {
+  const btn = $('.ph-fold-btn', p);
+  if (!btn) return;
+  const details = $$('details.psec', p).filter((d) => !d.hidden);
+  if (!details.length) return;
+  const anyOpen = details.some((d) => d.open);
+  btn.textContent = anyOpen ? 'Fold all' : 'Open all';
+  btn.setAttribute('aria-label', anyOpen ? 'Collapse all sections in this panel' : 'Expand all sections in this panel');
+  btn.dataset.tip = anyOpen ? 'Collapse all sections' : 'Expand all sections';
+  btn.dataset.foldAction = anyOpen ? 'fold' : 'open';
+}
+
 function addFinder(p, secs) {
   const head = $('.panel-head', p);
   if (!head) return;
@@ -84,21 +211,48 @@ function addFinder(p, secs) {
 
   // Relocate built-in tab/filter navs (.look-seg, .aud-seg, #chatFilter) into the Shop-style horizontal scrolling bar
   const existingNav = $('.look-seg, .aud-seg, #chatFilter', p);
+  const detailsSecs = $$('details.psec', p).filter((d) => !d.parentElement.closest('details.psec'));
+  const showFind = isChat || secs.length >= 2;
+  const showFold = !isChat && detailsSecs.length >= 3;
+
+  // Panels with no searchable sections and no inline nav (e.g. Analytics) shouldn't render a dead search bar
+  if (!isChat && !showFind && !existingNav && secs.length === 0) return;
 
   const bar = document.createElement('div');
   bar.className = 'ph-tools';
+  const findRow = document.createElement('div');
+  findRow.className = 'ph-find-row';
   const find = document.createElement('label');
   find.className = 'ph-find';
   const placeholder = isChat ? 'Search messages…' : 'Find a setting';
   find.innerHTML = `${icon('search')}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" spellcheck="false">`;
-  if (!isChat) bar.append(find);
+  if (!isChat && showFind) {
+    findRow.append(find);
+    if (showFold) {
+      const foldBtn = document.createElement('button');
+      foldBtn.type = 'button';
+      foldBtn.className = 'ph-fold-btn';
+      foldBtn.addEventListener('click', () => {
+        const list = $$('details.psec', p).filter((d) => !d.hidden && !d.parentElement.closest('details.psec'));
+        const open = foldBtn.dataset.foldAction === 'open';
+        for (const d of list) {
+          delete d.dataset.autoOpened;
+          d.open = open;
+          saveSectionState(d, open);
+        }
+        syncFoldBtn(p);
+      });
+      findRow.append(foldBtn);
+    }
+    bar.append(findRow);
+  }
 
   let navRow = null;
   if (existingNav) {
     existingNav.classList.add('ph-scroll-nav');
     bar.append(existingNav);
     navRow = existingNav;
-  } else {
+  } else if (secs.length > 0) {
     const chips = document.createElement('div');
     chips.className = 'ph-chips';
     chips.setAttribute('role', 'list');
@@ -113,7 +267,7 @@ function addFinder(p, secs) {
       if (s.dataset.jump) c.dataset.jumpTarget = s.dataset.jump;
       c.onclick = () => {
         if (s.hidden && s.dataset.audGroup) p.dispatchEvent(new CustomEvent('gather:aud-jump', { bubbles: true, detail: { group: s.dataset.audGroup } }));
-        if (s.tagName === 'DETAILS' && !s.open) { toggle(s, true); saveSectionState(s, true); }
+        if (s.tagName === 'DETAILS' && !s.open) { toggle(s, true); saveSectionState(s, true); syncFoldBtn(p); }
         requestAnimationFrame(() => s.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
         s.classList.remove('ph-flash'); void s.offsetWidth;
         s.classList.add('ph-flash'); setTimeout(() => s.classList.remove('ph-flash'), 1200);
@@ -144,12 +298,13 @@ function addFinder(p, secs) {
   }
 
   head.after(bar);
+  if (showFold) syncFoldBtn(p);
 
   const empty = document.createElement('p');
   empty.className = 'ph-empty hint';
   empty.textContent = isChat ? 'No matching messages in chat.' : 'No matching settings in this panel.';
   empty.hidden = true;
-  if (!isChat) $('.panel-body', p)?.append(empty);
+  if (!isChat && showFind) $('.panel-body', p)?.append(empty);
 
   const input = $('input', find);
   if (isChat && !$('#chatSearchToggle', head)) {
@@ -189,43 +344,54 @@ function addFinder(p, secs) {
         sBtn.focus();
       }
     });
+  } else if (!isChat && showFind) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && input.value) {
+        e.preventDefault();
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+      }
+    });
   }
 
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    if (isChat) {
-      if (window.__gatherSetChatSearch) {
-        window.__gatherSetChatSearch(q);
-      } else {
-        const msgs = $$('#msgs > li.msg', p);
-        for (const m of msgs) {
-          const hit = !q || m.textContent.toLowerCase().includes(q);
-          m.classList.toggle('chat-search-hide', !hit);
+  if (showFind) {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      if (isChat) {
+        if (window.__gatherSetChatSearch) {
+          window.__gatherSetChatSearch(q);
+        } else {
+          const msgs = $$('#msgs > li.msg', p);
+          for (const m of msgs) {
+            const hit = !q || m.textContent.toLowerCase().includes(q);
+            m.classList.toggle('chat-search-hide', !hit);
+          }
+        }
+        return;
+      }
+      const liveTargets = getPanelJumpTargets(p);
+      let hits = 0;
+      for (const s of liveTargets) {
+        const hit = !q || s.textContent.toLowerCase().includes(q);
+        s.hidden = !hit;
+        if (hit) hits++;
+        if (s.tagName === 'DETAILS') {
+          if (q && hit && !s.open) { s.open = true; s.dataset.autoOpened = '1'; }
+          if (!q && s.dataset.autoOpened) { s.open = false; delete s.dataset.autoOpened; }
         }
       }
-      return;
-    }
-    const liveTargets = getPanelJumpTargets(p);
-    let hits = 0;
-    for (const s of liveTargets) {
-      const hit = !q || s.textContent.toLowerCase().includes(q);
-      s.hidden = !hit;
-      if (hit) hits++;
-      if (s.tagName === 'DETAILS') {
-        if (q && hit && !s.open) { s.open = true; s.dataset.autoOpened = '1'; }
-        if (!q && s.dataset.autoOpened) { s.open = false; delete s.dataset.autoOpened; }
+      const themes = $('#brandThemes', p);
+      if (themes) {
+        const thHit = !q || themes.textContent.toLowerCase().includes(q);
+        themes.hidden = !thHit;
+        if (thHit) hits++;
       }
-    }
-    const themes = $('#brandThemes', p);
-    if (themes) {
-      const thHit = !q || themes.textContent.toLowerCase().includes(q);
-      themes.hidden = !thHit;
-      if (thHit) hits++;
-    }
-    if (navRow && navRow.classList.contains('ph-chips')) navRow.hidden = !!q;
-    empty.hidden = !q || hits > 0;
-    if (!q && p.dataset.panel === 'show') p.dispatchEvent(new CustomEvent('gather:aud-sync', { bubbles: true }));
-  });
+      if (navRow && navRow.classList.contains('ph-chips')) navRow.hidden = !!q;
+      empty.hidden = !q || hits > 0;
+      syncFoldBtn(p);
+      if (!q && p.dataset.panel === 'show') p.dispatchEvent(new CustomEvent('gather:aud-sync', { bubbles: true }));
+    });
+  }
 }
 
 // ---------------------------------------------------------------- smooth sections that remember their state
@@ -253,7 +419,7 @@ function toggle(d, open) {
       { duration: 190, easing: 'cubic-bezier(.4,0,.2,1)' },
     );
     secAnims.set(d, a);
-    a.onfinish = () => { if (secAnims.get(d) === a) { secAnims.delete(d); d.open = false; d.classList.remove('animating'); } };
+    a.onfinish = () => { if (secAnims.get(d) === a) { secAnims.delete(d); d.open = false; d.classList.remove('animating'); const p = d.closest('.panel'); if (p) syncFoldBtn(p); } };
     a.oncancel = () => { if (secAnims.get(d) === a) { secAnims.delete(d); d.classList.remove('animating'); } };
   }
 }
@@ -270,6 +436,7 @@ function smoothSections() {
       delete d.dataset.autoOpened;
       toggle(d, open);
       saveSectionState(d, open);
+      const p = d.closest('.panel'); if (p) syncFoldBtn(p);
     });
   }
 }
@@ -526,10 +693,16 @@ export function refreshSections() {
     if (old && $('.ph-scroll-nav', old)) continue; // Panels with tab/filter nav keep their live nav intact
     const secs = getPanelJumpTargets(p);
     const expectedCount = secs.filter((s) => s.dataset.jump || $('summary b', s)?.textContent.trim()).length;
-    if (old && $$('.ph-chip', old).length === expectedCount) continue;
+    if (!old && expectedCount === 0 && p.dataset.panel !== 'chat') continue;
+    if (old && $$('.ph-chip', old).length === expectedCount) { syncFoldBtn(p); continue; }
     const q = $('.ph-tools input', p)?.value || '';
     old?.remove(); $('.ph-empty', p)?.remove();
     addFinder(p, secs);
     if (q) { const inp = $('.ph-tools input', p); if (inp) { inp.value = q; inp.dispatchEvent(new Event('input')); } }
+    // Keep synergy strip pinned at the bottom of the panel body after rebuilds
+    const syn = $('.panel-synergy', p);
+    const body = $('.panel-body', p);
+    if (syn && body) body.append(syn);
+    else addSynergies(p);
   }
 }

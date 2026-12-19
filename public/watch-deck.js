@@ -530,39 +530,208 @@ export function createStreamDeck(app) {
     const out = [];
     const ul = document.createElement('ul'); ul.className = 'wv-bag';
     const cardBag = !!info.watch?.shopCard;
-    let total = 0, sym = '$', known = true;
+    let rawSubtotal = 0, subtotalAfterItemSale = 0, sym = '$', known = true;
+
+    // Best single non-stacking discount matching lib/watch.js wcartbuy
+    const now = Date.now();
+    const activeCoupons = (Array.isArray(sh.coupons) ? sh.coupons : []).filter((c) => c.active !== false && (!c.until || c.until > now));
+    const enteredRaw = String(W.bagCoupon ?? store.get('bagCoupon', '') ?? '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+    const manualCoupon = enteredRaw ? activeCoupons.find((c) => c.code === enteredRaw) : null;
+    const eligibleManual = manualCoupon && count >= (manualCoupon.minItems || 1) ? manualCoupon : null;
+    const bestEligibleCoupon = activeCoupons
+      .filter((c) => count >= (c.minItems || 1))
+      .sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0))[0] || null;
+    const chosenCoupon = eligibleManual && (Number(eligibleManual.pct) || 0) >= (Number(bestEligibleCoupon?.pct) || 0)
+      ? eligibleManual
+      : bestEligibleCoupon;
+    const bundleEligible = sh.bundle?.active && count >= (sh.bundle.minQty || 2) ? sh.bundle : null;
+    const couponPct = chosenCoupon ? Number(chosenCoupon.pct) || 0 : 0;
+    const bundlePct = bundleEligible ? Number(bundleEligible.pct) || 0 : 0;
+    const orderPct = Math.max(couponPct, bundlePct);
+    const appliedPromo = orderPct > 0
+      ? (couponPct >= bundlePct && chosenCoupon
+        ? { kind: 'coupon', code: chosenCoupon.code, pct: couponPct, auto: !eligibleManual }
+        : { kind: 'bundle', label: bundleEligible.label || 'Bundle & save', pct: bundlePct, auto: true })
+      : null;
+
+    let finalTotal = 0;
     replaceKids(ul, ...bag.map((x) => {
       const p = items.find((q) => q.id === x.id);
-      const unit = parsePrice(salePriceOf(p, sale) || p.price);
-      if (Number.isFinite(unit)) { total += unit * x.qty; sym = priceSym(p.price); } else known = false;
+      const baseUnit = parsePrice(p.price);
+      const itemPct = sale && sale.id === p.id ? Number(sale.pct) || 0 : 0;
+      const effPct = Math.max(itemPct, orderPct);
+      if (Number.isFinite(baseUnit)) {
+        rawSubtotal += baseUnit * x.qty;
+        const saleUnit = parsePrice(salePriceOf(p, sale) || p.price);
+        subtotalAfterItemSale += (Number.isFinite(saleUnit) ? saleUnit : baseUnit) * x.qty;
+        const discountedUnit = Math.max(0.5, Math.round(baseUnit * (1 - effPct / 100) * 100) / 100);
+        finalTotal += (cardBag || effPct > 0 ? discountedUnit : baseUnit) * x.qty;
+        sym = priceSym(p.price);
+      } else known = false;
       const li = document.createElement('li');
       const tx = document.createElement('div'); tx.className = 'wv-bag-t';
+      const stockVal = p.stock != null && p.stock !== '' ? Math.max(0, Math.round(Number(p.stock) || 0)) : null;
       tx.append(Object.assign(document.createElement('b'), { textContent: p.title }), priceEl(p, sale, 'wv-look-price'));
+      if (stockVal != null && stockVal <= 5) {
+        const sb = document.createElement('span');
+        sb.className = 'wv-bag-stock' + (stockVal === 0 ? ' out' : '');
+        sb.textContent = stockVal === 0 ? 'Sold out' : `Only ${stockVal} left!`;
+        tx.append(sb);
+      }
       const q = document.createElement('div'); q.className = 'wv-qty';
       const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', `One fewer ${p.title}`);
       minus.onclick = () => { const b = getBag(); const it = b.find((y) => y.id === p.id); if (it) { it.qty -= 1; setBag(b.filter((y) => y.qty > 0)); } };
+      const maxQty = stockVal != null ? Math.max(1, Math.min(9, stockVal)) : 9;
       const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', `One more ${p.title}`);
-      plus.onclick = () => { const b = getBag(); const it = b.find((y) => y.id === p.id); if (it) { it.qty = Math.min(9, it.qty + 1); setBag(b); } };
+      if (stockVal != null && x.qty >= stockVal) plus.disabled = true;
+      plus.onclick = () => {
+        const b = getBag();
+        const it = b.find((y) => y.id === p.id);
+        if (it) {
+          if (stockVal != null && it.qty >= stockVal) return toast(`Only ${stockVal} left in stock.`, true);
+          it.qty = Math.min(maxQty, it.qty + 1);
+          setBag(b);
+        }
+      };
       q.append(minus, Object.assign(document.createElement('span'), { className: 'num', textContent: String(x.qty) }), plus);
       li.append(skuThumb(p), tx, q, ...(cardBag ? [] : [buyLink(p, sale, 'Checkout', 'btn sm primary')]));
       return li;
     }));
     out.push(ul);
 
+    // One-click upsell: suggest 1 in-stock product not yet in bag (preferring one that unlocks bundle/coupon threshold)
+    const inBagIds = new Set(bag.map((x) => x.id));
+    const upsellCand = items.find((p) => !inBagIds.has(p.id) && (p.stock == null || p.stock === '' || Number(p.stock) > 0));
+    if (upsellCand) {
+      const up = document.createElement('div');
+      up.className = 'wv-bag-upsell';
+      up.id = 'wBagUpsell';
+      const upTxt = document.createElement('div');
+      upTxt.className = 'grow';
+      const needBundle = sh.bundle?.active && count < (sh.bundle.minQty || 2);
+      const kicker = document.createElement('span');
+      kicker.className = 'wv-bag-upsell-k';
+      kicker.textContent = needBundle ? `Unlock ${sh.bundle.pct}% off bundle` : 'Pair it with';
+      const uTitle = document.createElement('b');
+      uTitle.textContent = upsellCand.title;
+      const uPrice = document.createElement('small');
+      uPrice.textContent = upsellCand.price || '';
+      upTxt.append(kicker, uTitle, uPrice);
+      const addUp = document.createElement('button');
+      addUp.type = 'button';
+      addUp.className = 'btn sm primary';
+      addUp.id = 'wBagUpsellAdd';
+      addUp.textContent = 'Add';
+      addUp.onclick = () => {
+        const b = getBag();
+        const existing = b.find((y) => y.id === upsellCand.id);
+        if (existing) existing.qty = Math.min(9, existing.qty + 1);
+        else b.push({ id: upsellCand.id, qty: 1 });
+        setBag(b);
+        toast(`Added ${upsellCand.title} to your bag.`);
+      };
+      up.append(skuThumb(upsellCand), upTxt, addUp);
+      out.push(up);
+    }
+
+    // Coupon input + auto-best-deal status
+    if (activeCoupons.length || sh.bundle?.active || enteredRaw) {
+      const cpBox = document.createElement('div');
+      cpBox.className = 'wv-bag-coupon';
+      const row = document.createElement('div');
+      row.className = 'wv-bag-coupon-row';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = 'wBagCouponIn';
+      inp.className = 'input sm';
+      inp.maxLength = 20;
+      inp.placeholder = 'Coupon code';
+      inp.setAttribute('aria-label', 'Coupon code');
+      inp.value = enteredRaw;
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.id = 'wBagCouponApply';
+      applyBtn.className = 'btn sm';
+      applyBtn.textContent = 'Apply';
+      const submitCoupon = () => {
+        const nextCode = inp.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+        W.bagCoupon = nextCode;
+        store.set('bagCoupon', nextCode);
+        if (nextCode) {
+          const hit = activeCoupons.find((c) => c.code === nextCode);
+          if (!hit) toast(`Code ${nextCode} isn’t active right now.`, true);
+          else if (count < (hit.minItems || 1)) toast(`Add ${hit.minItems - count} more item${hit.minItems - count === 1 ? '' : 's'} to use ${nextCode}.`, true);
+          else toast(`Best deal check updated with ${nextCode}.`);
+        }
+        renderBagDrawer();
+      };
+      applyBtn.onclick = submitCoupon;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submitCoupon(); } };
+      row.append(inp, applyBtn);
+      if (enteredRaw) {
+        const clrCp = document.createElement('button');
+        clrCp.type = 'button';
+        clrCp.className = 'btn sm ghost';
+        clrCp.id = 'wBagCouponClear';
+        clrCp.textContent = 'Clear';
+        clrCp.onclick = () => { W.bagCoupon = ''; store.set('bagCoupon', ''); renderBagDrawer(); };
+        row.append(clrCp);
+      }
+      cpBox.append(row);
+
+      const hint = document.createElement('div');
+      hint.className = 'wv-bag-promo-hint';
+      hint.id = 'wBagPromoHint';
+      hint.setAttribute('aria-live', 'polite');
+      if (appliedPromo) {
+        hint.classList.add('on');
+        hint.textContent = appliedPromo.kind === 'coupon'
+          ? `${appliedPromo.auto ? 'Best deal auto-applied' : 'Coupon applied'}: ${appliedPromo.code} (${appliedPromo.pct}% off)`
+          : `Best deal auto-applied: ${appliedPromo.label} (${appliedPromo.pct}% off)`;
+      } else if (manualCoupon && count < (manualCoupon.minItems || 1)) {
+        hint.textContent = `Add ${(manualCoupon.minItems || 1) - count} more item to unlock ${manualCoupon.code} (${manualCoupon.pct}% off).`;
+      } else if (enteredRaw && !manualCoupon) {
+        hint.classList.add('err');
+        hint.textContent = `Coupon “${enteredRaw}” is invalid or expired.`;
+      } else if (sh.bundle?.active && count < (sh.bundle.minQty || 2)) {
+        const need = (sh.bundle.minQty || 2) - count;
+        hint.textContent = `Add ${need} more item${need === 1 ? '' : 's'} to unlock ${sh.bundle.pct}% off bundle deal.`;
+      }
+      if (hint.textContent) cpBox.append(hint);
+      out.push(cpBox);
+    }
+
+    const totalRounded = Math.round(finalTotal * 100) / 100;
+    const rawRounded = Math.round(rawSubtotal * 100) / 100;
+    const savings = Math.max(0, Math.round((rawRounded - totalRounded) * 100) / 100);
+    if (known && savings > 0) {
+      const subRow = document.createElement('div'); subRow.className = 'wv-bag-subrow';
+      subRow.append(Object.assign(document.createElement('span'), { textContent: 'Subtotal' }), Object.assign(document.createElement('span'), { className: 'num', textContent: fmtPrice(rawRounded, sym) }));
+      const saveRow = document.createElement('div'); saveRow.className = 'wv-bag-subrow save';
+      saveRow.append(Object.assign(document.createElement('span'), { textContent: appliedPromo ? (appliedPromo.kind === 'coupon' ? `Savings (${appliedPromo.code})` : `Savings (${appliedPromo.label})`) : 'Flash sale savings' }), Object.assign(document.createElement('span'), { className: 'num', textContent: `−${fmtPrice(savings, sym)}` }));
+      out.push(subRow, saveRow);
+    }
+
     const sum = document.createElement('div'); sum.className = 'wv-bag-sum';
     sum.append(
       Object.assign(document.createElement('span'), { textContent: `${count} item${count === 1 ? '' : 's'}` }),
-      Object.assign(document.createElement('b'), { className: 'num', textContent: known ? fmtPrice(Math.round(total * 100) / 100, sym) : '' })
+      Object.assign(document.createElement('b'), { className: 'num', id: 'wBagTotal', textContent: known ? fmtPrice(totalRounded, sym) : '' })
     );
     out.push(sum);
 
+    const passCode = appliedPromo?.kind === 'coupon' ? appliedPromo.code : '';
+    const hasSoldOut = bag.some((x) => {
+      const p = items.find((q) => q.id === x.id);
+      return p && p.stock != null && p.stock !== '' && Number(p.stock) === 0;
+    });
     if (cardBag) {
       const pay = document.createElement('button'); pay.type = 'button'; pay.className = 'btn primary block wv-bag-pay'; pay.id = 'wBagPay';
-      pay.textContent = known ? `Pay ${fmtPrice(Math.round(total * 100) / 100, sym)} · Express Checkout` : 'Pay for the bag';
-      pay.onclick = () => { openBagDrawer(false); checkoutBag(bag, total, () => setBag([])); };
-      out.push(pay, Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: 'Card, Apple Pay or Google Pay right here. Sale prices are applied automatically.' }));
+      pay.disabled = hasSoldOut;
+      pay.textContent = hasSoldOut ? 'Remove sold-out item to checkout' : known ? `Pay ${fmtPrice(totalRounded, sym)} · Express Checkout` : 'Pay for the bag';
+      pay.onclick = () => { openBagDrawer(false); checkoutBag(bag, totalRounded, () => { setBag([]); W.bagCoupon = ''; store.set('bagCoupon', ''); }, passCode); };
+      out.push(pay, Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: 'Card, Apple Pay or Google Pay right here. Best eligible discount is enforced at checkout.' }));
     } else {
-      out.push(Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: `Checkout opens ${sh.store || 'the seller’s store'}${sale?.code ? ` with code ${sale.code} copied` : ''}.` }));
+      out.push(Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: `Checkout opens ${sh.store || 'the seller’s store'}${passCode ? ` with code ${passCode}` : sale?.code ? ` with code ${sale.code} copied` : ''}.` }));
     }
 
     const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn sm ghost'; clr.textContent = 'Clear bag';
@@ -986,6 +1155,8 @@ export function createStreamDeck(app) {
     const rig = $('#wArenaRig');
     if (rig) rig.hidden = true; // Now showcased cleanly in the 3-card Command Deck (#wGmRigCard)
   }
+
+  bindBagUi();
 
   return {
     MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf,
