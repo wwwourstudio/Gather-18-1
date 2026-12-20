@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'out');
-const ALL = ['security', 'verify', 'vclient', 'seat', 'ledger', 'sellvoice', 'auctioneer', 'commerce', 'formats', 'groupbuy', 'drops', 'pricegame', 'auction', 'popchat', 'hand', 'sam', 'clips', 'creator-ai', 'v16-suite', 'v17-suite', 'v18-suite', 'v19-suite', 'fxfollow', 'handle', 'v5', 'journey', 'watch', 'pay', 'store', 'voice', 'ai', 'acct', 'turn', 'live', 'livebuiltin', 'e2e', 'feat', 'mod', 'twitch', 'round', 'round4', 'round5', 'round6', 'google', 'subs', 'gaming', 'shaders'];
+const ALL = ['security', 'verify', 'vclient', 'seat', 'ledger', 'sellvoice', 'auctioneer', 'commerce', 'formats', 'groupbuy', 'drops', 'pricegame', 'auction', 'popchat', 'hand', 'sam', 'clips', 'creator-ai', 'v16-suite', 'v17-suite', 'v18-suite', 'v19-suite', 'fxfollow', 'handle', 'v5', 'journey', 'watch', 'pay', 'store', 'voice', 'ai', 'acct', 'turn', 'live', 'livebuiltin', 'e2e', 'feat', 'mod', 'twitch', 'round', 'round4', 'round5', 'round6', 'google', 'subs', 'gaming', 'shaders', 'panels'];
 const NOISE = /irc-ws\.chat\.twitch\.tv|tunnel via proxy|ERR_TUNNEL|ERR_PROXY|gis is not defined|status of 403|\[GSI_LOGGER\]/; // Google rejects the stand-in client ID, or the sandbox blocks its frame
 const pick = process.argv.slice(2).filter((a) => ALL.includes(a));
 const suites = pick.length ? pick : ALL;

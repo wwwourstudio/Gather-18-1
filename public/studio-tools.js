@@ -308,7 +308,8 @@ function initBrandRedesign(api) {
   }
 
   // D. Upgrade Banners & Titles: Crisp Live Lower-Third Preview + 2x2 Motion & Alert Style Cards (zero smushing!)
-  const bannerSec = $('details[data-sec="banners"] .psec-body', brandPanel);
+  // Banner look (live preview, motion, alert style) sits with the banner text in Stage → Banners & ticker.
+  const bannerSec = $('details[data-sec="stage"] .psec-body') || $('details[data-sec="banners"] .psec-body', brandPanel);
   if (bannerSec && !$('#bannerLivePrev')) {
     const extra = document.createElement('div');
     extra.id = 'bannerLivePrev';
@@ -389,7 +390,7 @@ function initBrandRedesign(api) {
         syncBannerUI({ ...api.getBrand?.(), alertStyle: b.dataset.as });
       };
     });
-    $('#animPreview', brandPanel)?.addEventListener('click', () => {
+    $('#animPreview')?.addEventListener('click', () => {
       replayBannerAnim(api.getBrand?.()?.motion || 'cinematic');
     });
     syncBannerUI(api.getBrand?.());
@@ -1497,6 +1498,30 @@ function initAiWorkflowUpgrade(api) {
   if (quick) quick.after(tools);
   else aiBody.prepend(tools);
 
+  // One AI Director. Control already had "AI Director & Workflow" (the live layout pick); the auto-switch toggles and
+  // framing buttons used to sit in a second "AI Director" here. They move into Control's deck (same elements, same
+  // ids, same handlers) and this panel keeps a one-line jump to it, so nothing is lost and nothing is in two places.
+  const dirSec = $('details[data-sec="ai-director"]', tools);
+  const ctrlDeckBody = $('#ctrlAiDeck .psec-body') || $('#ctrlAiDeck');
+  if (dirSec && ctrlDeckBody) {
+    const auto = document.createElement('div');
+    auto.className = 'form ctrl-ai-auto';
+    auto.append(...$('.psec-body', dirSec).childNodes);
+    ctrlDeckBody.append(auto);
+    const jump = document.createElement('div');
+    jump.className = 'ai-dir-jump';
+    jump.innerHTML = '<span><b>AI Director</b><small>auto speaker spotlight, scoreboard &amp; framing</small></span><button type="button" class="btn sm" id="aiDirJump">Open in Control</button>';
+    dirSec.replaceWith(jump);
+    $('#aiDirJump', jump).addEventListener('click', () => {
+      $('.rail-btn[data-tab="controller"]')?.click();
+      requestAnimationFrame(() => {
+        const deck = $('#ctrlAiDeck');
+        if (deck && deck.tagName === 'DETAILS') deck.open = true;
+        deck?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    });
+  }
+
   function buildSceneFromPrompt(text) {
     if (!api.isHost()) return api.toast('Ask the host to change the stage layout.', { err: true });
     const p = String(text || '').toLowerCase();
@@ -1526,29 +1551,47 @@ function initAiWorkflowUpgrade(api) {
     api.toast('Scene built on stage — drag any element or press arrow keys to fine-tune.');
   }
 
-  $('#aiSceneGo', tools).onclick = () => {
-    const v = $('#aiScenePrompt', tools).value.trim();
-    if (!v) return api.toast('Describe the scene you want first.');
-    buildSceneFromPrompt(v);
-  };
-  $$('.ai-scene-chips .as-chip', tools).forEach((b) => {
-    b.onclick = () => { $('#aiScenePrompt', tools).value = b.dataset.sp; buildSceneFromPrompt(b.dataset.sp); };
-  });
+  // One AI Scene Builder. The AI panel already has the Gemini builder (#aiSceneBuilderSec, server "scene-build");
+  // this file used to add a second "AI Scene Builder" that matched keywords offline. Its presets join the Gemini
+  // builder, and the keyword builder becomes that builder's fallback when Gemini is unavailable (creator-ai.js).
+  window.__gatherQuickScene = (text) => buildSceneFromPrompt(String(text || '').toLowerCase());
+  const geminiBuilder = $('#aiSceneBuilderSec');
+  const quickSec = $('details[data-sec="ai-scene"]', tools);
+  if (geminiBuilder && quickSec) {
+    const presets = $('#sceneBuildPresets');
+    for (const c of $$('.as-chip', quickSec)) {
+      if (presets && ![...presets.children].some((x) => x.dataset.sbPreset === c.dataset.sp)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn sm ghost'; b.dataset.sbPreset = c.dataset.sp; b.textContent = c.textContent;
+        presets.append(b);
+      }
+    }
+    quickSec.remove();
+  } else {
+    $('#aiSceneGo', tools)?.addEventListener('click', () => {
+      const v = $('#aiScenePrompt', tools).value.trim();
+      if (!v) return api.toast('Describe the scene you want first.');
+      buildSceneFromPrompt(v);
+    });
+    $$('.ai-scene-chips .as-chip', tools).forEach((b) => {
+      b.onclick = () => { $('#aiScenePrompt', tools).value = b.dataset.sp; buildSceneFromPrompt(b.dataset.sp); };
+    });
+  }
 
   // AI Director hooks exposed globally for app.js speech/score loop
   window.__gatherDirector = { activeSpeaker: false, autoSettleScore: true, productCloseup: false };
-  $('#dirSpeaker', tools).onchange = (e) => {
+  $('#dirSpeaker').onchange = (e) => {
     window.__gatherDirector.activeSpeaker = e.target.checked;
     api.toast(e.target.checked ? 'AI Director: active speaker spotlight enabled.' : 'AI Director spotlight paused.');
   };
-  $('#dirScore', tools).onchange = (e) => { window.__gatherDirector.autoSettleScore = e.target.checked; };
-  $('#dirCloseup', tools).onclick = () => {
+  $('#dirScore').onchange = (e) => { window.__gatherDirector.autoSettleScore = e.target.checked; };
+  $('#dirCloseup').onclick = () => {
     if (!api.isHost()) return;
     window.__gatherDirector.productCloseup = true;
     api.setStage({ layout: 'solo' });
     api.toast('AI Director: switched to full product close-up.');
   };
-  $('#dirReset', tools).onclick = () => {
+  $('#dirReset').onclick = () => {
     if (!api.isHost()) return;
     window.__gatherDirector.productCloseup = false;
     api.setStage({ layout: 'split' });
