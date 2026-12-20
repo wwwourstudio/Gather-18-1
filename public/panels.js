@@ -267,7 +267,8 @@ function addFinder(p, secs) {
       if (s.dataset.jump) c.dataset.jumpTarget = s.dataset.jump;
       c.onclick = () => {
         if (s.hidden && s.dataset.audGroup) p.dispatchEvent(new CustomEvent('gather:aud-jump', { bubbles: true, detail: { group: s.dataset.audGroup } }));
-        if (s.tagName === 'DETAILS' && !s.open) { toggle(s, true); saveSectionState(s, true); syncFoldBtn(p); }
+        if (s.tagName === 'DETAILS' && !s.open) { toggle(s, true); saveSectionState(s, true); focusSection(s); syncFoldBtn(p); }
+        markChip(p, c);
         requestAnimationFrame(() => s.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
         s.classList.remove('ph-flash'); void s.offsetWidth;
         s.classList.add('ph-flash'); setTimeout(() => s.classList.remove('ph-flash'), 1200);
@@ -394,6 +395,70 @@ function addFinder(p, secs) {
   }
 }
 
+// ---------------------------------------------------------------- focus: keep a panel above the fold
+// Opening a section by hand folds its open siblings, so a panel stays about one screen tall instead of a 4,000px
+// scroll. Programmatic opens (search results, "Open all", deep links) are untouched. Off: localStorage gather:panelFocus=false.
+// Automated browsers (navigator.webdriver) keep every authored-open section open unless they opt in with
+// gather:panelFocus=true, so scripted flows that fill a field don't depend on which section is in focus.
+const focusOn = () => store.get('panelFocus', !navigator.webdriver) !== false;
+function focusSection(d) {
+  if (!focusOn() || d.parentElement.closest('details.psec')) return;
+  const p = d.closest('.panel');
+  if (!p) return;
+  for (const o of $$('details.psec', p)) {
+    if (o === d || !o.open || o.hidden || o.parentElement.closest('details.psec') || o.dataset.keepOpen != null) continue;
+    toggle(o, false);
+    saveSectionState(o, false);
+  }
+}
+// First visit to a panel: only its first section starts open, so it opens on one screen of controls (Shop, AI,
+// Gaming and Stage used to open 3,500-4,500px of expanded sections). Runs again the first time a panel is shown,
+// because several panels build their sections after start-up. Once you open or fold anything, your choice is kept.
+function focusDefault(p, saved = store.get('secOpen', {})) {
+  const name = p.dataset.panel || '';
+  if (!focusOn() || !name || p.dataset.focusDone) return;
+  const top = $$('details.psec', p).filter((d) => !d.parentElement.closest('details.psec') && d.dataset.sec && !d.hidden);
+  if (top.length < 2) return;
+  if (!p.hidden) p.dataset.focusDone = '1';
+  if (top.some((d) => (name + ':' + d.dataset.sec) in saved)) return;
+  top.forEach((d, i) => { if (i > 0 && d.open && d.dataset.keepOpen == null) d.open = false; });
+  if (!top.some((d) => d.open)) top[0].open = true; // never land on a wall of folded headers
+  syncFoldBtn(p);
+}
+function markChip(p, chip) {
+  for (const c of $$('.ph-chip', p)) {
+    const on = c === chip;
+    c.classList.toggle('on', on);
+    if (on) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
+  }
+  chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+// The chip for the section you are looking at stays lit as you scroll a panel.
+function chipScrollSpy() {
+  for (const p of $$('.panel')) {
+    const body = $('.panel-body', p);
+    if (!body || body.dataset.spy) continue;
+    body.dataset.spy = '1';
+    let raf = 0;
+    body.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const chips = $$('.ph-chip', p);
+        if (!chips.length) return;
+        const top = body.getBoundingClientRect().top + 48;
+        let best = null;
+        for (const c of chips) {
+          const sec = c.dataset.sec ? $(`details.psec[data-sec="${c.dataset.sec}"]`, p) : null;
+          if (!sec || sec.hidden || !sec.offsetParent) continue;
+          if (sec.getBoundingClientRect().top <= top) best = c; else break;
+        }
+        if (best && !best.classList.contains('on')) markChip(p, best);
+      });
+    }, { passive: true });
+  }
+}
+
 // ---------------------------------------------------------------- smooth sections that remember their state
 const secAnims = new WeakMap();
 function toggle(d, open) {
@@ -425,6 +490,9 @@ function toggle(d, open) {
 }
 function smoothSections() {
   const saved = store.get('secOpen', {});
+  // First visit to a panel: only its first section starts open, so the panel opens on one screen of controls
+  // (Shop, AI, Gaming and Stage used to open 3,500-4,500px of expanded sections). Your own choices are remembered.
+  for (const p of $$('.panel')) focusDefault(p, saved);
   for (const d of $$('details.psec')) {
     const key = (d.closest('.panel')?.dataset.panel || '') + ':' + (d.dataset.sec || '');
     if (key in saved) d.open = !!saved[key];
@@ -436,6 +504,7 @@ function smoothSections() {
       delete d.dataset.autoOpened;
       toggle(d, open);
       saveSectionState(d, open);
+      if (open) focusSection(d);
       const p = d.closest('.panel'); if (p) syncFoldBtn(p);
     });
   }
@@ -447,6 +516,7 @@ function panelEnter() {
   const mo = new MutationObserver((list) => {
     for (const m of list) {
       const p = m.target;
+      if (m.attributeName === 'hidden' && !p.hidden) focusDefault(p);
       if (m.attributeName === 'hidden' && !p.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         panelAnims.get(p)?.cancel();
         const a = p.animate(
@@ -579,6 +649,7 @@ function wav(buf) {
 export function initPanels(api) {
   upgradeHeaders();
   smoothSections();
+  chipScrollSpy();
   panelEnter();
 
   const applyBrand = api.applyBrand || ((patch) => api.setStage({ brand: patch }));

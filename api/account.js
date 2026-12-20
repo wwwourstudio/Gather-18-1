@@ -12,8 +12,7 @@ function originOf(req) {
 
 /** The caller's address. On Vercel the platform sets these headers itself; elsewhere it's the socket's address. */
 function ipOf(req) {
-  const h = req.headers || {};
-  return String(h['x-vercel-forwarded-for'] || h['x-real-ip'] || (process.env.VERCEL ? String(h['x-forwarded-for'] || '').split(',')[0] : '') || req.socket?.remoteAddress || '').trim().slice(0, 64);
+  return require('../lib/client-ip').clientIp(req);
 }
 
 async function route(action, body, ctx) {

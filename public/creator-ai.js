@@ -339,6 +339,14 @@ export function initCreatorAI(api) {
       });
       return data;
     } catch (e) {
+      // No Gemini (no key, offline, quota): build a quick layout from the words instead of leaving the host stuck.
+      if (typeof window.__gatherQuickScene === 'function') {
+        try {
+          window.__gatherQuickScene(promptText);
+          setSbStatus('Gemini was unavailable, so a quick layout was built from your words. Drag anything to fine-tune.', 'is-active');
+          return { fallback: true };
+        } catch {}
+      }
       setSbStatus(e?.message || 'Scene build failed.', 'is-err');
       toast?.(e?.message || 'Could not build scene.', { err: true });
       return null;

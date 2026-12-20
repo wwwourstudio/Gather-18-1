@@ -303,6 +303,8 @@ body.pre .top.glass {
 .up-item { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-md); background: var(--fill); border: 1px solid var(--glass-border); min-width: 0; }
 .up-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
 .up-top b { font-size: var(--fs-13); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--glass-border); }
+.up-edit { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--glass-border); }
 .up-meta { margin: 0; font-size: var(--fs-12); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .up-item .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .up-tools { display: flex; align-items: center; gap: 4px; flex: none; }

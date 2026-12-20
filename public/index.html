@@ -68,6 +68,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="/tokens.css?v=20261219d">
 <link rel="stylesheet" href="/ui.css?v=20261219d">
 <link rel="stylesheet" href="/style.css?v=20261219d">
+<link rel="stylesheet" href="/panels.css?v=20261220a">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -180,7 +181,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <div class="land-copy">
           <span class="land-eyebrow" aria-hidden="true"><i class="land-eyebrow-dot"></i><b>Live in your browser</b><span>Up to 6 on stage · AI producer · Multistream</span></span>
           <h1><span class="lh-line">Your show, live</span><span class="lh-line land-h1-grad">from the browser.</span></h1>
-          <p class="land-sub"><span class="ls-wide">Guests, scenes, an AI producer and a live chat that pays.<br>Stream everywhere at once. Free, nothing to install.</span><span class="ls-short"><span>Guests, scenes, an AI producer, paid chat.</span><span>Stream everywhere. Free, nothing to install.</span></span></p>
+          <p class="land-sub"><span class="ls-wide">Guests, scenes, an AI producer and a live chat that pays.<br>Stream everywhere at once. Free, nothing to install.</span><span class="ls-short"><span>Guests, scenes, an AI producer, paid chat.</span> <span>Stream everywhere. Free, nothing to install.</span></span></p>
           <div class="land-cta">
             <button class="btn primary lg" id="enterStage"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-video"/></svg><span>Go Live Now</span></button>
             <form class="land-join" id="landJoin" autocomplete="off">
@@ -1440,16 +1441,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="namesChk" checked><span>Show display names</span></label>
 
-          </div></details><details class="psec" data-sec="banners" open><summary><b>Banners &amp; titles</b><span class="hint">style of on-screen titles</span></summary><div class="psec-body">
-          <div class="fld"><span>Banner style</span>
-            <div class="seg block" id="bannerStyleSeg"><button type="button" data-bs="classic">Classic</button><button type="button" data-bs="glass">Glass</button><button type="button" data-bs="bold">Bold</button><button type="button" data-bs="minimal">Minimal</button></div>
-          </div>
-          <div class="row2">
-            <label class="fld"><span>Animation</span>
-              <select id="animSel"><option value="slide">Slide in</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="type">Typewriter</option></select>
-            </label>
-            <div class="fld"><span>&nbsp;</span><button type="button" class="btn" id="animPreview">Play it again</button></div>
-          </div>
+          </div></details><details class="psec" data-sec="banners" open><summary><b>Show title</b><span class="hint">header &amp; watch page</span></summary><div class="psec-body">
           <label class="fld"><span>Show title <em>shown in the header and on your watch page</em></span><input id="titleInput" maxlength="60" placeholder="The conversation studio"></label>
 
           </div></details><details class="psec" data-sec="panels" open><summary><b>Panels &amp; cards</b><span class="hint">glass or solid surfaces</span></summary><div class="psec-body">
@@ -1483,7 +1475,18 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="stage" open><summary><b>Banner &amp; ticker</b><span class="hint">text across the stage</span></summary><div class="psec-body">
+          <details class="psec" data-sec="stage" open><summary><b>Banners &amp; ticker</b><span class="hint">text across the stage</span></summary><div class="psec-body">
+          <!-- merged from Brand → "Banners & titles": one place for what a banner says and how it looks -->
+          <div class="fld"><span>Banner style</span>
+            <div class="seg block" id="bannerStyleSeg"><button type="button" data-bs="classic">Classic</button><button type="button" data-bs="glass">Glass</button><button type="button" data-bs="bold">Bold</button><button type="button" data-bs="minimal">Minimal</button></div>
+          </div>
+          <div class="row2">
+            <label class="fld"><span>Animation</span>
+              <select id="animSel"><option value="slide">Slide in</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="type">Typewriter</option></select>
+            </label>
+            <div class="fld"><span>&nbsp;</span><button type="button" class="btn" id="animPreview">Play it again</button></div>
+          </div>
+
             <label class="fld"><span>Banner text</span><textarea id="bannerText" rows="3" maxlength="120">Welcome to the conversation</textarea></label>
             <label class="fld"><span>Second line <em>optional</em></span><input id="bannerSub" maxlength="120" placeholder="Episode 12 · Live from the studio"></label>
             <div class="row">

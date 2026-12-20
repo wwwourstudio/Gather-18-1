@@ -1351,7 +1351,10 @@ async function onServer(m) {
             return n;
           })).then((notices) => { if (S.host === S.id) setStage({ notices }); });
         }
-        if (S.pendingStream?.id) acctApi('streamStart', { id: S.pendingStream.id }).catch(() => {});
+        if (S.pendingStream?.id) {
+          acctApi('streamStart', { id: S.pendingStream.id }).catch(() => {});
+          S.liveStreamId = S.pendingStream.id; // ended when the host leaves, so the schedule never shows a stale "live"
+        }
         S.pendingStream = null;
       }
       S.local.autoMuted = false;
@@ -7198,6 +7201,8 @@ function leave(why) {
   stopLocalIso();
   if (screenRec) { try { screenRec.recorder.stop(); } catch {} }
   if (S.live) stopLive();
+  if (why === 'left' && S.liveStreamId && S.host === S.id) acctApi('streamEnd', { id: S.liveStreamId }).catch(() => {});
+  S.liveStreamId = null;
   studioRt?.close?.(); studioRt = null;
   try { localStorage.removeItem('gather:studioAuth:' + oldCode); } catch {}
   beaconLeave(why);
@@ -9366,7 +9371,7 @@ S.callin = typeof location?.pathname === 'string' && location.pathname.startsWit
 }
 window.__gather = S; // handy for debugging in the console
 window.__gatherAudience = audience; // super chats, bounties, queue & shop, for the console and tests
-window.__gatherCreateSfu = createSfuClient;
+window.__gatherCreateSfu = (opts = {}) => createSfuClient({ roomCode: S.studio, token: () => S.wsToken, ...opts });
 window.__acct = acct;
 window.__cap = cap;
 $('#liveOffRec').onclick = () => { $('#liveDlg').close(); if (!S.rec) toggleRecord(); };

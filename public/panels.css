@@ -1,0 +1,240 @@
+/* ============================================================================================================
+   Studio side panels — one design system.
+   Loaded after style.css. Every panel behind the studio rail (Chat, Stage, Clips, Analytics, Gaming, Audience, Shop,
+   AI, Control) and the popped-out Control window share exactly these surfaces:
+
+     panel       --pn-bg      opaque, so the stage's colours never tint the panel (they used to bleed through glass)
+     section     --pn-sec     every collapsible <details class="psec"> and Clips' .hl-section
+     card        --pn-card    every tile, stat, list row and box inside a section
+     tone card   --pn-card + a 3px accent rail on the left (super chats, ticker, AI picks, scores, house AI)
+
+   Radii: section 12px, card 8px, chips and pills full. Type: 11px floor, 12px body, 13px section titles, 14px panel
+   titles. Specificity: #side (and .ctrl-float-win) + !important, because style.css's older layers use !important.
+   ============================================================================================================ */
+
+:root {
+  --pn-bg: var(--surface);
+  --pn-sec: var(--surface-2);
+  --pn-card: color-mix(in srgb, var(--ink) 4%, var(--surface-2));
+  --pn-card-hover: color-mix(in srgb, var(--ink) 7%, var(--surface-2));
+  --pn-line: var(--line);
+  --pn-line-strong: var(--line-2);
+  --pn-r-sec: var(--r-lg);
+  --pn-r-card: var(--r-md);
+  --pn-pad-card: 8px 10px;
+  --tone-amber: #fbbf24;
+  --tone-cyan: #22d3ee;
+  --tone-indigo: #818cf8;
+  --tone-green: var(--ok);
+  --tone-blue: var(--accent);
+}
+
+/* ---- panel shell: opaque, one header, one tool bar ---------------------------------------------------------- */
+#side.side,
+nav.rail.glass {
+  background: var(--pn-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-image: none !important;
+}
+#side .panel { background: transparent !important; }
+#side .panel > .panel-head,
+#side .panel > .panel-head.ph2 {
+  background: var(--pn-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  min-height: 56px;
+  padding: 10px 14px !important;
+  border-bottom: 1px solid var(--pn-line) !important;
+}
+#side .panel-head .ph-title h2,
+#side .panel-head .ph-title #aiTitle,
+#side .panel-head h2 { font-size: var(--fs-14) !important; font-weight: 700 !important; letter-spacing: -0.01em; }
+#side .panel-head .ph-sub { font-size: var(--fs-11) !important; color: var(--ink-3) !important; }
+#side .panel-head .ph-ic {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line) !important;
+  border-radius: var(--pn-r-card) !important;
+  box-shadow: none !important;
+}
+#side .ph-tools {
+  background: var(--pn-bg) !important;
+  padding: 8px 14px !important;
+  gap: 8px !important;
+  border-bottom: 1px solid var(--pn-line) !important;
+}
+#side .panel > .panel-body { background: transparent !important; padding: 12px 12px 16px !important; gap: 10px !important; }
+
+/* ---- jump chips / in-panel tabs: one row that scrolls, fades at the edges, never cuts a word off ----------- */
+#side .ph-chips,
+#side .ph-tools .ph-scroll-nav {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -14px !important;
+  padding: 1px 14px !important;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+}
+#side .ph-chips::-webkit-scrollbar,
+#side .ph-tools .ph-scroll-nav::-webkit-scrollbar { display: none; }
+#side .ph-chip,
+#side .ph-tools .ph-scroll-nav > button,
+#side .ph-tools .ph-scroll-nav > [role="tab"] {
+  flex: none !important;
+  scroll-snap-align: start;
+  white-space: nowrap !important;
+  height: var(--h-sm) !important;
+  padding: 0 11px !important;
+  border-radius: var(--r-full) !important;
+  border: 1px solid var(--pn-line) !important;
+  background: var(--pn-card) !important;
+  color: var(--ink-2) !important;
+  font-size: var(--fs-12) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+#side .ph-chip:hover,
+#side .ph-tools .ph-scroll-nav > button:hover { color: var(--ink) !important; background: var(--pn-card-hover) !important; }
+#side .ph-chip.on,
+#side .ph-chip[aria-current="true"],
+#side .ph-tools .ph-scroll-nav > button.on,
+#side .ph-tools .ph-scroll-nav > [aria-selected="true"] {
+  color: var(--ink) !important;
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-line) !important;
+}
+#side .ph-find { height: var(--h-sm) !important; border-radius: var(--pn-r-card) !important; background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; }
+#side .ph-fold-btn { height: var(--h-sm) !important; border-radius: var(--pn-r-card) !important; background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; font-size: var(--fs-12) !important; }
+
+/* ---- sections: every collapsible group looks the same -------------------------------------------------------- */
+#side .panel .psec,
+#side .hl-section,
+#side .ctrl-deck,
+.ctrl-float-win .psec.ctrl-psec {
+  background: var(--pn-sec) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--pn-line) !important;
+  border-radius: var(--pn-r-sec) !important;
+  box-shadow: none !important;
+}
+#side .panel .psec[open],
+.ctrl-float-win .psec.ctrl-psec[open] { border-color: var(--pn-line-strong) !important; }
+/* a section inside a section is a plain group, not a box in a box */
+#side .panel .psec .psec {
+  background: transparent !important;
+  border-width: 1px 0 0 !important;
+  border-radius: 0 !important;
+  margin: 0 -12px !important;
+}
+#side .panel .psec > summary,
+.ctrl-float-win .psec.ctrl-psec > summary {
+  min-height: 44px !important;
+  padding: 10px 12px !important;
+  gap: 8px !important;
+}
+#side .panel .psec > summary > b { font-size: var(--fs-13) !important; font-weight: 700 !important; }
+#side .panel .psec > summary > .hint { font-size: var(--fs-11) !important; }
+#side .panel .psec > .psec-body,
+#side .hl-section,
+.ctrl-float-win .psec.ctrl-psec > .psec-body { padding: 12px !important; gap: 10px !important; }
+#side .ctrl-deck { padding: 12px !important; }
+
+/* ---- cards: tiles, stats, rows and boxes inside sections ---------------------------------------------------- */
+#side :is(
+  .gm-stat, .gm-perf-cell, .gm-watch-box, .bty-new,
+  .sales-tile, .shop-sales-strip,
+  .an-kpi, .an-chart-box, .an-empty,
+  .aud-kpi, .wp-linkrow,
+  .ai-suggest-card, .sh-agent-box, .srt-controls, .trig-row,
+  .cloud-clips-folder, .cloud-sync-bar, .prune-box,
+  .hl-dropzone, .hl-monitor,
+  .ctrl-dock-strip, .mc-tile,
+  .stage-edit-bar, .el-row
+) {
+  background: var(--pn-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--pn-line) !important;
+  border-radius: var(--pn-r-card) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#side :is(.gm-stat, .gm-perf-cell, .sales-tile, .aud-kpi, .an-kpi, .ai-suggest-card, .sh-agent-box, .srt-controls, .trig-row,
+  .cloud-sync-bar, .prune-box, .bty-new, .gm-watch-box, .shop-sales-strip, .an-empty) { padding: var(--pn-pad-card) !important; }
+/* a group of stats is a grid of cards, not a card holding cards */
+#side .an-kpis { background: transparent !important; border: 0 !important; padding: 0 !important; display: grid; gap: 8px; }
+#side .hl-monitor-empty { background: transparent !important; }
+#side .mc-video-box { background: var(--bg) !important; border-radius: calc(var(--pn-r-card) - 2px) !important; }
+#side .srt-preview { background: var(--bg-2) !important; border: 1px solid var(--pn-line) !important; border-radius: var(--pn-r-card) !important; }
+#side .mc-tile.on-stage { border-color: var(--accent-line) !important; }
+#side .gm-perf-cell.warn { background: var(--warn-bg) !important; border-color: var(--warn-line) !important; }
+
+/* ---- tone cards: same card, one accent rail. Meaning stays, the five different gradients go. ----------------- */
+#side :is(.ctrl-super-bar, .ctrl-ticker, .ctrl-ai-rec, .gm-ai-score, .ai-suggest-card.is-active, .ai-house-pill) {
+  background: var(--pn-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--pn-line) !important;
+  border-radius: var(--pn-r-card) !important;
+  box-shadow: inset 3px 0 0 var(--tone, var(--tone-blue)) !important;
+  padding: var(--pn-pad-card) !important;
+  padding-left: 13px !important;
+}
+#side .ctrl-super-bar { --tone: var(--tone-amber); }
+#side .ctrl-ticker { --tone: var(--tone-cyan); }
+#side .ctrl-ai-rec { --tone: var(--tone-indigo); }
+#side .gm-ai-score { --tone: var(--tone-blue); }
+#side .ai-suggest-card.is-active,
+#side .ai-house-pill { --tone: var(--tone-green); }
+#side .ai-house-pill { border-radius: var(--pn-r-card) !important; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; line-height: 1.35; }
+
+/* ---- segmented controls and inputs share the card fill ------------------------------------------------------- */
+#side :is(.seg, .tpl-tabs) { background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; border-radius: var(--pn-r-card) !important; }
+#side .panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+  background-color: var(--bg-2) !important;
+  border-color: var(--pn-line-strong) !important;
+  border-radius: var(--pn-r-card) !important;
+}
+#side .composer-row,
+#side .composer-box { background: var(--bg-2) !important; border: 1px solid var(--pn-line-strong) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#side .wp-handle-row { background: var(--bg-2) !important; border: 1px solid var(--pn-line-strong) !important; }
+
+/* ---- type: one scale, nothing under 11px --------------------------------------------------------------------- */
+#side .panel :is(.ctrl-wf-btn, .ctrl-pre-chip, .aud-kpi-lbl, .an-kpi-sub, .mc-state, .gm-presets-l, .gm-ai-score-stat, .ctk-lbl, .mc-btn, small) { font-size: var(--fs-11) !important; }
+#side .panel .hint { color: var(--ink-3); }
+
+/* ---- chat: the same shell as every other panel --------------------------------------------------------------- */
+#side .panel[data-panel="chat"] .chat-head { min-height: 56px; }
+#side #msgs > li.ai-msg { background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; box-shadow: inset 3px 0 0 var(--accent) !important; border-radius: var(--pn-r-card) !important; }
+
+/* ---- the section in view is the one you are on ---------------------------------------------------------------- */
+#side .panel .psec.ph-flash { border-color: var(--accent-line) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #side .ph-chips, #side .ph-tools .ph-scroll-nav { scroll-behavior: auto; }
+}
+
+/* ---- AI panel: scene presets were unstyled buttons; the house-AI pill ran its two lines together -------------- */
+#side .ai-scene-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#side .as-chip {
+  height: var(--h-sm); padding: 0 11px; border-radius: var(--r-full);
+  border: 1px solid var(--pn-line); background: var(--pn-card); color: var(--ink-2);
+  font: 600 var(--fs-12)/1 var(--font-ui); cursor: pointer;
+  transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+#side .as-chip:hover { color: var(--ink); background: var(--pn-card-hover); border-color: var(--accent-line); }
+#side .as-chip:focus-visible { outline: none; box-shadow: var(--ring); }
+#side .ai-house-pill { margin-bottom: 0 !important; color: var(--ink) !important; font: 600 var(--fs-12)/1.35 var(--font-ui) !important; }
+#side .ai-house-pill > div { display: grid; gap: 2px; min-width: 0; }
+#side .ai-house-pill small { font-weight: 500; color: var(--ink-3); }
+
+/* ---- merged AI Director: the jump row left in the AI panel, and the auto toggles inside Control's deck -------- */
+#side .ai-dir-jump { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: var(--pn-pad-card); background: var(--pn-card); border: 1px solid var(--pn-line); border-radius: var(--pn-r-card); }
+#side .ai-dir-jump > span { display: grid; gap: 2px; min-width: 0; }
+#side .ai-dir-jump b { font-size: var(--fs-13); }
+#side .ai-dir-jump small { font-size: var(--fs-11); color: var(--ink-3); }
+#side .ctrl-ai-auto { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--pn-line); }

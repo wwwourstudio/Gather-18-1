@@ -1,5 +1,8 @@
 // sfu-client.js — WHIP/WHEP WebRTC client + unreliable 'ctrl' DataChannel bridge for gather-str0m-sfu
-export function createSfuClient({ roomCode, baseUrl = '/api/sfu', onCtrlMessage = () => {}, onState = () => {} } = {}) {
+// token: the studio's realtime wsToken. The server proxies WHIP/WHEP only for studio members, so without it every
+// publish/subscribe was refused (401) and the SFU path could never be used.
+export function createSfuClient({ roomCode, baseUrl = '/api/sfu', token = '', onCtrlMessage = () => {}, onState = () => {} } = {}) {
+  const authHeaders = () => ({ 'Content-Type': 'application/sdp', ...((typeof token === 'function' ? token() : token) ? { Authorization: 'Bearer ' + (typeof token === 'function' ? token() : token) } : {}) });
   let pc = null;
   let ctrlChannel = null;
   let mode = 'idle';
@@ -29,7 +32,7 @@ export function createSfuClient({ roomCode, baseUrl = '/api/sfu', onCtrlMessage 
     await pc.setLocalDescription(offer);
     const res = await fetch(`${baseUrl}/whip/${encodeURIComponent(roomCode || 'studio')}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/sdp' },
+      headers: authHeaders(),
       body: offer.sdp,
     });
     if (!res.ok) throw new Error(`WHIP publish unavailable (${res.status})`);
@@ -57,7 +60,7 @@ export function createSfuClient({ roomCode, baseUrl = '/api/sfu', onCtrlMessage 
     await pc.setLocalDescription(offer);
     const res = await fetch(`${baseUrl}/whep/${encodeURIComponent(roomCode || 'studio')}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/sdp' },
+      headers: authHeaders(),
       body: offer.sdp,
     });
     if (!res.ok) throw new Error(`WHEP subscribe unavailable (${res.status})`);

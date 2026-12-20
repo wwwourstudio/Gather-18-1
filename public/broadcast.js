@@ -158,12 +158,14 @@ export function createBroadcast(app) {
       });
       const tools = document.createElement('div'); tools.className = 'up-tools';
       tools.append(
+        ...(st.status === 'scheduled' ? [iconBtn('sliders-horizontal', 'Rename or reschedule', '', () => editScheduled(li, st))] : []),
         iconBtn('copy', 'Copy invite link', '', () => copy(`${location.origin}/s/${st.studio}`, 'Invite link copied.')),
         iconBtn('clock', 'Download calendar (.ics)', '', () => downloadIcs(st)),
         cancelBtn,
       );
       row.append(btn('Start', 'primary', () => startScheduled(st)), tools);
       li.append(top, meta, row);
+      if (st.hasThumb) loadThumb(li, st);
       return li;
     }));
     requestAnimationFrame(syncUpCarousel);
@@ -178,6 +180,45 @@ export function createBroadcast(app) {
   });
   $('#upList')?.addEventListener('scroll', syncUpCarousel, { passive: true });
   addEventListener('resize', syncUpCarousel);
+  // The stream's saved thumbnail (streamThumb is public, so invite previews can use it too).
+  const thumbCache = new Map();
+  async function loadThumb(li, st) {
+    try {
+      if (!thumbCache.has(st.id)) thumbCache.set(st.id, (await acctApi('streamThumb', { id: st.id })).data || '');
+      const data = thumbCache.get(st.id);
+      if (!data || !li.isConnected || li.querySelector('.up-thumb')) return;
+      const img = Object.assign(document.createElement('img'), { className: 'up-thumb', src: data, alt: '', loading: 'lazy', decoding: 'async' });
+      li.prepend(img);
+    } catch {}
+  }
+  // Rename or move a scheduled stream in place; reminders are re-sent for the new time.
+  function editScheduled(li, st) {
+    if (li.querySelector('.up-edit')) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    const d = new Date(st.when);
+    const local = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const form = document.createElement('form'); form.className = 'up-edit';
+    const title = Object.assign(document.createElement('input'), { type: 'text', value: st.title, maxLength: 100, required: true, className: 'input sm' });
+    title.setAttribute('aria-label', 'Stream title');
+    const when = Object.assign(document.createElement('input'), { type: 'datetime-local', value: local, required: true, className: 'input sm' });
+    when.setAttribute('aria-label', 'Start time');
+    const save = Object.assign(document.createElement('button'), { type: 'submit', className: 'btn sm primary', textContent: 'Save' });
+    const cancel = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm ghost', textContent: 'Cancel', onclick: () => form.remove() });
+    const row = document.createElement('div'); row.className = 'row'; row.append(save, cancel);
+    form.append(title, when, row);
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      save.disabled = true;
+      try {
+        const r = await acctApi('streamUpdate', { id: st.id, title: title.value.trim(), when: new Date(when.value).getTime(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        Object.assign(st, r.stream);
+        toast('Stream updated. Reminders follow the new time.');
+        renderUpcoming();
+      } catch (err) { toast(err.message, { err: true }); save.disabled = false; }
+    };
+    li.append(form);
+    title.focus();
+  }
   async function cancelStream(st) {
     try { await acctApi('streamCancel', { id: st.id, notify: true }); toast('Stream cancelled. Invitees were told and reminders stopped.'); S.streamsLoaded = false; loadStreams(); }
     catch (err) { toast(err.message, { err: true }); }
