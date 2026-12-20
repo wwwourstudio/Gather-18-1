@@ -1349,7 +1349,7 @@ function renderWelcome(info) {
   let wrap = box.querySelector('li[data-id="pin-welcome"]');
   if (!on) { wrap?.remove(); box.querySelector('li[data-id="pin-sam"]')?.remove(); box.querySelector('li.starters')?.remove(); return; }
   const host = info.host?.name || 'The host';
-  const text = (info.watch?.about || '').trim() || `Welcome to ${info.title || 'the show'}! 👋 I’m live right now. Say hi and tell me where you’re watching from.`;
+  const text = (info.watch?.about || '').trim() || `Welcome to ${info.title || 'the show'}! 👋 Say hi and tell me where you’re watching from.`;
   const key = host + '|' + text;
   if (wrap?.dataset.k === key) return;
   wrap?.remove(); box.querySelector('li[data-id="pin-sam"]')?.remove(); box.querySelector('li.starters')?.remove();

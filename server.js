@@ -266,7 +266,7 @@ const ROBOTS_TXT = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /s/\nDis
 const gatherServer = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if ((u.pathname === '/health' || u.pathname === '/api/health') && (req.method === 'GET' || req.method === 'HEAD')) {
-    return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), relay: !!builtInRelay });
+    return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), relay: !!builtInRelay, ai: !!String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim() });
   }
   if (!enforceUsGeo(req, res)) return;
   if (u.pathname === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
