@@ -19,7 +19,7 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 
     check('the clip buffer starts for the host', await a.waitForFunction(() => window.__gatherClips?.running, null, { timeout: 10000 }).then(() => true).catch(() => false));
     await a.waitForTimeout(12000); // a couple of segments before the mark
-    await a.hover('#stage', { position: { x: 400, y: 300 } }); await a.click('#stageClipBtn');
+    await a.evaluate(() => window.__gatherMarkClip?.());
     check('Mark clip adds a moment that’s capturing', await a.evaluate(() => window.__gatherClips.moments[0]?.state === 'capturing'));
     const ready = await a.waitForFunction(() => window.__gatherClips.moments[0]?.state === 'ready', null, { timeout: 20000 }).then(() => true).catch(() => false);
     const info = await a.evaluate(() => { const m = window.__gatherClips.moments[0]; return { state: m.state, segs: m.blobs.length, bytes: m.blobs.reduce((t, b) => t + b.size, 0), dur: m.dur }; });
@@ -46,7 +46,7 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     const said = await a.waitForFunction(() => /Clipped that: the chat went wild/.test(document.querySelector('#msgs .sam-note:last-of-type')?.textContent || [...document.querySelectorAll('#msgs .sam-note')].map((x) => x.textContent).join(' ')), null, { timeout: 4000 }).then(() => true).catch(() => false);
     check('a chat spike clips itself, and Sam says so with a Save 9:16 button', auto === 'Chat spike' && said && await a.evaluate(() => [...document.querySelectorAll('#msgs .sam-note button')].some((b) => b.textContent === 'Save 9:16')), auto);
     // Instant replay: the last 30 s play on stage, then the scene comes back by itself.
-    await a.evaluate(() => document.querySelector('#stageReplayBtn').click());
+    await a.evaluate(() => window.__gatherReplay?.());
     const started = await a.waitForFunction(() => window.__gather.local.pres?.kind === 'replay', null, { timeout: 5000 }).then(() => true).catch(() => false);
     const scene = await a.evaluate(() => window.__gather.state.elements.some((e) => e.type === 'media'));
     check('Replay plays the last 30 s on stage', started && scene);

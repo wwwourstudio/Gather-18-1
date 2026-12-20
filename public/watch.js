@@ -56,6 +56,7 @@ if (STUDIO_CHAT) document.documentElement.classList.add('studio-chat');
 
 // ---------------------------------------------------------------- state
 const ACCT = { user: null, av: '', then: null, up: false };
+let statsHud = null, superChat = null, deck = null, party = null, hub = null;
 const W = {
   info: null,
   myGroups: {}, // group buys this viewer has joined, so the card can say so after a reload
@@ -134,6 +135,38 @@ function toast(msg, err) {
   const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; t.setAttribute('role', err ? 'alert' : 'status');
   $('#toasts').append(t); setTimeout(() => t.remove(), 3500);
 }
+function wConfirm(message, { title = 'Confirm action', okText = 'Confirm', cancelText = 'Cancel', danger = false } = {}) {
+  return new Promise((resolve) => {
+    let dlg = $('#wConfirmDlg');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.className = 'modal wv-confirm-dlg';
+      dlg.id = 'wConfirmDlg';
+      dlg.setAttribute('aria-labelledby', 'wConfirmH');
+      dlg.innerHTML = `<div class="modal-card wv-confirm-card"><h2 id="wConfirmH"></h2><p class="sub" id="wConfirmP"></p><div class="wv-confirm-acts"><button type="button" class="btn sm ghost" id="wConfirmNo"></button><button type="button" class="btn sm" id="wConfirmYes"></button></div></div>`;
+      document.body.append(dlg);
+    }
+    $('#wConfirmH', dlg).textContent = title;
+    $('#wConfirmP', dlg).textContent = message;
+    const no = $('#wConfirmNo', dlg), yes = $('#wConfirmYes', dlg);
+    no.textContent = cancelText;
+    yes.textContent = okText;
+    yes.className = `btn sm ${danger ? 'danger' : 'primary'}`;
+    let done = false;
+    const finish = (val) => {
+      if (done) return; done = true;
+      dlg.close();
+      no.onclick = null; yes.onclick = null; dlg.oncancel = null; dlg.onclick = null;
+      resolve(val);
+    };
+    no.onclick = () => finish(false);
+    yes.onclick = () => finish(true);
+    dlg.oncancel = (e) => { e.preventDefault(); finish(false); };
+    dlg.onclick = (e) => { if (e.target === dlg) finish(false); };
+    dlg.showModal();
+    yes.focus();
+  });
+}
 const skey = () => 'sess:' + (W.code || code);
 async function ensureSession() {
   if (sess) return sess;
@@ -206,12 +239,21 @@ function pollSoon(ms = 80) {
   pollTimer = setTimeout(poll, ms);
 }
 
+let realtimeStarted = false;
+function ensureRealtimeForFound(info) {
+  if (realtimeStarted || !info?.found || !code) return;
+  realtimeStarted = true;
+  ensureSession().then(() => startRealtime()).catch(() => startRealtime());
+}
+
 async function poll() {
   if (pollInFlight) { scheduleNextPoll(); return; }
   pollInFlight = true;
   try {
     const r = await fetch(`/api/studio?action=wfeed&studio=${encodeURIComponent(code)}`);
-    render(r.ok ? await r.json() : { found: false });
+    const info = r.ok ? await r.json() : { found: false };
+    render(info);
+    ensureRealtimeForFound(info);
   } catch {
     $('#wv').classList.remove('sk-wait');
     window.gatherBoot?.done();
@@ -430,8 +472,12 @@ function render(info) {
   renderPeople(info);
   renderAbout(info);
   renderShopUI(info);
+  renderDealsBar(info);
+  renderReplayPanel(info);
+  renderScheduleAndReplays(info);
   renderRewards(info);
   renderLiveActs(info);
+  renderWatchSponsor(info);
   renderMode(info);
   renderInteractive(info);
   renderParty(info);
@@ -845,15 +891,13 @@ function setTheater(on, remember = false) {
 }
 if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater(null, true);
 /**
- * A gaming show is the picture: on a desktop it opens in theater mode the first time. Once the viewer
- * uses the theater button (or Escape) their choice is kept and wins from then on, on every show.
+ * Theater mode is strictly opt-in: never hide the top bar (Sign in, Theme, Share, Title, Host Details)
+ * on first load of a gamer stream. Respect the viewer's saved preference if they chose theater explicitly.
  */
 function applyModeTheater(type) {
   if (type !== 'gamer' || W.theaterApplied) return;
   W.theaterApplied = true;
-  const pref = store.get('wTheater', null);
-  const desktop = innerWidth >= 1024 && matchMedia('(pointer: fine)').matches;
-  if (typeof pref === 'boolean' ? pref : desktop) setTheater(true);
+  if (store.get('wTheater', null) === true) setTheater(true);
 }
 
 $('#wFull').onclick = () => {
@@ -923,12 +967,12 @@ addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------- Stream Stats HUD (Bitrate, Resolution/FPS, Latency, Loss, Uptime) → ./watch-stats.js
-const statsHud = createStatsHud({
+statsHud = createStatsHud({
   $, code, W, get sess() { return sess; }, creds, clockText, toggleKeysPop
 });
-function toggleStatsPop(...args) { return statsHud.toggleStatsPop(...args); }
-function updateHudUptime(...args) { return statsHud.updateHudUptime(...args); }
-function syncHudShell(...args) { return statsHud.syncHudShell(...args); }
+function toggleStatsPop(...args) { return statsHud?.toggleStatsPop?.(...args); }
+function updateHudUptime(...args) { return statsHud?.updateHudUptime?.(...args); }
+function syncHudShell(...args) { return statsHud?.syncHudShell?.(...args); }
 
 // ---------------------------------------------------------------- reactions (the heart on the player) & live hype pulse
 
@@ -979,13 +1023,7 @@ function sendReact(e) {
   }, 600);
 }
 
-setInterval(() => {
-  if (W.reactMomentum > 0) {
-    W.reactMomentum = Math.max(0, W.reactMomentum - 1.5);
-    renderHype(W.info || {});
-    renderMoodMeter(W.info || {});
-  }
-}, 1500);
+/* React momentum decay runs in the unified 1s Watch heartbeat below. */
 
 $('#wHeart').onclick = () => sendReact('❤️');
 $('#wHeart').oncontextmenu = (ev) => { ev.preventDefault(); $('#wReactPick').hidden = !$('#wReactPick').hidden; };
@@ -1330,31 +1368,26 @@ function renderWelcome(info) {
 }
 
 // ---------------------------------------------------------------- super chats (single unified inline tray) → ./watch-superchat.js
-const superChat = createSuperChat({
+superChat = createSuperChat({
   $, $$, ACCT, W, get sess() { return sess; }, api, creds, toast, ensureSession, poll, showErr, awardXp, joinSigned, openSignIn
 });
 const { tierOf } = superChat;
 // The "Your watch page" QR card on stage links here with ?tip=1: open the tip tray as soon as tips are on.
 if (new URLSearchParams(location.search).get('tip') === '1') {
   const t0 = Date.now(), tick = setInterval(() => {
-    if (W.info?.watch?.supers) { clearInterval(tick); superChat.openTipDock(); }
+    if (W.info?.watch?.supers) { clearInterval(tick); superChat?.openTipDock?.(); }
     else if (Date.now() - t0 > 20000) clearInterval(tick);
   }, 400);
 }
-function openTipDock(...args) { return superChat.openTipDock(...args); }
-function closeTipDock(...args) { return superChat.closeTipDock(...args); }
-function loadStripe(...args) { return superChat.loadStripe(...args); }
+function openTipDock(...args) { return superChat?.openTipDock?.(...args); }
+function closeTipDock(...args) { return superChat?.closeTipDock?.(...args); }
+function loadStripe(...args) { return superChat?.loadStripe?.(...args); }
 
 // Start: the room, the direct video, real-time push, and the live clock.
 renderMe();
 if (code) {
   poll();
   startDirect();
-  ensureSession().then(() => startRealtime()).catch(() => startRealtime());
-  setInterval(() => {
-    if (W.info?.live?.on) $('#wLiveText').textContent = 'Live · ' + clockText(W.info.live.since);
-    updateHudUptime();
-  }, 1000);
   const readPing = (r) => {
     const q = r?.queue || null;
     const was = [W.called, W.accepted, W.lobby].join('|');
@@ -1376,7 +1409,7 @@ if (code) {
     pingTimer = setTimeout(ping, pingGap());
   };
   ping();
-} else render({ found: false });
+} else queueMicrotask(() => render({ found: false }));
 // ---------------------------------------------------------------- Host Drawer & Tabs (Chat | Stage | Shop)
 function openHostDrawer(on) {
   const wrap = $('#wDrawerWrap');
@@ -1535,12 +1568,12 @@ async function likeMsg(id, btn) {
   try { await ensureSession(); await api('wsend', { ...creds(), type: 'like', msg: id }); } catch {}
 }
 async function deleteMsg(id, li) {
-  if (!confirm('Delete this message for everyone?')) return;
+  if (!(await wConfirm('This removes the message for everyone in the chat.', { title: 'Delete message?', okText: 'Delete', danger: true }))) return;
   try { await ensureSession(); await api('wsend', { ...creds(), type: 'delete', msg: id }); li.remove(); W.recentChat = W.recentChat.filter((x) => x.id !== id); toast('Message deleted.'); }
   catch (e) { toast(e.message || 'Couldn’t delete that message.'); }
 }
 async function reportMsg(id, li) {
-  if (!confirm('Report this message as spam or abuse? It’s hidden for you now; several reports hide it for everyone.')) return;
+  if (!(await wConfirm('It will be hidden for you right away; several reports hide it for everyone.', { title: 'Report message?', okText: 'Report', danger: true }))) return;
   li.remove(); toast('Reported. Thanks for keeping the chat friendly.');
   try { await ensureSession(); await api('wsend', { ...creds(), type: 'report', msg: id }); } catch {}
 }
@@ -1734,24 +1767,248 @@ function renderShopUI(info) {
   }
 }
 
-setInterval(() => {
-  for (const el of $$('[data-until]')) {
-    const ms = Number(el.dataset.until) - Date.now();
-    el.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} left` : 'ended';
+function renderDealsBar(info) {
+  const bar = $('#wDealsBar');
+  if (!bar) return;
+  const sh = info?.shop || {};
+  const now = Date.now();
+  const bundle = sh.bundle?.active ? sh.bundle : null;
+  const coupons = (Array.isArray(sh.coupons) ? sh.coupons : []).filter((c) => c.active !== false && (!c.until || c.until > now));
+  const key = JSON.stringify([bundle, coupons.map((c) => [c.code, c.pct, c.minItems, c.until])]);
+  if (W.dealsKey === key) return;
+  W.dealsKey = key;
+  if (!bundle && !coupons.length) { bar.hidden = true; replaceKids(bar); return; }
+  bar.hidden = false;
+  const chips = [];
+  if (bundle) {
+    const chip = document.createElement('span');
+    chip.className = 'wv-deal-chip bundle';
+    chip.textContent = `🎁 ${bundle.label || 'Bundle & save'}: Buy ${bundle.minQty || 2}+, save ${bundle.pct}%`;
+    chips.push(chip);
   }
-  // The countdown ring on a gaming show's prediction: the same clock, drawn as a circle emptying.
-  for (const el of $$('[data-ring]')) {
-    const until = Number(el.dataset.ring), from = Number(el.dataset.ringFrom) || until;
-    const span = Math.max(1, until - from), left = Math.max(0, until - Date.now());
-    const frac = Math.max(0, Math.min(1, left / span));
-    const go = el.querySelector('.wv-ring-go');
-    if (go) go.style.strokeDashoffset = String((1 - frac) * 100.5);
-    el.classList.toggle('soon', left > 0 && left < 10000);
-    const n = el.querySelector('b');
-    // Three digits don't fit in the ring: minutes until the last one, then a second count.
-    if (n) n.textContent = left <= 0 ? '0' : left >= 60000 ? `${Math.ceil(left / 60000)}m` : String(Math.ceil(left / 1000));
+  for (const c of coupons) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wv-deal-chip coupon';
+    btn.dataset.coupon = c.code;
+    btn.setAttribute('aria-label', `Copy coupon ${c.code} for ${c.pct}% off`);
+    const codeTag = document.createElement('code'); codeTag.textContent = c.code;
+    btn.append(`🏷 ${c.pct}% off${c.minItems > 1 ? ` (${c.minItems}+)` : ''} · `, codeTag);
+    if (c.until > now) {
+      const tm = document.createElement('small'); tm.className = 'num'; tm.dataset.until = String(c.until);
+      btn.append(' · ', tm);
+    }
+    btn.onclick = () => {
+      W.bagCoupon = c.code;
+      store.set('bagCoupon', c.code);
+      deck?.renderBagDrawer?.();
+      navigator.clipboard?.writeText(c.code).then(() => toast(`Code ${c.code} copied & applied to your bag.`)).catch(() => toast(`Code ${c.code} applied to your bag.`));
+    };
+    chips.push(btn);
   }
-}, 1000);
+  replaceKids(bar, ...chips);
+}
+
+function fmtReplayTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+function renderReplayPanel(info) {
+  const panel = $('#wReplayPanel');
+  if (!panel) return;
+  const rp = W.selectedReplay || info?.replay;
+  const hasChapters = rp?.published && Array.isArray(rp.chapters) && rp.chapters.length > 0;
+  if (!hasChapters) { panel.hidden = true; W.replayKey = ''; return; }
+  const key = JSON.stringify([rp.publishedAt, rp.videoUrl, rp.title, rp.chapters.length, rp.chapters[0]?.id]);
+  if (W.replayKey === key) return;
+  W.replayKey = key;
+  panel.hidden = false;
+  if ($('#wReplayTitle')) $('#wReplayTitle').textContent = rp.title || 'Show replay';
+  if ($('#wReplayMeta')) $('#wReplayMeta').textContent = [rp.chapters.length + ' chapters', rp.durSec ? fmtReplayTime(rp.durSec) : ''].filter(Boolean).join(' · ');
+  const vid = $('#wReplayVideo');
+  if (vid) {
+    if (rp.videoUrl && /^https:\/\//.test(rp.videoUrl)) {
+      if (vid.getAttribute('src') !== rp.videoUrl) vid.src = rp.videoUrl;
+      vid.hidden = false;
+    } else {
+      vid.hidden = true;
+    }
+  }
+  const list = $('#wReplayChapters');
+  const feat = $('#wReplayFeatured');
+  const showChapter = (ch, btn) => {
+    if (list) list.querySelectorAll('.wv-rp-ch').forEach((b) => b.classList.toggle('active', b === btn));
+    if (vid && !vid.hidden && typeof ch.tSec === 'number') {
+      try { vid.currentTime = ch.tSec; vid.play().catch(() => {}); } catch {}
+    }
+    if (!feat) return;
+    if (ch.kind === 'product') {
+      const item = (info.shop?.items || []).find((x) => x.id === ch.itemId) || (info.shop?.items || []).find((x) => x.title === ch.label);
+      feat.hidden = false;
+      const im = document.createElement(item?.img ? 'img' : 'div');
+      if (item?.img) { im.src = item.img; im.alt = ''; } else { im.className = 'ph'; im.textContent = '🛍️'; }
+      const txt = document.createElement('div'); txt.className = 'grow';
+      const b = document.createElement('b'); b.textContent = item?.title || ch.label;
+      const sm = document.createElement('small'); sm.textContent = item?.price || ch.price || 'Featured during show';
+      txt.append(b, sm);
+      const buy = document.createElement(item?.url ? 'a' : 'button');
+      buy.className = 'btn sm primary wv-buy';
+      buy.textContent = item?.url ? 'Buy now' : 'Pinned';
+      if (item?.url) { buy.href = item.url; buy.target = '_blank'; buy.rel = 'noopener noreferrer'; }
+      else { buy.type = 'button'; buy.disabled = true; }
+      replaceKids(feat, im, txt, buy);
+    } else {
+      feat.hidden = true;
+      replaceKids(feat);
+    }
+  };
+  if (list) {
+    replaceKids(list, ...rp.chapters.map((ch) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wv-rp-ch';
+      btn.dataset.kind = ch.kind || 'scene';
+      btn.dataset.tsec = String(ch.tSec || 0);
+      const tm = document.createElement('span'); tm.className = 'num wv-rp-ts'; tm.textContent = fmtReplayTime(ch.tSec);
+      const lbl = document.createElement('span'); lbl.textContent = `${ch.icon || (ch.kind === 'product' ? '🛍️' : '🎬')} ${ch.label}`;
+      btn.append(tm, lbl);
+      btn.onclick = () => showChapter(ch, btn);
+      return btn;
+    }));
+  }
+  if (feat) { feat.hidden = true; replaceKids(feat); }
+}
+
+function downloadShowIcs(sh, hostName) {
+  const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const start = Number(sh.startsAt) || Date.now() + 3600_000;
+  const end = start + Math.max(5, Number(sh.mins) || 60) * 60_000;
+  const esc = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/([,;\\])/g, '\\$1');
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Gather//Live Schedule//EN',
+    'BEGIN:VEVENT',
+    `UID:${sh.id}@gather`,
+    `DTSTAMP:${fmt(Date.now())}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(end)}`,
+    `SUMMARY:${esc(sh.title || 'Live Show')}`,
+    `DESCRIPTION:${esc(`Hosted by ${hostName || 'Creator'} on Gather. ${location.href}`)}`,
+    `URL:${location.href}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  const u = URL.createObjectURL(blob);
+  a.href = u;
+  a.download = `${String(sh.title || 'gather-show').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'show'}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+
+function renderScheduleAndReplays(info) {
+  const panel = $('#wSchedulePanel');
+  if (!panel) return;
+  const sched = Array.isArray(info?.schedule) ? info.schedule : [];
+  const replays = Array.isArray(info?.replays) ? info.replays : [];
+  panel.hidden = !(sched.length || replays.length);
+  if (panel.hidden) return;
+  const schedBlock = $('#wSchedBlock');
+  const schedList = $('#wSchedList');
+  if (schedBlock) schedBlock.hidden = !sched.length;
+  if (schedList && sched.length) {
+    const rsvpMap = store.get('rsvp:' + code, {}) || {};
+    const key = JSON.stringify([sched.map((s) => [s.id, s.title, s.startsAt, s.mins, s.rsvpCount]), rsvpMap]);
+    if (W.schedKey !== key) {
+      W.schedKey = key;
+      replaceKids(schedList, ...sched.map((sh) => {
+        const li = document.createElement('li');
+        li.className = 'wv-sched-item';
+        const meta = document.createElement('div');
+        meta.className = 'grow';
+        const title = document.createElement('b');
+        title.textContent = sh.title || 'Upcoming show';
+        const sub = document.createElement('small');
+        const dt = sh.startsAt ? new Date(sh.startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'TBD';
+        const rc = Number(sh.rsvpCount) || 0;
+        sub.textContent = `${dt} · ${sh.mins || 60} min${rc ? ` · ${rc} going` : ''}`;
+        meta.append(title, sub);
+        const acts = document.createElement('div');
+        acts.className = 'wv-sched-acts';
+        const going = !!rsvpMap[sh.id];
+        const rsvpBtn = document.createElement('button');
+        rsvpBtn.type = 'button';
+        rsvpBtn.className = 'btn sm ' + (going ? 'is-going' : 'primary');
+        rsvpBtn.dataset.rsvpId = sh.id;
+        rsvpBtn.textContent = going ? 'Going ✓' : 'RSVP';
+        rsvpBtn.onclick = async () => {
+          rsvpBtn.disabled = true;
+          try {
+            await ensureSession();
+            const nextGoing = !((store.get('rsvp:' + code, {}) || {})[sh.id]);
+            const res = await api('wrsvp', { ...creds(), showId: sh.id, going: nextGoing });
+            const curMap = store.get('rsvp:' + code, {}) || {};
+            if (res.going) curMap[sh.id] = 1; else delete curMap[sh.id];
+            store.set('rsvp:' + code, curMap);
+            sh.rsvpCount = res.rsvpCount;
+            W.schedKey = '';
+            renderScheduleAndReplays(W.info || info);
+            toast(res.going ? 'RSVP saved! See you live.' : 'RSVP removed.');
+          } catch (e) {
+            toast(e.message || 'Could not update RSVP.', true);
+          } finally {
+            rsvpBtn.disabled = false;
+          }
+        };
+        const icsBtn = document.createElement('button');
+        icsBtn.type = 'button';
+        icsBtn.className = 'btn sm ghost';
+        icsBtn.textContent = 'Save .ics';
+        icsBtn.onclick = () => downloadShowIcs(sh, info?.host || info?.title);
+        acts.append(rsvpBtn, icsBtn);
+        li.append(meta, acts);
+        return li;
+      }));
+    }
+  }
+  const repBlock = $('#wReplayLibBlock');
+  const repGrid = $('#wReplayLib');
+  if (repBlock) repBlock.hidden = !replays.length;
+  if (repGrid && replays.length) {
+    const activeAt = (W.selectedReplay || info?.replay)?.publishedAt || '';
+    const rKey = JSON.stringify([replays.map((r) => [r.publishedAt, r.title, r.chapters?.length || 0]), activeAt]);
+    if (W.rlibKey !== rKey) {
+      W.rlibKey = rKey;
+      replaceKids(repGrid, ...replays.map((rp) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'wv-rlib-card' + (activeAt && activeAt === rp.publishedAt ? ' is-on' : '');
+        card.setAttribute('role', 'listitem');
+        const t = document.createElement('b');
+        t.textContent = rp.title || 'Show replay';
+        const m = document.createElement('small');
+        const ch = Array.isArray(rp.chapters) ? rp.chapters.length : 0;
+        const when = rp.publishedAt ? new Date(rp.publishedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        m.textContent = [ch ? `${ch} ch.` : '', rp.durSec ? fmtReplayTime(rp.durSec) : '', when].filter(Boolean).join(' · ') || 'Replay';
+        card.append(t, m);
+        card.onclick = () => {
+          W.selectedReplay = rp;
+          W.replayKey = '';
+          W.rlibKey = '';
+          renderReplayPanel(W.info || info);
+          renderScheduleAndReplays(W.info || info);
+          $('#wReplayPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+        return card;
+      }));
+    }
+  }
+}
+
+/* Poll/prediction countdowns run in the unified 1s Watch heartbeat below. */
 
 W.votes = store.get('votes:' + code, {});
 function renderPollCard(info, box = $('#wCards')) {
@@ -1779,7 +2036,23 @@ function renderPollCard(info, box = $('#wCards')) {
       const c = document.createElement('b'); c.textContent = show ? pct + '%' : '';
       b.append(bar, a, c);
     }
-    b.onclick = async () => { try { await ensureSession(); const vr = await api('wsend', { ...creds(), type: 'vote', poll: p.id, opt: i }); W.votes[p.id] = i; placeWager(p, i); if (typeof vr?.xp === 'number') { if (p.kind !== 'predict' || !(W.wagers?.[p.id]?.stake > 0)) syncUnifiedXp(vr.xp, { server: true, bump: true }); else { W.serverXp = vr.xp; const lbl = `${vr.xp.toLocaleString()} XP`; if ($('#wXpServer')) $('#wXpServer').textContent = lbl; renderPartyMe(); } } store.set('votes:' + code, W.votes); renderInteractive(W.info); } catch (e) { toast(e.message, true); } };
+    b.onclick = async () => {
+      try {
+        await ensureSession();
+        const stake = p.kind === 'predict' ? Math.min(Number(W.wagerStake) || 0, Number(W.xp) || 0) : 0;
+        const vr = p.kind === 'predict' && stake >= 10
+          ? await api('wpredict', { ...creds(), poll: p.id, opt: i, stake })
+          : await api('wsend', { ...creds(), type: 'vote', poll: p.id, opt: i });
+        W.votes[p.id] = i;
+        placeWager(p, i);
+        if (typeof vr?.xp === 'number') {
+          if (p.kind !== 'predict' || !(W.wagers?.[p.id]?.stake > 0)) syncUnifiedXp(vr.xp, { server: true, bump: true });
+          else { W.serverXp = vr.xp; const lbl = `${vr.xp.toLocaleString()} XP`; if ($('#wXpServer')) $('#wXpServer').textContent = lbl; renderPartyMe(); }
+        }
+        store.set('votes:' + code, W.votes);
+        renderInteractive(W.info);
+      } catch (e) { toast(e.message, true); }
+    };
     list.append(b);
   });
   fresh.append(k, q, list);
@@ -1923,38 +2196,38 @@ function openBountyDock() {
 }
 
 // ---------------------------------------------------------------- Stream-type deck: the show's own tools under the video → ./watch-deck.js
-const deck = createStreamDeck({
+deck = createStreamDeck({
   $, $$, code, W, store, toast, likeMsg, setAsk, money, renderPollCard, renderQueueCard, renderPartyMe,
   renderPlayExtras, renderHotspot, buyProductInline, checkoutBag, openBountyDock, submitQuestion
 });
 const { MODE_CFG, buyWithCode } = deck;
-function renderInteractive(...args) { return deck.renderInteractive(...args); }
-function scrollToMode(...args) { return deck.scrollToMode(...args); }
-function skuThumb(...args) { return deck.skuThumb(...args); }
-function salePriceOf(...args) { return deck.salePriceOf(...args); }
-function renderShopDrop(...args) { return deck.renderShopDrop(...args); }
-function renderLookbook(...args) { return deck.renderLookbook(...args); }
-function renderShopQa(...args) { return deck.renderShopQa(...args); }
-function renderGamerDeck(...args) { return deck.renderGamerDeck(...args); }
-function handle3dCtrl(...args) { return deck.handle3dCtrl(...args); }
-function dispose3dStage(...args) { return deck.dispose3dStage(...args); }
-function awardXp(...args) { return deck.awardXp(...args); }
-function placeWager(...args) { return deck.placeWager(...args); }
-function wagerRow(...args) { return deck.wagerRow(...args); }
-function settleWagers(...args) { return deck.settleWagers(...args); }
-function renderArena(...args) { return deck.renderArena(...args); }
+function renderInteractive(...args) { return deck?.renderInteractive?.(...args); }
+function scrollToMode(...args) { return deck?.scrollToMode?.(...args); }
+function skuThumb(...args) { return deck?.skuThumb?.(...args); }
+function salePriceOf(...args) { return deck?.salePriceOf?.(...args); }
+function renderShopDrop(...args) { return deck?.renderShopDrop?.(...args); }
+function renderLookbook(...args) { return deck?.renderLookbook?.(...args); }
+function renderShopQa(...args) { return deck?.renderShopQa?.(...args); }
+function renderGamerDeck(...args) { return deck?.renderGamerDeck?.(...args); }
+function handle3dCtrl(...args) { return deck?.handle3dCtrl?.(...args); }
+function dispose3dStage(...args) { return deck?.dispose3dStage?.(...args); }
+function awardXp(...args) { return deck?.awardXp?.(...args); }
+function placeWager(...args) { return deck?.placeWager?.(...args); }
+function wagerRow(...args) { return deck?.wagerRow?.(...args); }
+function settleWagers(...args) { return deck?.settleWagers?.(...args); }
+function renderArena(...args) { return deck?.renderArena?.(...args); }
 // ---------------------------------------------------------------- the watch party: top fans, your XP, watch-time badges → ./watch-party.js
-const party = createWatchParty({
+party = createWatchParty({
   $, $$, code, ACCT, W, store, get sess() { return sess; }, api, creds, toast, updateStageStatus, money,
   MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop,
   renderLookbook, renderShopQa, renderGamerDeck, dispose3dStage, awardXp,
   settleWagers, renderArena, sendReact, handleSubClick, applyModeTheater
 });
-function renderPartyMe(...args) { return party.renderPartyMe(...args); }
-function renderParty(...args) { return party.renderParty(...args); }
-function renderPlayExtras(...args) { return party.renderPlayExtras(...args); }
-function renderMode(...args) { return party.renderMode(...args); }
-function renderHotspot(...args) { return party.renderHotspot(...args); }
+function renderPartyMe(...args) { return party?.renderPartyMe?.(...args); }
+function renderParty(...args) { return party?.renderParty?.(...args); }
+function renderPlayExtras(...args) { return party?.renderPlayExtras?.(...args); }
+function renderMode(...args) { return party?.renderMode?.(...args); }
+function renderHotspot(...args) { return party?.renderHotspot?.(...args); }
 
 // ---------------------------------------------------------------- vertical handling
 function renderVertical(info) {
@@ -2181,10 +2454,10 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#wAcctPop') && !$('#wAcctPop').hidden) setAcctMenu(false);
 });
-$('#wMe').onclick = () => {
+$('#wMe').onclick = async () => {
   if (STUDIO_CHAT) return;
   if (!ACCT.user) return openSignIn();
-  if (confirm(`Signed in as ${ACCT.user.name}. Sign out of the chat?`)) signOutWatchAccount();
+  if (await wConfirm(`You’re signed in as ${ACCT.user.name}.`, { title: 'Sign out?', okText: 'Sign out', danger: true })) signOutWatchAccount();
 };
 renderWatchAccount();
 
@@ -2202,7 +2475,6 @@ function renderHost(info) {
   const h = info.host || {}, w = info.watch || {};
   $('#wHostTitle').textContent = info.offline ? `${h.name || 'This streamer'} isn’t live right now` : info.title || 'Live show';
   $('#wHostName').textContent = h.name || 'The host';
-  if ($('#wInfoName')) $('#wInfoName').textContent = h.name || 'Show info';
   if (infoBtn) infoBtn.setAttribute('data-tip', `${h.name || 'Show'} · details (I)`);
   if ($('#wEmptyHost')) $('#wEmptyHost').textContent = (h.name || 'Broadcast Host') + (h.handle ? ` · @${h.handle}` : '');
   $('#wHostHandle').textContent = h.handle ? '@' + h.handle : '';
@@ -2211,11 +2483,10 @@ function renderHost(info) {
   renderSub(h);
   $('#wHostMeta').textContent = info.offline ? 'Subscribe to get an email when they go live.' : info.ended ? 'Show ended' : [live ? (info.live?.on ? `Live for ${clockText(info.live.since)}` : 'On air now') : 'Not on air', info.viewers ? `${info.viewers} watching` : ''].filter(Boolean).join(' · ');
 
-  const av = $('#wHostAv'), topAv = $('#wInfoAv'), slateAv = $('#wEmptyAv');
+  const av = $('#wHostAv'), slateAv = $('#wEmptyAv');
   if (!av.dataset.done) {
     const ini = initialsOf(h.name), col = nameColor(h.name || '?');
     av.textContent = ini; av.style.background = col;
-    if (topAv) { topAv.textContent = ini; topAv.style.background = col; }
     if (slateAv) { slateAv.textContent = ini; slateAv.style.background = col; }
     if (h.photo) {
       av.dataset.done = '1';
@@ -2223,7 +2494,6 @@ function renderHost(info) {
         if (r.avatar) {
           W.hostAvatar = r.avatar;
           const im1 = document.createElement('img'); im1.src = r.avatar; im1.alt = ''; replaceKids(av, im1); av.style.background = 'none';
-          if (topAv) { const im2 = document.createElement('img'); im2.src = r.avatar; im2.alt = ''; replaceKids(topAv, im2); topAv.style.background = 'none'; }
           if (slateAv) { const im3 = document.createElement('img'); im3.src = r.avatar; im3.alt = ''; replaceKids(slateAv, im3); slateAv.style.background = 'none'; }
           if (W.info) renderCreatorCard(W.info);
         }
@@ -2394,6 +2664,19 @@ async function placeBid(a, amt, btn, isMax = false) {
   } catch (e) { toast(e.message, true); poll(); }
   finally { btn.disabled = false; }
 }
+/** Buy-it-now on a live auction: ends the lot immediately at the fixed price while bidding is under the server cutoff. */
+async function buyNowAuction(a, btn) {
+  try {
+    await ensureSession(); if (needName()) return;
+    btn.disabled = true;
+    const r = await api('wbuynow', { ...creds(), auction: a.id });
+    const paid = r.auction?.top?.amt ?? a.buyNow;
+    W.myBids[a.id] = paid; store.set('bids:' + code, W.myBids);
+    toast(`Bought it now for ${usd(paid)}!`);
+    if (W.info) { W.info.auction = r.auction; renderLiveActs(W.info); }
+  } catch (e) { toast(e.message, true); poll(); }
+  finally { btn.disabled = false; }
+}
 /**
  * "Set max": the ceiling this viewer will go to, entered in place on the row.
  *
@@ -2539,7 +2822,9 @@ function renderLiveActs(info) {
     r.querySelector('.wv-act-t').textContent = `${a.title} · ${usd(a.top ? a.top.amt : a.start)}`;
     const myMax = W.myMax?.[a.id];
     const winning = myMax && myMax > (a.top?.amt || 0) ? `You’re winning · max ${usd(myMax)}` : 'You’re winning';
-    r.querySelector('.wv-act-s').textContent = a.top ? (live ? (mine ? winning : `${a.top.name} leads`) : mine ? 'You won!' : `Won by ${a.top.name}`) : live ? `No bids yet · raises of ${usd(a.inc)}` : 'No bids';
+    r.querySelector('.wv-act-s').textContent = a.top
+      ? (live ? (mine ? winning : `${a.top.name} leads`) : a.boughtNow ? (mine ? 'Bought it now — pay to complete' : `Bought now by ${a.top.name}`) : mine ? 'You won!' : `Won by ${a.top.name}`)
+      : live ? `No bids yet · raises of ${usd(a.inc)}` : 'No bids';
     r.classList.toggle('mine', mine);
     // The price moved: say so visually. The row is rebuilt silently on every change, so without this the number
     // simply differs from the one that was there a moment ago and nothing marks the moment it went up.
@@ -2552,6 +2837,10 @@ function renderLiveActs(info) {
       // that looks like the first but quietly means something else.
       r.append(actButton(`Bid ${usd(next)}`, true, (b) => placeBid(a, next, b)));
       r.append(actButton('Set max…', false, (b) => openMaxBid(a, next, b)));
+      const bnCut = a.buyNow > 0 ? Math.round(a.buyNow * (a.buyNowPct || 50) / 100) : 0;
+      if (a.buyNow > 0 && (!a.top || a.top.amt < bnCut)) {
+        r.append(actButton(`Buy now ${usd(a.buyNow)}`, false, (b) => buyNowAuction(a, b)));
+      }
     }
     if (!live && mine && a.status === 'sold') r.append(actButton(`Pay ${usd(a.top.amt)}`, true, (b) => payAuction(a, b)));
     rows.push(r);
@@ -2678,7 +2967,40 @@ function tickActs() {
     if (left <= 0 && raid && W.raidStay !== raid.at + raid.url) goRaid(raid);
   }
 }
-setInterval(tickActs, 500);
+// Unified visibility-aware 1s heartbeat (clocks, polls, prediction rings, auctions/raids, momentum decay)
+let _hbTick = 0;
+function watchHeartbeat() {
+  if (document.hidden) return;
+  _hbTick++;
+  const now = Date.now();
+  if (W.info?.live?.on) {
+    const lt = $('#wLiveText');
+    if (lt) lt.textContent = 'Live · ' + clockText(W.info.live.since);
+  }
+  updateHudUptime();
+  if (W.reactMomentum > 0) {
+    W.reactMomentum = Math.max(0, W.reactMomentum - 1.0);
+    renderHype(W.info || {});
+    renderMoodMeter(W.info || {});
+  }
+  for (const el of $$('[data-until]')) {
+    const ms = Number(el.dataset.until) - now;
+    el.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} left` : 'ended';
+  }
+  for (const el of $$('[data-ring]')) {
+    const until = Number(el.dataset.ring), from = Number(el.dataset.ringFrom) || until;
+    const span = Math.max(1, until - from), left = Math.max(0, until - now);
+    const frac = Math.max(0, Math.min(1, left / span));
+    const go = el.querySelector('.wv-ring-go');
+    if (go) go.style.strokeDashoffset = String((1 - frac) * 100.5);
+    el.classList.toggle('soon', left > 0 && left < 10000);
+    const n = el.querySelector('b');
+    if (n) n.textContent = left <= 0 ? '0' : left >= 60000 ? `${Math.ceil(left / 60000)}m` : String(Math.ceil(left / 1000));
+  }
+  tickActs();
+}
+setInterval(watchHeartbeat, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watchHeartbeat(); });
 // Ambient surround behind the player: a 64×36 copy of the direct video, blurred by CSS, ~8 times a second.
 {
   const amb = $('#wAmbient'), ag = amb?.getContext('2d');
@@ -2696,14 +3018,91 @@ setInterval(tickActs, 500);
 // Arriving from a raid: say hello.
 { const from = new URLSearchParams(location.search).get('raid'); if (from) setTimeout(() => toast(`👋 You arrived with the raid from ${from.slice(0, 60)}`), 1200); }
 
+function safeSponsorUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function renderWatchSponsor(info) {
+  const slot = $('#wSponsorSlot');
+  if (!slot) return;
+  const sp = info?.found ? info.sponsors : null;
+  if (!sp || !sp.id || (!sp.brand && !sp.headline)) {
+    slot.hidden = true;
+    slot.dataset.key = '';
+    slot.textContent = '';
+    return;
+  }
+  const href = safeSponsorUrl(sp.url);
+  const key = JSON.stringify([sp.id, sp.brand || '', sp.headline || '', sp.code || '', href]);
+  if (slot.dataset.key === key) { slot.hidden = false; return; }
+  slot.dataset.key = key;
+  const card = document.createElement('div');
+  card.className = 'wv-sponsor-card';
+  const copy = document.createElement('div');
+  copy.className = 'wv-sponsor-copy';
+  const eyebrow = document.createElement('span');
+  eyebrow.className = 'wv-sponsor-k';
+  eyebrow.textContent = 'Sponsored';
+  const title = document.createElement('b');
+  title.className = 'wv-sponsor-brand';
+  title.textContent = sp.brand || 'Partner';
+  const sub = document.createElement('span');
+  sub.className = 'wv-sponsor-hl';
+  sub.textContent = sp.headline || '';
+  copy.append(eyebrow, title);
+  if (sp.headline) copy.append(sub);
+  const acts = document.createElement('div');
+  acts.className = 'wv-sponsor-acts';
+  const trackClick = () => {
+    api('wsponsorClick', { ...creds(), sponsorId: sp.id }).catch(() => {});
+  };
+  if (sp.code) {
+    const codeBtn = document.createElement('button');
+    codeBtn.type = 'button';
+    codeBtn.className = 'btn sm ghost wv-sponsor-code';
+    codeBtn.textContent = `Code: ${sp.code}`;
+    codeBtn.onclick = () => {
+      trackClick();
+      navigator.clipboard?.writeText(sp.code).then(
+        () => toast(`Copied code ${sp.code}`),
+        () => toast(`Use code ${sp.code}`),
+      );
+    };
+    acts.append(codeBtn);
+  }
+  if (href) {
+    const a = document.createElement('a');
+    a.className = 'btn sm primary wv-sponsor-cta';
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'Visit partner';
+    a.addEventListener('click', trackClick);
+    acts.append(a);
+  }
+  card.append(copy, acts);
+  replaceKids(slot, card);
+  slot.hidden = false;
+}
+
 // ---------------------------------------------------------------- Watch Party Bento Hub (Creator Profile + Showcase) → ./watch-hub.js
-const hub = createWatchHub({
+hub = createWatchHub({
   $, $$, W, api, nameColor, openTipDock, openHostDrawer, setTab, MODE_CFG, scrollToMode, voiceOpen,
   initialsOf, handleSubClick, countdownText
 });
-function renderStreamType(...args) { return hub.renderStreamType(...args); }
-function renderCreatorCard(...args) { return hub.renderCreatorCard(...args); }
-function renderShowcase(...args) { return hub.renderShowcase(...args); }
+function renderStreamType(...args) { return hub?.renderStreamType?.(...args); }
+function renderCreatorCard(...args) { return hub?.renderCreatorCard?.(...args); }
+function renderShowcase(...args) { return hub?.renderShowcase?.(...args); }
+if (W.info) {
+  hub.renderStreamType(W.info);
+  hub.renderCreatorCard(W.info);
+  hub.renderShowcase(W.info);
+}
 
 // ---------------------------------------------------------------- subscribe
 const SUBS = {
@@ -2714,7 +3113,7 @@ const subKey = (h) => (h?.handle || h?.name || '').toLowerCase();
 function renderSub(h) {
   const on = !!SUBS.get()[subKey(h)];
   W.subHost = h;
-  for (const [btnSel, txtSel] of [['#wSub', '#wSubText'], ['#wSubTop', '#wSubTopText'], ['#wSubCard', '#wSubCardText']]) {
+  for (const [btnSel, txtSel] of [['#wSub', '#wSubText'], ['#wSubCard', '#wSubCardText']]) {
     const btn = $(btnSel); if (!btn) continue;
     btn.hidden = !h?.alerts;
     btn.classList.toggle('on', on);
@@ -2730,7 +3129,7 @@ function renderSub(h) {
 async function handleSubClick() {
   const h = W.subHost || {}, all = SUBS.get(), t = all[subKey(h)];
   if (t) {
-    if (!confirm(`Stop getting emails when ${h.name || 'they'} go live?`)) return;
+    if (!(await wConfirm(`You won’t get email alerts when ${h.name || 'they'} go live.`, { title: 'Unsubscribe?', okText: 'Unsubscribe', danger: true }))) return;
     try { await api('wunsub', { t: t === true ? '' : t }); } catch {}
     delete all[subKey(h)]; SUBS.set(all); renderSub(h); toast('Unsubscribed. You won’t get live alerts.');
     return;
@@ -2741,7 +3140,6 @@ async function handleSubClick() {
   $('#wSubDlg').showModal(); $('#wSubEmail').focus();
 }
 if ($('#wSub')) $('#wSub').onclick = handleSubClick;
-if ($('#wSubTop')) $('#wSubTop').onclick = handleSubClick;
 if ($('#wSubCard')) $('#wSubCard').onclick = handleSubClick;
 
 $('#wSubForm').addEventListener('submit', async (e) => {
@@ -3034,15 +3432,17 @@ async function buyProductInline(drop, sale) {
 }
 
 /** The bag: one card payment for everything in it, in the page (never the store's own site). */
-async function checkoutBag(lines, total, onPaid) {
+async function checkoutBag(lines, total, onPaid, coupon = '') {
   const host = $('#wShopCheckout');
   if (!host || !lines?.length) return;
   try {
     await ensureSession();
     if (!sess?.named) { openSignIn(); return; }
-    const r = await api('wcartbuy', { ...creds(), lines: lines.map((l) => ({ id: l.id, qty: l.qty })) });
+    const cleanCoupon = String(coupon || W.bagCoupon || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+    const r = await api('wcartbuy', { ...creds(), lines: lines.map((l) => ({ id: l.id, qty: l.qty })), ...(cleanCoupon ? { coupon: cleanCoupon } : {}) });
+    const promoTag = r.promo ? ` (${r.promo.kind === 'coupon' ? r.promo.code : r.promo.label} · ${r.promo.pct}% off)` : '';
     await openCheckout({
-      ...r, label: `Your bag · ${'$' + (r.cents / 100).toFixed(2)}`,
+      ...r, label: `Your bag · ${'$' + (r.cents / 100).toFixed(2)}${promoTag}`,
       onPaid: async () => {
         const done = await confirmShopOrder(r.orderId);
         if (done.expired) { toast('Checkout expired before payment completed.', true); return; }
@@ -3270,8 +3670,8 @@ async function translateText(text, lang) {
   const p = fetch('/api/translate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: text.slice(0, 400), targetLang: lang }),
-  }).then((r) => r.ok ? r.json() : { text }).then((d) => d.text || text).catch(() => text);
+    body: JSON.stringify({ texts: [text.slice(0, 320)], lang }),
+  }).then((r) => r.ok ? r.json() : { translations: [text] }).then((d) => d.translations?.[0] || d.text || text).catch(() => text);
   TR_CACHE.set(key, p);
   return p;
 }

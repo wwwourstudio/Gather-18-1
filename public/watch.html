@@ -62,9 +62,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/tokens.css?v=20261209d">
-<link rel="stylesheet" href="/ui.css?v=20261209d">
-<link rel="stylesheet" href="/watch.css?v=20261209d">
+<link rel="stylesheet" href="/tokens.css?v=20261219g">
+<link rel="stylesheet" href="/ui.css?v=20261219g">
+<link rel="stylesheet" href="/watch.css?v=20261219g">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -304,8 +304,50 @@
         <ul class="wv-lb-track" id="wLookbookTrack"></ul>
       </section>
 
+      <!-- Flash coupons & bundle deals ribbon (watch.js renderDealsBar) -->
+      <div class="wv-deals-bar" id="wDealsBar" role="region" aria-label="Active deals and coupons" hidden></div>
+
+      <!-- Published Interactive Shoppable VOD Replay (watch.js renderReplayPanel) -->
+      <section class="wv-replay-panel" id="wReplayPanel" aria-label="Interactive show replay" hidden>
+        <div class="wv-rp-head">
+          <div>
+            <span class="wv-rp-eyebrow">INTERACTIVE REPLAY</span>
+            <h2 id="wReplayTitle">Show replay</h2>
+          </div>
+          <span class="wv-rp-meta num" id="wReplayMeta"></span>
+        </div>
+        <video class="wv-rp-video" id="wReplayVideo" controls playsinline hidden></video>
+        <div class="wv-rp-chapters" id="wReplayChapters" role="list" aria-label="Replay chapters"></div>
+        <div class="wv-rp-featured" id="wReplayFeatured" hidden></div>
+      </section>
+
+      <!-- Upcoming Shows Schedule (RSVP + .ics) & Replay VOD Library (watch.js renderScheduleAndReplays) -->
+      <section class="wv-sched-panel" id="wSchedulePanel" aria-label="Upcoming shows and past replays" hidden>
+        <div class="wv-sched-block" id="wSchedBlock" hidden>
+          <div class="wv-rp-head">
+            <div>
+              <span class="wv-rp-eyebrow">UPCOMING SHOWS</span>
+              <h2>Schedule &amp; RSVP</h2>
+            </div>
+          </div>
+          <ul class="wv-sched-list" id="wSchedList" aria-label="Scheduled shows"></ul>
+        </div>
+        <div class="wv-sched-block" id="wReplayLibBlock" hidden>
+          <div class="wv-rp-head">
+            <div>
+              <span class="wv-rp-eyebrow">REPLAY LIBRARY</span>
+              <h2>Past episodes</h2>
+            </div>
+          </div>
+          <div class="wv-rlib-grid" id="wReplayLib" role="list" aria-label="Past published replays"></div>
+        </div>
+      </section>
+
       <!-- Live actions right under the video: auction bidding, giveaway entry, shoutout, raid (watch.js renderLiveActs) -->
       <div class="wv-acts" id="wActs" aria-live="polite" hidden></div>
+
+      <!-- Active sponsor slot wired to wsponsorClick (watch.js renderWatchSponsor) -->
+      <div class="wv-sponsor-slot" id="wSponsorSlot" aria-label="Featured sponsor" hidden></div>
 
       <!-- Redesigned Below-Video Broadcast Hub: Clean Borderless Show Header + Unified Dock -->
       <div class="wv-below-v2" id="wBelowHub">
@@ -511,6 +553,7 @@
           <option value="Korean">한국어</option>
           <option value="Hindi">हिन्दी</option>
           <option value="Arabic">العربية</option>
+          <option value="Chinese">中文</option>
         </select>
         <span class="wv-meta num" id="wChatState"></span>
         <button class="icon-btn sm wv-collapse" id="wChatCollapse" type="button" aria-label="Collapse chat (C)" data-tip="Collapse chat (C)"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-chevron-right"/></svg></button>
@@ -973,6 +1016,6 @@
     });
   })();
 </script>
-<script type="module" src="/watch.js?v=20261209d"></script>
+<script type="module" src="/watch.js?v=20261219g"></script>
 </body>
 </html>

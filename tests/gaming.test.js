@@ -298,6 +298,10 @@ const setStreamType = (p, type) => p.evaluate((t) => {
     check('…with the capture-card HDCP hint in the panel', /HDCP/.test(await a.textContent('#gmSourceHint')));
 
     // A capture card is a video input: pick one and the studio treats it as a game source.
+    if (!(await a.isVisible('#gmSourceActions [data-gmsrc="card"]'))) {
+      await a.click('[data-tab="gaming"]');
+      await a.waitForSelector('#gmSourceActions [data-gmsrc="card"]', { state: 'visible', timeout: 5000 });
+    }
     await a.click('#gmSourceActions [data-gmsrc="card"]');
     await a.waitForSelector('#gmCardPick:not([hidden])', { timeout: 10000 });
     const devices = await a.evaluate(() => document.querySelectorAll('#gmCardSelect option').length);

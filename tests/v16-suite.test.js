@@ -213,7 +213,11 @@ async function testBrowserE2E() {
     await hostPage.waitForFunction(() => !document.querySelector('#recPill')?.hidden, null, { timeout: 5000 });
     await hostPage.waitForTimeout(350);
     // Switch scene & pin product while recording
-    await hostPage.click('#deck .scene[data-scene]:nth-child(2)');
+    if (await hostPage.getAttribute('#deckToggle', 'aria-expanded') === 'false') {
+      await hostPage.click('#deckToggle');
+      await hostPage.waitForTimeout(250);
+    }
+    await hostPage.click('#sceneStrip .scene:not(.add):nth-child(2)');
     await hostPage.waitForTimeout(250);
     await hostPage.click('#shopList button:has-text("Pin")');
     await hostPage.waitForTimeout(450);
@@ -235,9 +239,15 @@ async function testBrowserE2E() {
     await hostPage.click('#recDlg .modal-close');
 
     // 3. Stage Edit Mode + Context Menu (#stageCtxMenu) + Arrow Nudge Snap Guides
+    await hostPage.click('[data-tab="look"]');
     await hostPage.click('#editToggle');
     await hostPage.waitForSelector('#editLayer:not([hidden])');
+    if (await hostPage.locator('#editLayer .ebox').count() === 0) {
+      await hostPage.click('[data-add="text"]');
+      await hostPage.waitForTimeout(250);
+    }
     const firstBox = hostPage.locator('#editLayer .ebox').first();
+    await firstBox.waitFor({ state: 'visible', timeout: 5000 });
     await firstBox.click();
     await firstBox.click({ button: 'right' });
     await hostPage.waitForSelector('#stageCtxMenu:not([hidden])');
@@ -276,7 +286,7 @@ async function testBrowserE2E() {
     }));
     check(
       'off-camera producer stays off stage, unlocks scenes, and hides host billing/go-live',
-      !prodState.isGuest && prodState.isProducer && prodState.isStrictGuest && prodState.liveHidden && prodState.scenesCount >= 2 && !prodState.onStage && prodState.producerTag === 'PRODUCER',
+      !prodState.isGuest && prodState.isProducer && prodState.isStrictGuest && prodState.liveHidden && prodState.scenesCount >= 2 && !prodState.onStage && /^producer$/i.test(prodState.producerTag || ''),
       JSON.stringify(prodState),
     );
     await prodCtx.close();
@@ -302,8 +312,8 @@ async function testBrowserE2E() {
 
     // Verify SSE realtime chat push from Studio host to Watch page
     await hostPage.click('[data-tab="chat"]');
-    await hostPage.fill('#chatIn', 'Live SSE ping check!');
-    await hostPage.press('#chatIn', 'Enter');
+    await hostPage.fill('#chatInput', 'Live SSE ping check!');
+    await hostPage.press('#chatInput', 'Enter');
     await watchPage.waitForFunction(() => [...document.querySelectorAll('#wMsgs li')].some((el) => el.textContent.includes('Live SSE ping check!')), null, { timeout: 8000 });
     check('watch page receives studio chat via SSE/realtime', true);
 

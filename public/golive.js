@@ -177,31 +177,54 @@ export function createGoLive(app) {
     const camOn = !!(S.local?.camOn && (app.outVideo?.() || S.local?.cam));
     const micOn = !!(S.local?.micOn && S.local?.audio);
     const ready = readyDests();
+    const titleText = String(S.state?.title || $('#studioTitle')?.textContent || '').trim();
+    const hasCustomTitle = titleText.length >= 2 && !/^gather studio$/i.test(titleText);
+    const wUrl = watchLink();
+    const hasWatch = !!wUrl;
+
     setPfRow('#pfCam', camOn ? 'ok' : 'warn', camOn ? 'Active' : 'Camera off', $('#pfCamFix'), !camOn);
     setPfRow('#pfMic', micOn ? 'ok' : 'warn', micOn ? 'Active' : 'Mic muted', $('#pfMicFix'), !micOn);
     setPfRow('#pfDest', ready.length ? 'ok' : 'warn', ready.length ? `${ready.length} platform${ready.length === 1 ? '' : 's'} armed` : 'Watch page only (add RTMP)', $('#pfDestFix'), !ready.length && S.relayOn);
+    setPfRow('#pfTitle', hasCustomTitle ? 'ok' : 'warn', hasCustomTitle ? titleText : 'Add a show title for viewers', $('#pfTitleFix'), !hasCustomTitle);
+    setPfRow('#pfWatch', hasWatch ? 'ok' : 'warn', hasWatch ? 'Live player & chat link ready' : 'Enter a studio to generate link', $('#pfWatchFix'), hasWatch);
     setPfRow('#pfNet', 'checking', 'Measuring…');
+
+    const updateSummary = (states) => {
+      const okCount = states.filter((s) => s === 'ok').length;
+      const total = states.length;
+      const pct = Math.round((okCount / total) * 100);
+      const countEl = $('#pfCount');
+      if (countEl) countEl.textContent = `${okCount} / ${total} ready`;
+      const prog = $('#pfProgress');
+      if (prog) prog.setAttribute('aria-valuenow', String(okCount));
+      const fill = $('#pfProgressFill');
+      if (fill) fill.style.width = pct + '%';
+      if (overall) {
+        const st = states.includes('err') ? 'err' : states.includes('warn') ? 'warn' : 'ok';
+        overall.dataset.state = st;
+        overall.textContent = st === 'ok' ? 'All set' : st === 'err' ? 'Action needed' : 'Review items';
+      }
+    };
+
     let netState = 'warn';
     try {
       const t0 = performance.now();
       const cfg = await api('config');
       const ms = Math.max(1, Math.round(performance.now() - t0));
+      const est = navigator.connection?.downlink ? ` · ~${Math.max(1.0, Math.min(25, navigator.connection.downlink * 0.6)).toFixed(1)} Mbps` : '';
       netState = cfg?.ok ? (ms > 800 ? 'warn' : 'ok') : 'err';
-      setPfRow('#pfNet', netState, `${ms} ms · ${cfg?.ok ? 'Relay ready' : (cfg?.problem || 'Check server')}`);
+      setPfRow('#pfNet', netState, `${ms} ms${est} · ${cfg?.ok ? 'Relay ready' : (cfg?.problem || 'Check server')}`);
     } catch (e) {
       netState = 'err';
       setPfRow('#pfNet', 'err', e?.message || 'Unreachable');
     }
-    if (overall) {
-      const allStates = [camOn ? 'ok' : 'warn', micOn ? 'ok' : 'warn', netState, ready.length ? 'ok' : 'warn'];
-      const st = allStates.includes('err') ? 'err' : allStates.includes('warn') ? 'warn' : 'ok';
-      overall.dataset.state = st;
-      overall.textContent = st === 'ok' ? 'Ready to go live' : st === 'err' ? 'Action needed' : 'Review warnings';
-    }
+    updateSummary([camOn ? 'ok' : 'warn', micOn ? 'ok' : 'warn', netState, ready.length ? 'ok' : 'warn', hasCustomTitle ? 'ok' : 'warn', hasWatch ? 'ok' : 'warn']);
   }
   $('#pfCamFix')?.addEventListener('click', async () => { await app.setCam?.(true); runPreflight(); });
   $('#pfMicFix')?.addEventListener('click', async () => { await app.setMic?.(true); runPreflight(); });
   $('#pfDestFix')?.addEventListener('click', () => { $('#liveSec')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#destAdd')?.focus(); });
+  $('#pfTitleFix')?.addEventListener('click', () => { $('#liveDlg')?.close(); setTab('look:brand'); setTimeout(() => $('#studioNameInput, #brandShowTitle, #bannerText')?.focus?.(), 140); });
+  $('#pfWatchFix')?.addEventListener('click', () => { const u = watchLink(); if (u) copy(u, 'Watch page link copied.'); });
   $('#livePfRecheck')?.addEventListener('click', () => { runPreflight(); });
   function renderLive() {
     const host = isHost(), L = S.live, on = L?.phase === 'live';
@@ -504,6 +527,33 @@ export function createGoLive(app) {
             a.download = `gather-${S.studio || 'studio'}-chapters-${stamp}.json`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(u), 2000);
+          };
+        }
+        const pubBtn = $('#recPublishReplay');
+        if (pubBtn) {
+          pubBtn.disabled = !canProduce() || !S.studio;
+          pubBtn.textContent = 'Publish to Watch Page';
+          pubBtn.onclick = () => {
+            if (!canProduce() || !S.studio) return toast('Only the host or producer can publish replays.', { err: true });
+            const rawUrl = ($('#recReplayUrl')?.value || '').trim();
+            const videoUrl = /^https:\/\/[^\s<>"']{3,400}$/.test(rawUrl) ? rawUrl : '';
+            if (rawUrl && !videoUrl) return toast('Replay URL must start with https://', { err: true });
+            const entry = {
+              id: 'rp_' + Date.now().toString(36),
+              published: true,
+              title: S.state?.title || 'Show replay',
+              durSec: Math.round(dur / 1000),
+              videoUrl,
+              publishedAt: Date.now(),
+              chapters: chs,
+            };
+            const prevLib = Array.isArray(S.state?.replays) ? S.state.replays : [];
+            setStage({
+              replay: entry,
+              replays: [entry, ...prevLib.filter((x) => x?.title !== entry.title || x?.publishedAt !== entry.publishedAt)].slice(0, 12),
+            });
+            pubBtn.textContent = 'Published!';
+            toast('Interactive replay chapters published to your Watch Page.');
           };
         }
       }
