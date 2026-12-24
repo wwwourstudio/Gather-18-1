@@ -1295,12 +1295,21 @@ async function join(code, opts = {}) {
   await onServer(r);
 }
 
+let aiStatusChecked = false;
 async function onServer(m) {
   switch (m.type) {
     case 'joined': {
       const wasHosting = isHost() && !S.studio;
       S.id = m.id; S.tok = m.tok; S.wsToken = m.wsToken || ''; S.studio = m.studio; S.host = m.host; S.short = m.short || ""; S.shortInvite = m.inviteShort || "";
       S.local.joinedAt = Date.now();
+      // Tell the host once, in the studio chat (not the one-at-a-time toast slot, which live controls like Undo need),
+      // when the server has no Gemini key, instead of letting every AI feature fail quietly.
+      if (S.host === S.id && !aiStatusChecked) {
+        aiStatusChecked = true;
+        fetch('/api/health').then((r) => r.json()).then((h) => {
+          if (h && h.ai === false) sysMsg('Gemini isn’t set up on this server, so Sam, translation, captions and the AI tools are off. Add GEMINI_API_KEY to the server to turn them on.');
+        }).catch(() => {});
+      }
       if (S.voiceOnly && S.local.camOn) setCam(false); // joined by voice from the watch page: camera stays off
       S.iceServers = await iceConfig(m.iceServers);
       const pre = S.state;
