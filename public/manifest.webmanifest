@@ -1,0 +1,21 @@
+{
+  "name": "gather — The conversation studio",
+  "short_name": "gather",
+  "description": "Multi-party WebRTC studio with a recordable stage, scenes, live shopping drops, AI producer, and multistreaming.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08090c",
+  "theme_color": "#08090c",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

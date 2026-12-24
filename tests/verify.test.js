@@ -215,6 +215,41 @@ const rootOf = (C, n) => { const ls = []; for (let i = 0; i < n; i++) ls.push(V.
       check('a reordered log is detected', !V.auditLog.verifyLog(reordered, key).ok);
       check('the wrong log key is detected', !V.auditLog.verifyLog(log, Buffer.alloc(32, 2)).ok);
     }
+
+    // ---------------------------------------------------------------- normative vectors (tests/vectors/verify-v1.json)
+    {
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const vecPath = path.join(__dirname, 'vectors', 'verify-v1.json');
+      const vec = JSON.parse(fs.readFileSync(vecPath, 'utf8'));
+      check('vector file proto matches', vec.proto === V.PROTO);
+      const parseNum = (x) => (x === '-0' ? -0 : x === 'NaN' ? NaN : x === 'Infinity' ? Infinity : x === '-Infinity' ? -Infinity : x);
+      for (const p of vec.philox4x32_10) {
+        const got = V.philox4x32_10(p.ctr, p.key).map((x) => (x >>> 0).toString(16).padStart(8, '0'));
+        check(`vector philox ${p.name}`, JSON.stringify(got) === JSON.stringify(p.out_hex));
+      }
+      const f16Ok = vec.f16round.every((row) => Object.is(V.f16round(parseNum(row.in)), parseNum(row.out)) && V.isF16Exact(parseNum(row.in)) === row.exact);
+      check('vector f16round table matches', f16Ok);
+      const mLeaves = vec.merkle.leaves_hex.map((h) => Buffer.from(h, 'hex'));
+      check('vector merkle node(0,1) matches', V.merkle.node(mLeaves[0], mLeaves[1]).toString('hex') === vec.merkle.node_0_1_hex);
+      const mRootsOk = Object.entries(vec.merkle.roots_hex).every(([cnt, want]) => V.merkle.root(mLeaves.slice(0, Number(cnt))).toString('hex') === want);
+      check('vector merkle roots (including odd counts) match', mRootsOk);
+      const vKeys = Object.fromEntries(Object.entries(vec.challenge.keys_hex).map(([k, v]) => [k, Buffer.from(v, 'hex')]));
+      const cs = V.deriveChallenge({ keys: vKeys, key_id: vec.challenge.key_id, job_id: vec.challenge.job_id, root: Buffer.from(vec.challenge.root_hex, 'hex'), nonce: Buffer.from(vec.challenge.nonce_hex, 'hex') });
+      const words = Array.from({ length: vec.challenge.first_words_u32.length }, () => cs.next() >>> 0);
+      check('vector challenge stream words match', JSON.stringify(words) === JSON.stringify(vec.challenge.first_words_u32));
+      const ps2 = V.samplePrimesDistinct(V.deriveChallenge({ keys: vKeys, key_id: vec.challenge.key_id, job_id: vec.challenge.job_id, root: Buffer.from(vec.challenge.root_hex, 'hex'), nonce: Buffer.from(vec.challenge.nonce_hex, 'hex') }), vec.challenge.sample_primes.length);
+      check('vector sampled primes match', JSON.stringify(ps2) === JSON.stringify(vec.challenge.sample_primes));
+      for (const tc of vec.cases) {
+        const root = Buffer.from(tc.root_hex, 'hex');
+        const nonce = Buffer.from(tc.nonce_hex, 'hex');
+        const rounds = tc.mode === V.PREC.I8
+          ? V.samplePrimesDistinct(V.deriveChallenge({ keys: vKeys, key_id: tc.key_id, job_id: tc.job_id, root, nonce }), 2).map((p, i) => ({ p, stream: V.deriveChallenge({ keys: vKeys, key_id: tc.key_id, job_id: `${tc.job_id}-r${i}`, root, nonce }) }))
+          : Array.from({ length: 2 }, (_, i) => ({ stream: V.deriveChallenge({ keys: vKeys, key_id: tc.key_id, job_id: `${tc.job_id}-r${i}`, root, nonce }) }));
+        const res = runStream({ A: Float64Array.from(tc.A), B: Float64Array.from(tc.B), C: Float64Array.from(tc.C), n: tc.n, mode: tc.mode, rounds, root });
+        check(`vector case ${tc.job_id}`, res.ok === tc.expect_ok && (res.reason || null) === tc.reason);
+      }
+    }
   } catch (e) {
     check('suite ran', false, e && (e.stack || e.message));
   }

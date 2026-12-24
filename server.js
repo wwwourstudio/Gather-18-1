@@ -321,7 +321,22 @@ const gatherServer = http.createServer(async (req, res) => {
   if (u.pathname === '/api/verify' && (req.method === 'GET' || req.method === 'POST')) {
     if (req.method === 'GET') {
       const studio = String(u.searchParams.get('studio') || '').trim();
-      const receipts = studio ? await db.listComputeReceipts(studio, 15) : [];
+      let receipts = [];
+      if (studio) {
+        const authHeader = String(req.headers.authorization || '');
+        const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+        const ctx = await verifyStudioAuth({
+          studio,
+          wsToken: u.searchParams.get('wsToken') || u.searchParams.get('token') || bearer,
+          id: u.searchParams.get('id'),
+          tok: u.searchParams.get('tok'),
+          acct: u.searchParams.get('acct'),
+        });
+        if (!ctx || ctx.role === 'account' || ctx.role === 'viewer') {
+          return json(res, 401, { error: 'Unauthorized compute receipt request.' });
+        }
+        receipts = await db.listComputeReceipts(studio, 15);
+      }
       const curated = verifyMod.abcWitness.CURATED_ABC_WITNESSES.map((w) => ({
         name: w.name,
         ...verifyMod.analyzeAbcTriple(w),

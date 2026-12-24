@@ -524,7 +524,7 @@ function initBrandRedesign(api) {
     actions.className = 'bk-tools form';
     actions.innerHTML = `
       <div class="row">
-        <button type="button" class="btn sm grow" id="saveMyTheme">+ Save look</button>
+        <button type="button" class="btn sm grow" id="saveMyTheme"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Save look</button>
         <button type="button" class="btn sm" id="exportBrandBtn">Export</button>
         <button type="button" class="btn sm" id="importBrandBtn">Import</button>
         <button type="button" class="btn sm ghost" id="resetBrandBtn" data-tip="Reset brand kit to defaults">Reset</button>
@@ -945,7 +945,7 @@ function initOverlaysUpgrades(api) {
       <textarea class="input sm" id="spScript" rows="2" maxlength="320" placeholder="Spoken read teleprompter cue (optional)"></textarea>
       <div class="row2">
         <input class="input sm" id="spUrl" maxlength="300" placeholder="https://sponsor.example.com" spellcheck="false">
-        <button type="button" class="btn sm primary" id="spAddBtn">+ Add slot</button>
+        <button type="button" class="btn sm primary" id="spAddBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add slot</button>
       </div>
       <ul class="el-list" id="spList"></ul>
       <button type="button" class="btn sm ghost" id="spExportRep" hidden>Download sponsor report (.txt)</button>
@@ -1440,7 +1440,7 @@ function initAiWorkflowUpgrade(api) {
         <b>Upload example images (up to 3)</b>
         <small>Drop screenshots, logos, or brand inspiration here — or paste with ⌘V / Ctrl+V</small>
       </div>
-      <button type="button" class="btn sm primary" id="aidPickExamples">+ Upload examples</button>
+      <button type="button" class="btn sm primary" id="aidPickExamples"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Upload examples</button>
     `;
     refsWrap.prepend(dz);
     $('#aidPickExamples', dz).onclick = () => aidFile.click();

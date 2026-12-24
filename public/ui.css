@@ -19,7 +19,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
 ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 :focus { outline: none; }
-:focus-visible { outline: none; box-shadow: var(--ring); }
+:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring); }
 .num { font-variant-numeric: tabular-nums; }
 .caps { font-size: var(--fs-11); font-weight: 600; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--ink-3); }
 kbd { font: 600 var(--fs-11)/1 var(--font-ui); font-variant-numeric: tabular-nums; padding: 2px var(--sp-1); min-width: 16px; text-align: center; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: var(--fill); color: var(--ink-2); }
@@ -334,8 +334,13 @@ input[type="checkbox"]:not(.toggle), input[type="radio"] { width: var(--icon-sm)
 .composer-hint kbd { font-size: 10px; padding: 1px 4px; }
 .composer-hint .btn.link { font-size: var(--fs-11); }
 
-/* Focus must survive every variant that clears box-shadow (ghost, danger, header buttons). */
-.btn:is(.ghost, .danger, .hdr, .link):focus-visible, .icon-btn:focus-visible, .plat-body input:focus-visible { box-shadow: var(--ring); outline: 2px solid transparent; }
+/* Focus must survive every variant that clears box-shadow (ghost, danger, header, primary, swatch buttons). */
+.btn:is(.ghost, .danger, .hdr, .primary, .link):focus-visible,
+.icon-btn:focus-visible,
+.seg > button:focus-visible,
+.swatches button:focus-visible,
+.bgs button:focus-visible,
+.plat-body input:focus-visible { box-shadow: var(--ring); outline: 2px solid transparent; }
 
 /* ---------------------------------------------------------------- skeletons
    Placeholders in the shape of what's coming, with one soft light passing over them. .sk is the surface;

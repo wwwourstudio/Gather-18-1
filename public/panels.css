@@ -59,52 +59,75 @@ nav.rail.glass {
 }
 #side .ph-tools {
   background: var(--pn-bg) !important;
-  padding: 8px 14px !important;
-  gap: 8px !important;
+  padding: 6px 12px !important;
+  gap: 6px !important;
   border-bottom: 1px solid var(--pn-line) !important;
 }
 #side .panel > .panel-body { background: transparent !important; padding: 12px 12px 16px !important; gap: 10px !important; }
 
-/* ---- jump chips / in-panel tabs: one row that scrolls, fades at the edges, never cuts a word off ----------- */
+/* ---- jump chips / in-panel tabs: compact, well-padded pills in one scrolling row ----------------------------- */
 #side .ph-chips,
-#side .ph-tools .ph-scroll-nav {
+#side .ph-tools .ph-scroll-nav,
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter {
   display: flex !important;
+  align-items: center !important;
   flex-wrap: nowrap !important;
-  gap: 6px !important;
+  gap: 5px !important;
   overflow-x: auto !important;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  margin: 0 -14px !important;
-  padding: 1px 14px !important;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+  margin: 0 -12px !important;
+  padding: 0 12px !important;
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
 }
 #side .ph-chips::-webkit-scrollbar,
 #side .ph-tools .ph-scroll-nav::-webkit-scrollbar { display: none; }
 #side .ph-chip,
 #side .ph-tools .ph-scroll-nav > button,
-#side .ph-tools .ph-scroll-nav > [role="tab"] {
+#side .ph-tools .ph-scroll-nav > [role="tab"],
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter > [role="tab"] {
   flex: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
   scroll-snap-align: start;
   white-space: nowrap !important;
-  height: var(--h-sm) !important;
-  padding: 0 11px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 12px !important;
   border-radius: var(--r-full) !important;
   border: 1px solid var(--pn-line) !important;
   background: var(--pn-card) !important;
   color: var(--ink-2) !important;
-  font-size: var(--fs-12) !important;
+  font-size: 11.5px !important;
   font-weight: 600 !important;
+  line-height: 1 !important;
   box-shadow: none !important;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter > [role="tab"] .cf-cnt {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  font-size: 10px;
+  line-height: 1;
 }
 #side .ph-chip:hover,
-#side .ph-tools .ph-scroll-nav > button:hover { color: var(--ink) !important; background: var(--pn-card-hover) !important; }
+#side .ph-tools .ph-scroll-nav > button:hover,
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter > [role="tab"]:hover { color: var(--ink) !important; background: var(--pn-card-hover) !important; }
 #side .ph-chip.on,
 #side .ph-chip[aria-current="true"],
 #side .ph-tools .ph-scroll-nav > button.on,
-#side .ph-tools .ph-scroll-nav > [aria-selected="true"] {
+#side .ph-tools .ph-scroll-nav > [aria-selected="true"],
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter > [role="tab"].on,
+#side .panel[data-panel="chat"] > .ph-tools #chatFilter > [role="tab"][aria-selected="true"] {
   color: var(--ink) !important;
   background: var(--accent-soft) !important;
-  border-color: var(--accent-line) !important;
+  border: 1px solid var(--accent-line) !important;
+  border-bottom-color: var(--accent-line) !important;
 }
 #side .ph-find { height: var(--h-sm) !important; border-radius: var(--pn-r-card) !important; background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; }
 #side .ph-fold-btn { height: var(--h-sm) !important; border-radius: var(--pn-r-card) !important; background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; font-size: var(--fs-12) !important; }
@@ -210,6 +233,7 @@ nav.rail.glass {
 /* ---- chat: the same shell as every other panel --------------------------------------------------------------- */
 #side .panel[data-panel="chat"] .chat-head { min-height: 56px; }
 #side #msgs > li.ai-msg { background: var(--pn-card) !important; border: 1px solid var(--pn-line) !important; box-shadow: inset 3px 0 0 var(--accent) !important; border-radius: var(--pn-r-card) !important; }
+#side #msgs > li:nth-of-type(1) { border-style: solid !important; border-radius: 0px !important; border-width: 0px !important; }
 
 /* ---- the section in view is the one you are on ---------------------------------------------------------------- */
 #side .panel .psec.ph-flash { border-color: var(--accent-line) !important; }
@@ -238,3 +262,22 @@ nav.rail.glass {
 #side .ai-dir-jump b { font-size: var(--fs-13); }
 #side .ai-dir-jump small { font-size: var(--fs-11); color: var(--ink-3); }
 #side .ctrl-ai-auto { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--pn-line); }
+
+#watchTop { border-radius: 100px !important; border-width: 1px !important; font-size: 12px !important; line-height: 12px !important; }
+#enterTop { border-radius: 100px !important; border-width: 1px !important; font-size: 12px !important; line-height: 12px !important; }
+#liveTop { border-radius: 100px !important; border-width: 1px !important; font-size: 12px !important; line-height: 12px !important; border-style: none !important; }
+#userBtn { font-size: 12px !important; line-height: 12px !important; }
+#userAv { background-color: #000000 !important; }
+#side > section:nth-of-type(1) > header > span:nth-of-type(1) { border-radius: 6px !important; border-width: 2px !important; }
+#side > section:nth-of-type(1) > div.panel-body > nav:nth-of-type(1) > button:nth-of-type(1),
+#side > section:nth-of-type(1) > div.panel-body > nav:nth-of-type(1) > button:nth-of-type(2),
+#side > section:nth-of-type(1) > div.panel-body > nav:nth-of-type(1) > button:nth-of-type(3) { border-radius: 100px !important; border-width: 1px !important; }
+#side #msgs > li:nth-of-type(1) > div:nth-of-type(3) > button:nth-of-type(1),
+#side #msgs > li:nth-of-type(1) > div:nth-of-type(3) > button:nth-of-type(2),
+#side #msgs > li:nth-of-type(1) > div:nth-of-type(3) > button:nth-of-type(3) { border-radius: 100px !important; border-width: 1px !important; }
+#chatScopeSeg { padding-top: 1px !important; padding-right: 1px !important; }
+#sceneFilter > button:nth-of-type(1) { border-style: none !important; padding-left: 16px !important; padding-right: 15px !important; }
+#chatMood { border-style: none !important; }
+#recordScreenBtn { border-style: none !important; }
+#stageViewers { border-style: none !important; }
+#stageAirPill { border-style: none !important; }

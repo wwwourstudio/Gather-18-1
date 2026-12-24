@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080c18">
   <title>3D Stream Remote — Gather</title>
+  <meta name="description" content="Remote control deck for Gather Studio: switch scenes, trigger banners, monitor super chats, and manage live broadcasts from any device.">
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -103,7 +105,9 @@
     }
     .ctrl-deck-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .ctrl-title-stack { display: grid; gap: 2px; min-width: 0; }
-    .ctrl-title-stack b {
+    .ctrl-title-stack b,
+    .ctrl-title-stack h1 {
+      margin: 0;
       font: 700 14.5px/1.2 var(--font-ui);
       color: var(--ink);
       white-space: nowrap;
@@ -479,7 +483,7 @@
         <div class="ctrl-deck-title">
           <span class="ctrl-air-led" id="ctrlAirLed" aria-hidden="true"></span>
           <div class="ctrl-title-stack">
-            <b id="ctrlShowTitle">Gather 3D Stream Remote</b>
+            <h1 id="ctrlShowTitle">Gather 3D Stream Remote</h1>
             <span class="ctrl-meta num" id="ctrlStatusMeta">Waiting for studio</span>
           </div>
         </div>

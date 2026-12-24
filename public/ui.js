@@ -92,7 +92,16 @@ export function togglePopover(pop, anchor, prefer = 'top') {
   pop.showPopover();
   placePopover(pop, anchor, prefer);
   anchor.setAttribute('aria-expanded', 'true');
-  pop.addEventListener('toggle', function closed(e) { if (e.newState === 'closed') { anchor.setAttribute('aria-expanded', 'false'); pop.removeEventListener('toggle', closed); } });
+  pop.addEventListener('toggle', function closed(e) {
+    if (e.newState === 'closed') {
+      anchor.setAttribute('aria-expanded', 'false');
+      pop.removeEventListener('toggle', closed);
+      const ae = document.activeElement;
+      if (!ae || ae === document.body || pop.contains(ae)) {
+        try { anchor.focus({ preventScroll: true }); } catch {}
+      }
+    }
+  });
   pop.querySelector('button:not(:disabled), [href]')?.focus({ preventScroll: true });
   return true;
 }

@@ -53,12 +53,19 @@ const wait = (port) =>
     // 3. SFU health & WHIP/WHEP proxy fallback
     const sfuH = await fetch(`http://127.0.0.1:${port}/api/sfu/health`).then((r) => r.json());
     check('/api/sfu/health returns clean fallback JSON when daemon is off', sfuH && typeof sfuH.available === 'boolean' && sfuH.mode === 'p2p-mesh-fallback', JSON.stringify(sfuH));
-    const whipRes = await fetch(`http://127.0.0.1:${port}/api/sfu/whip/testroom`, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: 'v=0' });
-    check('/api/sfu/whip/:room returns 503 with clean fallback error when daemon not running', whipRes.status === 503);
+    const whipAnonRes = await fetch(`http://127.0.0.1:${port}/api/sfu/whip/testroom`, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: 'v=0' });
+    check('/api/sfu/whip/:room rejects unauthenticated requests with 401', whipAnonRes.status === 401, `status=${whipAnonRes.status}`);
 
     // 4. Server faceChallenge -> faceEnroll -> single-use replay -> wrong vector reject -> faceLogin -> faceRemove
     const up = await post(port, 'account', 'signup', { email: 'face@example.com', password: 'correct horse battery', name: 'Face Tester', agree: true });
     check('Signup succeeds for face login test', up.status === 200 && !!up.token);
+    const sfuJoin = await post(port, 'studio', 'join', { studio: 'testroom', name: 'Face Host', dev: 'f'.repeat(24), intent: 'create', acct: up.token });
+    const whipAuthRes = await fetch(`http://127.0.0.1:${port}/api/sfu/whip/testroom`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${sfuJoin.wsToken || ''}` },
+      body: 'v=0',
+    });
+    check('/api/sfu/whip/:room returns 503 with clean fallback error when daemon not running', whipAuthRes.status === 503, `status=${whipAuthRes.status}`);
 
     const vec = Array.from({ length: 128 }, (_, i) => Math.round(Math.sin(i * 0.37) * 95));
     const wrongVec = Array.from({ length: 128 }, (_, i) => -vec[i]);

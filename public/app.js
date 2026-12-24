@@ -4,7 +4,7 @@ import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
 import { hypeReading } from './hype.js';
 import { TIERS, tierOf, drawOrder, isSystem, ensureSystem, blockerFor, snapMove, snapResize, resolve, SAFE, GRID, PRESETS, materialize } from './layout.js';
 import { createNotifier } from './notify.js';
-import { drawThemedFeatured, drawPurchaseAlert, drawShopDropBadge, drawVoiceOnAir, drawGoalConfetti, drawCountdownScreen, drawSponsorCard } from './stage-theme.js';
+import { drawThemedFeatured, drawPurchaseAlert, drawShopDropBadge, drawVoiceOnAir, drawGoalConfetti, drawCountdownScreen, drawSponsorCard, overlayMotion, ANIM_PRESETS } from './stage-theme.js';
 import { initAudioStudio } from './audio-studio.js';
 import * as liveEvents from './live-events.js';
 import { createInvite } from './invite.js';
@@ -118,11 +118,11 @@ function mkStore(get, big) {
 const BAD_ACCENTS = new Set(['#f3efe6', '#ffffff', '#5b7cff', '#4464e8', '#7c6cf2']);
 if (!store.get('brandBlueV3', false)) {
   const curA = String(store.get('accent', '') || '').toLowerCase();
-  if (!curA || BAD_ACCENTS.has(curA)) store.set('accent', '#3b82f6');
+  if (!curA || BAD_ACCENTS.has(curA)) store.set('accent', '#2563eb');
   const bp = store.get('brandPrefs', {});
   const curB = String(bp?.color || '').toLowerCase();
   if (bp && (!curB || BAD_ACCENTS.has(curB))) {
-    bp.color = '#3b82f6';
+    bp.color = '#2563eb';
     store.set('brandPrefs', bp);
   }
   store.set('brandBlueV3', true);
@@ -165,7 +165,7 @@ const S = {
   iceServers: [],
   unread: 0, tab: 'chat',
   rec: null,
-  banner: { key: '', t0: 0 },
+  banner: { key: '', t0: 0, item: null, phase: 'idle', exitT0: 0, previewItem: null, previewStart: 0, previewDur: 0 },
   audioBlocked: false,
   chatScope: 'every',
   pendingChatFile: null,
@@ -177,15 +177,15 @@ const S = {
 };
 function localState() {
   const imgs = store.get('brandImgs', {});
-  const rawAccent = String(store.get('accent', '#3b82f6') || '#3b82f6');
-  const savedAccent = BAD_ACCENTS.has(rawAccent.toLowerCase()) ? '#3b82f6' : rawAccent;
+  const rawAccent = String(store.get('accent', '#2563eb') || '#2563eb');
+  const savedAccent = BAD_ACCENTS.has(rawAccent.toLowerCase()) ? '#2563eb' : rawAccent;
   const rawBp = store.get('brandPrefs', {});
   const bp = rawBp && typeof rawBp === 'object' ? { ...rawBp } : {};
-  if (bp.color && BAD_ACCENTS.has(String(bp.color).toLowerCase())) bp.color = '#3b82f6';
+  if (bp.color && BAD_ACCENTS.has(String(bp.color).toLowerCase())) bp.color = '#2563eb';
   return {
     layout: 'solo', stage: ['me'], banner: null, ticker: '',
     chatOpts: { guestFiles: true, defaultScope: 'every' },
-    brand: { color: savedAccent, bg: store.get('bg', 'dusk'), watermark: false, names: true, font: 'jakarta', tag: 'solid', bannerStyle: 'classic', anim: 'slide', frame: 'none', dim: 0.25, logoPos: 'tr', logoSize: 0.12,
+    brand: { color: savedAccent, bg: store.get('bg', 'dusk'), watermark: false, names: true, font: 'jakarta', tag: 'solid', bannerStyle: 'classic', anim: 'slide', animExit: 'match', animSpeed: 'normal', frame: 'none', dim: 0.25, logoPos: 'tr', logoSize: 0.12,
       ...bp, bgImage: imgs.bgImage ? 'local-brand-bgImage' : '', overlay: imgs.overlay ? 'local-brand-overlay' : '', logo: imgs.logo ? 'local-brand-logo' : '' },
     title: store.get('title', ''), elements: [], featured: null, feeds: { twitch: '' },
     streamType: store.get('streamType', 'live'),
@@ -241,7 +241,7 @@ function hexLuminance(hex) {
 function applyAdaptiveAccent(hex) {
   const dark = document.documentElement.getAttribute('data-theme') !== 'light';
   const norm = normalizeHex(hex);
-  const chosen = (!norm || BAD_ACCENTS.has(norm.toLowerCase())) ? (dark ? '#3b82f6' : '#2563eb') : norm;
+  const chosen = (!norm || BAD_ACCENTS.has(norm.toLowerCase())) ? '#2563eb' : norm;
   const [r, gr, b] = hexRgb(chosen);
   const lum = hexLuminance(chosen);
   const ink = lum > 0.42 ? '#070c1a' : '#ffffff';
@@ -1966,31 +1966,142 @@ function drawTile(p, rect, t) {
   // Queue name card to render at the topmost z-order above frames, overlays, HUDs, captions, and alerts.
   pendingNameCards.push({ p, rect });
 }
-function drawTileNameCard(p, rect) {
+function motionCfg() {
+  const b = S.state?.brand || {};
+  return {
+    enterPreset: b.anim || 'slide',
+    exitPreset: b.animExit || 'match',
+    speed: b.animSpeed || 'normal',
+  };
+}
+const nameCardAnim = new Map();
+function nameCardKey(id) { return (PASS ? 'tall:' : 'main:') + id; }
+function hasActiveOverlayAnim(now) {
+  const mc = motionCfg();
+  if (S.banner.previewItem) {
+    if (now - S.banner.previewStart < S.banner.previewDur) return true;
+    S.banner.previewItem = null;
+  }
+  if (S.banner.phase === 'enter' || S.banner.phase === 'exit') {
+    const t0 = S.banner.phase === 'exit' ? S.banner.exitT0 : S.banner.t0;
+    const tr = overlayMotion({ ...mc, phase: S.banner.phase, elapsedMs: now - t0, len: (S.banner.item?.text || '').length });
+    if (tr.active) return true;
+  }
+  if (featAnim.phase === 'enter' || featAnim.phase === 'exit') {
+    const t0 = featAnim.phase === 'exit' ? featAnim.exitT0 : featAnim.t0;
+    const tr = overlayMotion({ ...mc, phase: featAnim.phase, elapsedMs: now - t0, len: (featAnim.item?.text || '').length });
+    if (tr.active) return true;
+  }
+  if (sponsorAnim.phase === 'enter' || sponsorAnim.phase === 'exit') {
+    const t0 = sponsorAnim.phase === 'exit' ? sponsorAnim.exitT0 : sponsorAnim.t0;
+    const tr = overlayMotion({ ...mc, phase: sponsorAnim.phase, elapsedMs: now - t0, len: 20 });
+    if (tr.active) return true;
+  }
+  for (const st of nameCardAnim.values()) {
+    if (st.phase === 'enter' || st.phase === 'exit') {
+      const tr = overlayMotion({ ...mc, phase: st.phase, elapsedMs: now - st.t0, len: (st.name || '').length, offsetScale: 0.58 });
+      if (tr.active) return true;
+    }
+  }
+  if (scAnim.id && S.state.scAlert?.id === scAnim.id) {
+    const a = S.state.scAlert;
+    const life = 5200 + Math.min(3000, (a.text || '').length * 25);
+    const el = now - scAnim.t0;
+    if (el >= 0 && el < life) {
+      const tr = overlayMotion({ ...mc, phase: 'auto', elapsedMs: el, totalMs: life });
+      if (tr.active || el < 2200) return true;
+    }
+  }
+  const wall = Date.now();
+  if (S.state.purchaseAlert?.ts) {
+    const el = wall - S.state.purchaseAlert.ts;
+    if (el >= 0 && el < 6800) {
+      const tr = overlayMotion({ ...mc, phase: 'auto', elapsedMs: el, totalMs: 6800 });
+      if (tr.active) return true;
+    }
+  }
+  if (S.state.voiceOnAir?.ts) {
+    const dur = (S.state.voiceOnAir.dur || 8) * 1000 + 800;
+    const el = wall - S.state.voiceOnAir.ts;
+    if (el >= 0 && el < dur) return true; // waveform animates continuously while on air
+  }
+  return false;
+}
+function drawTileNameCard(p, rect, t = performance.now()) {
   const { x, y, w, h } = rect;
   const brand = S.state.brand;
   const fs = Math.max(13, Math.min(18, h * 0.045));
   const tx = x + 16;
   const ty = y + h - 16 - fs * 1.9;
+  const k = nameCardKey(p.id);
+  let st = nameCardAnim.get(k);
+  const want = !!brand.names;
+  const label = p.name || '';
+  if (!st) {
+    st = { shown: want, phase: want ? 'enter' : 'idle', t0: t, name: label };
+    nameCardAnim.set(k, st);
+  } else if (want && !st.shown) {
+    st.shown = true; st.phase = 'enter'; st.t0 = t; st.name = label;
+  } else if (!want && st.shown) {
+    st.shown = false; st.phase = 'exit'; st.t0 = t;
+  } else if (want && st.name !== label) {
+    st.name = label; st.phase = 'enter'; st.t0 = t;
+  }
+
+  let drawCard = want;
+  let an = null;
+  if (st.phase === 'enter' || st.phase === 'exit') {
+    an = overlayMotion({ ...motionCfg(), phase: st.phase, elapsedMs: t - st.t0, len: label.length, offsetScale: 0.58 });
+    if (st.phase === 'enter') {
+      drawCard = true;
+      if (!an.active) st.phase = 'hold';
+    } else {
+      drawCard = !an.done;
+      if (an.done) st.phase = 'idle';
+    }
+  } else {
+    drawCard = want;
+  }
+
   g.save();
-  if (brand.names) {
-    const label = p.name; // the program is recorded and streamed, so never "(you)" here
+  if (drawCard) {
+    const shownLabel = an && st.phase === 'enter' && motionCfg().enterPreset === 'type' ? label.slice(0, an.chars) : (want ? label : (st.name || label));
     g.font = `700 ${fs}px ${stageFont()}`; g.textAlign = 'left'; g.textBaseline = 'middle';
     // A muted mic sits inside the tag, at its end, instead of in a separate box beside it.
     const muted = !p.mic, icon = muted ? fs * 1.25 : 0;
-    const tw = Math.min(g.measureText(label).width, w - 80 - icon), bw = tw + fs * 1.4 + icon, bh = fs * 1.9;
+    const tw = Math.min(g.measureText(want ? label : (st.name || label)).width, w - 80 - icon), bw = tw + fs * 1.4 + icon, bh = fs * 1.9;
     const style = brand.tag || 'solid';
-    let ink = '#ffffff';
-    if (style === 'solid') { g.fillStyle = brand.color; rr(tx, ty, bw, bh, 6); g.fill(); ink = contrastInk(brand.color); }
-    else if (style === 'glass') { g.fillStyle = 'rgba(8,14,30,.62)'; rr(tx, ty, bw, bh, 8); g.fill(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.stroke(); g.fillStyle = brand.color; rr(tx, ty + 6, 3, bh - 12, 2); g.fill(); }
-    else if (style === 'outline') { g.strokeStyle = brand.color; g.lineWidth = 2; rr(tx + 1, ty + 1, bw - 2, bh - 2, 6); g.stroke(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fill(); }
-    else { g.fillStyle = brand.color; g.fillRect(tx + fs * .7, ty + bh - 3, tw, 3); }
-    g.fillStyle = ink;
-    if (style === 'minimal') { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; }
-    g.save(); g.beginPath(); g.rect(tx, ty, bw - icon, bh); g.clip();
-    g.fillText(label, tx + fs * .7, ty + fs * .97); g.restore();
-    g.shadowColor = 'transparent';
-    if (muted) drawMicOff(tx + fs * .7 + tw + fs * .3 + icon / 2, ty + bh / 2, fs * .42, style === 'solid' ? ink : '#ff6b6b');
+    const alpha = an ? Math.max(0, Math.min(1, an.alpha)) : 1;
+    const dx = an ? an.dx : 0, dy = an ? an.dy : 0, sc = an ? an.scale : 1, clip = an ? an.clip : 1;
+    if (alpha > 0.004 && clip > 0.004) {
+      g.save();
+      g.globalAlpha = alpha;
+      g.translate(tx + dx, ty + bh / 2 + dy);
+      g.scale(sc, sc);
+      g.translate(-tx, -(ty + bh / 2));
+      if (clip < 0.999) {
+        g.beginPath(); g.rect(tx - 6, ty - 14, (bw + 12) * clip, bh + 28); g.clip();
+      }
+      let ink = '#ffffff';
+      if (style === 'solid') { g.fillStyle = brand.color; rr(tx, ty, bw, bh, 6); g.fill(); ink = contrastInk(brand.color); }
+      else if (style === 'glass') { g.fillStyle = 'rgba(8,14,30,.62)'; rr(tx, ty, bw, bh, 8); g.fill(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.stroke(); g.fillStyle = brand.color; rr(tx, ty + 6, 3, bh - 12, 2); g.fill(); }
+      else if (style === 'outline') { g.strokeStyle = brand.color; g.lineWidth = 2; rr(tx + 1, ty + 1, bw - 2, bh - 2, 6); g.stroke(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fill(); }
+      else { g.fillStyle = brand.color; g.fillRect(tx + fs * .7, ty + bh - 3, tw, 3); }
+      g.fillStyle = ink;
+      if (style === 'minimal') { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; }
+      g.save(); g.beginPath(); g.rect(tx, ty, bw - icon, bh); g.clip();
+      g.fillText(shownLabel, tx + fs * .7, ty + fs * .97); g.restore();
+      g.shadowColor = 'transparent';
+      if (muted) drawMicOff(tx + fs * .7 + tw + fs * .3 + icon / 2, ty + bh / 2, fs * .42, style === 'solid' ? ink : '#ff6b6b');
+      g.restore();
+    }
+    if (!want) {
+      if (!p.mic) {
+        const s = fs * 1.9;
+        g.fillStyle = 'rgba(17,24,39,.82)'; rr(tx, ty, s, s, s * .3); g.fill();
+        drawMicOff(tx + s / 2, ty + s / 2, s * .3);
+      }
+    }
     g.restore();
     return;
   }
@@ -2019,38 +2130,72 @@ function drawMicOff(cx, cy, r, color = '#ff6b6b') {
   g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.stroke();
   g.restore();
 }
-// Entrance animations shared by banners and featured messages: returns {alpha, dx, scale, clip, chars}.
-function entrance(t0, t, len) {
-  const kind = S.state.brand.anim || 'slide';
-  const k = Math.min(1, (t - t0) / (kind === 'type' ? 900 : 450)), e = 1 - Math.pow(1 - k, 3);
-  if (kind === 'fade') return { alpha: e, dx: 0, scale: 1, clip: 1, chars: len };
-  if (kind === 'pop') { const o = k < 1 ? 1 + Math.sin(k * Math.PI) * .06 : 1; return { alpha: Math.min(1, k * 2.5), dx: 0, scale: (.85 + .15 * e) * o, clip: 1, chars: len }; }
-  if (kind === 'wipe') return { alpha: 1, dx: 0, scale: 1, clip: e, chars: len };
-  if (kind === 'type') return { alpha: 1, dx: 0, scale: 1, clip: 1, chars: Math.ceil(len * k) };
-  return { alpha: e, dx: -(1 - e) * 40, scale: 1, clip: 1, chars: len };
+// Entrance/exit animation helper shared by banners and overlays: returns {alpha, dx, dy, scale, clip, chars, active, done}.
+function entrance(t0, t, len, phase = 'enter', totalMs = 0) {
+  return overlayMotion({ ...motionCfg(), phase, elapsedMs: t - t0, totalMs, len });
 }
 function drawBanner(t, r) {
-  const b = S.state.banner;
-  if (!b) return;
-  const key = b.id + b.text + b.sub;
-  if (S.banner.key !== key) S.banner = { key, t0: t };
+  const liveB = S.state.banner;
+  const mc = motionCfg();
+  let b = liveB;
+  let an = null;
+
+  if (!liveB && S.banner.previewItem) {
+    const el = t - S.banner.previewStart;
+    if (el >= S.banner.previewDur) {
+      S.banner.previewItem = null;
+      return;
+    }
+    b = S.banner.previewItem;
+    an = overlayMotion({ ...mc, phase: 'auto', elapsedMs: el, totalMs: S.banner.previewDur, len: b.text.length });
+  } else if (liveB) {
+    const key = liveB.id + liveB.text + liveB.sub;
+    if (S.banner.key !== key || S.banner.phase === 'exit' || S.banner.phase === 'idle') {
+      S.banner.key = key;
+      S.banner.t0 = t;
+      S.banner.item = liveB;
+      S.banner.phase = 'enter';
+      S.banner.previewItem = null;
+    }
+    an = overlayMotion({ ...mc, phase: S.banner.phase === 'hold' ? 'enter' : 'enter', elapsedMs: t - S.banner.t0, len: liveB.text.length });
+    if (!an.active) S.banner.phase = 'hold';
+  } else if (S.banner.item) {
+    if (S.banner.phase !== 'exit') {
+      S.banner.phase = 'exit';
+      S.banner.exitT0 = t;
+    }
+    b = S.banner.item;
+    an = overlayMotion({ ...mc, phase: 'exit', elapsedMs: t - S.banner.exitT0, len: b.text.length });
+    if (an.done) {
+      S.banner.item = null;
+      S.banner.key = '';
+      S.banner.phase = 'idle';
+      return;
+    }
+  } else {
+    return;
+  }
+
+  if (!b || !an || an.alpha <= 0.004 || an.clip <= 0.004) return;
   const brand = S.state.brand, style = brand.bannerStyle || 'classic', F = stageFont();
-  const an = entrance(S.banner.t0, t, b.text.length);
-  const text = b.text.slice(0, an.chars);
+  const isTypeEnter = an.phase === 'enter' && mc.enterPreset === 'type';
+  const text = isTypeEnter ? b.text.slice(0, an.chars) : b.text;
   const k = Math.max(.5, r.h / ((style === 'bold' ? 78 : 64) + 40));
   const big = (style === 'bold' ? 40 : 30) * k, subF = 19 * k, padX = 28 * k;
   g.save();
-  g.globalAlpha = an.alpha;
+  g.globalAlpha = Math.max(0, Math.min(1, an.alpha));
   g.font = `800 ${big}px ${F}`;
   const tw = Math.min(g.measureText(style === 'bold' ? b.text.toUpperCase() : b.text).width, r.w - padX * 2);
   let subW = 0;
   if (b.sub) { g.font = `500 ${subF}px ${F}`; subW = Math.min(g.measureText(b.sub).width, r.w - padX * 2); }
   const bw = Math.min(r.w, Math.max(tw, subW) + padX * 2);
   const mainH = (style === 'bold' ? 78 : 64) * k, subH = b.sub ? 40 * k : 0;
-  const x = r.x + an.dx, y = r.y + r.h - mainH - subH;
+  const x = r.x + an.dx, y = r.y + r.h - mainH - subH + an.dy;
   // scale around the banner's left edge, clip for the wipe
   g.translate(x, y + (mainH + subH) / 2); g.scale(an.scale, an.scale); g.translate(-x, -(y + (mainH + subH) / 2));
-  g.beginPath(); g.rect(x - 4, y - 30, (bw + 8) * an.clip, mainH + subH + 60); g.clip();
+  if (an.clip < 0.999) {
+    g.beginPath(); g.rect(x - 8, y - 30, (bw + 16) * an.clip, mainH + subH + 60); g.clip();
+  }
   const shadow = () => { g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.shadowOffsetY = 8; };
   let ink = contrastInk(brand.color), subInk = '#1f2937';
   if (style === 'classic') {
@@ -2072,7 +2217,7 @@ function drawBanner(t, r) {
   if (style === 'minimal') { g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 12; }
   g.fillStyle = ink; g.font = `800 ${big}px ${F}`;
   g.fillText(style === 'bold' ? text.toUpperCase() : text, x + padX, y + mainH / 2 + 1);
-  if (b.sub && an.chars >= b.text.length) { g.fillStyle = subInk; g.font = `500 ${subF}px ${F}`; g.fillText(b.sub, x + padX, y + mainH + subH / 2 + 1); }
+  if (b.sub && (!isTypeEnter || an.chars >= b.text.length)) { g.fillStyle = subInk; g.font = `500 ${subF}px ${F}`; g.fillText(b.sub, x + padX, y + mainH + subH / 2 + 1); }
   g.restore();
 }
 function drawTicker(t, r) {
@@ -2270,8 +2415,26 @@ function draw(now = performance.now()) {
   const sh = S.state.shop, sp = S.state.sponsors;
   overlay('drop', () => { if (!(mode === 'shopping' && sh?.pinned && sh.items?.length)) return false; drawShopDropBadge(g, W, H, sh, brand, font, wall); return true; });
   overlay('purchase', () => { if (!(mode === 'shopping' && S.state.purchaseAlert?.ts)) return false; drawPurchaseAlert(g, W, H, S.state.purchaseAlert, brand, font, wall); return true; });
-  overlay('voice', () => { if (!S.state.voiceOnAir?.ts) return false; drawVoiceOnAir(g, W, H, S.state.voiceOnAir, brand, font, t); return true; });
-  overlay('sponsor', () => { const on = sp?.activeId && (sp.slots || []).find((x) => x.id === sp.activeId); if (!on) return false; drawSponsorCard(g, W, H, on, brand, font); return true; });
+  overlay('voice', () => { if (!S.state.voiceOnAir?.ts) return false; drawVoiceOnAir(g, W, H, S.state.voiceOnAir, brand, font, wall); return true; });
+  overlay('sponsor', () => {
+    const on = sp?.activeId && (sp.slots || []).find((x) => x.id === sp.activeId);
+    const mc = motionCfg();
+    let item = on, tr = null;
+    if (on) {
+      if (sponsorAnim.id !== on.id || sponsorAnim.phase === 'exit' || sponsorAnim.phase === 'idle') {
+        sponsorAnim.id = on.id; sponsorAnim.item = on; sponsorAnim.t0 = t; sponsorAnim.phase = 'enter';
+      }
+      tr = overlayMotion({ ...mc, phase: 'enter', elapsedMs: t - sponsorAnim.t0, len: (on.headline || on.brand || '').length });
+      if (!tr.active) sponsorAnim.phase = 'hold';
+    } else if (sponsorAnim.item) {
+      if (sponsorAnim.phase !== 'exit') { sponsorAnim.phase = 'exit'; sponsorAnim.exitT0 = t; }
+      item = sponsorAnim.item;
+      tr = overlayMotion({ ...mc, phase: 'exit', elapsedMs: t - sponsorAnim.exitT0, len: (item.headline || item.brand || '').length });
+      if (tr.done) { sponsorAnim.item = null; sponsorAnim.id = ''; sponsorAnim.phase = 'idle'; return false; }
+    } else return false;
+    drawSponsorCard(g, W, H, item, brand, font, tr);
+    return true;
+  });
   overlay('live-events', () => { liveEvents.draw(g, W, H, brand, font, wall, mode); return mode === 'shopping' && liveEvents.anyLive?.(); });
   overlay('highlights-reel', () => window.__gatherDrawHighlightOverlay?.(g, W, H, brand, font, wall));
   overlay('confetti', () => { if (window.__gatherConfettiUntil > wall) drawGoalConfetti(g, W, H, t, brand.color); });
@@ -2327,7 +2490,7 @@ function draw(now = performance.now()) {
   // Highest z-order for on-screen participant tiles only — never paint name cards over fullscreen break/countdown screens or full-stage reels.
   const fullReelCover = !!(window.__gatherHighlightPlaylist?.isOverlayActive?.() && window.__gatherHighlightPlaylist?.getState?.()?.overlayMode === 'full');
   if (!countdownDrawn && !fullReelCover) {
-    for (const nc of pendingNameCards) drawTileNameCard(nc.p, nc.rect);
+    for (const nc of pendingNameCards) drawTileNameCard(nc.p, nc.rect, t);
   }
 }
 // Ambient surround: the letterbox around the stage shows a blurred copy of the program (never recorded).
@@ -2596,7 +2759,7 @@ function drawTall(now) {
 let lastFrame = 0, nextFrame = 0, frameGap = 1000 / 30, stageRafId = 0, stageDirty = false;
 function isStageAnimating(now) {
   if (editor.on || gameSourceActive() || sceneFade.active || hasActiveTileAnim(now)) return true;
-  if (S.state.banner && S.banner.t0 && now - S.banner.t0 < 950) return true;
+  if (hasActiveOverlayAnim(now)) return true;
   return false;
 }
 function requestStageRender() {
@@ -4040,21 +4203,23 @@ function drawScAlert(t) {
   const el = t - scAnim.t0;
   if (el > life) return;
   const [c1, c2] = SC_TIER(a.amount);
-  const inK = Math.min(1, el / 520), outK = Math.max(0, (el - (life - 450)) / 450);
-  const ease = 1 - Math.pow(1 - inK, 3), pop = inK < 1 ? 0.6 + 0.4 * ease + Math.sin(inK * Math.PI) * 0.08 : 1;
-  const alpha = 1 - outK;
+  const tr = overlayMotion({ ...motionCfg(), phase: 'auto', elapsedMs: el, totalMs: life, len: (a.text || '').length });
+  if (tr.done || tr.alpha <= 0.004 || tr.clip <= 0.004) return;
   const cx = W / 2, cy = H * 0.3, k = Math.min(W / 1280, H / 720);
   g.save();
   // confetti burst from behind the card
   for (const p of scAnim.parts) {
     const d = Math.min(1, el / 1600), dist = (1 - Math.pow(1 - d, 2.4)) * p.v * 520 * k;
     const x = cx + Math.cos(p.a) * dist, y = cy + Math.sin(p.a) * dist * 0.6 + d * d * 240 * k;
-    g.globalAlpha = Math.max(0, 1 - el / 2200) * alpha;
+    g.globalAlpha = Math.max(0, 1 - el / 2200) * tr.alpha;
     g.fillStyle = p.hue > 0.66 ? '#fff' : p.hue > 0.33 ? c2 : c1;
     g.save(); g.translate(x, y); g.rotate(p.spin * d * 3); g.fillRect(-p.r * k, -p.r * 0.45 * k, p.r * 2 * k, p.r * 0.9 * k); g.restore();
   }
-  g.globalAlpha = alpha;
-  g.translate(cx, cy - outK * 30 * k); g.scale(pop * k, pop * k);
+  g.globalAlpha = Math.max(0, Math.min(1, tr.alpha));
+  g.translate(cx + tr.dx * k, cy + tr.dy * k); g.scale(tr.scale * k, tr.scale * k);
+  if (tr.clip < 0.999) {
+    g.beginPath(); g.rect(-400, -180, 800 * tr.clip, 480); g.clip();
+  }
   const amount = money(a.amount);
   const who = `${a.name} ${a.bounty ? 'set a bounty' : a.voice ? 'sent a voice super chat' : 'sent a super chat'}`;
   g.font = '500 24px Inter, sans-serif';
@@ -4123,12 +4288,26 @@ async function playScVoice(x, onAir) {
   } catch (e) { toast(e.message || 'Couldn’t play that voice message.', { err: true }); }
 }
 
-const featAnim = { key: '', t0: 0 };
+const sponsorAnim = { id: '', t0: 0, exitT0: 0, item: null, phase: 'idle' };
+const featAnim = { key: '', t0: 0, exitT0: 0, item: null, rect: null, phase: 'idle' };
 function drawFeatured(t, r) {
   const f = S.state.featured;
-  if (!f) return;
-  if (featAnim.key !== f.id) { featAnim.key = f.id; featAnim.t0 = t; }
-  drawThemedFeatured(g, W, H, f, S.state.brand, stageFont(), t - featAnim.t0, r);
+  const mc = motionCfg();
+  if (f) {
+    if (featAnim.key !== f.id || featAnim.phase === 'exit' || featAnim.phase === 'idle') {
+      featAnim.key = f.id; featAnim.t0 = t; featAnim.item = f; featAnim.phase = 'enter';
+    }
+    featAnim.rect = r;
+    const tr = overlayMotion({ ...mc, phase: 'enter', elapsedMs: t - featAnim.t0, len: String(f.text || '').length });
+    if (!tr.active) featAnim.phase = 'hold';
+    drawThemedFeatured(g, W, H, f, S.state.brand, stageFont(), t - featAnim.t0, r, tr);
+    return;
+  }
+  if (!featAnim.item) return;
+  if (featAnim.phase !== 'exit') { featAnim.phase = 'exit'; featAnim.exitT0 = t; }
+  const tr = overlayMotion({ ...mc, phase: 'exit', elapsedMs: t - featAnim.exitT0, len: String(featAnim.item.text || '').length });
+  if (tr.done) { featAnim.item = null; featAnim.key = ''; featAnim.phase = 'idle'; return; }
+  drawThemedFeatured(g, W, H, featAnim.item, S.state.brand, stageFont(), t - featAnim.exitT0, featAnim.rect || r, tr);
 }
 
 // ---------------------------------------------------------------- layout editor (host)
@@ -5291,7 +5470,7 @@ function notifyBrandSync() {
 }
 function brandPref(patch) {
   // Keep the look for the next studio too (images live in this browser).
-  const keep = ['color', 'bg', 'panel', 'panelColor', 'font', 'tag', 'bannerStyle', 'anim', 'motion', 'alertStyle', 'pack', 'frame', 'dim', 'logoPos', 'logoSize', 'overlayHidden', 'overlayOpacity', 'overlayTpl'];
+  const keep = ['color', 'bg', 'panel', 'panelColor', 'font', 'tag', 'bannerStyle', 'anim', 'animExit', 'animSpeed', 'motion', 'alertStyle', 'pack', 'frame', 'dim', 'logoPos', 'logoSize', 'overlayHidden', 'overlayOpacity', 'overlayTpl'];
   const prefs = store.get('brandPrefs', {});
   for (const k of keep) if (k in patch) prefs[k] = patch[k];
   store.set('brandPrefs', prefs);
@@ -5360,6 +5539,8 @@ segWire('#tagSeg', 'tag', 'tag'); segWire('#bannerStyleSeg', 'bs', 'bannerStyle'
 $$('#logoPosSeg button').forEach((b) => b.addEventListener('click', () => { if (!canProduce()) return; brandPref({ logoPos: b.dataset.lp }); placeLayer('logo', b.dataset.lp, S.state.brand.logoSize || .12); }));
 $('#fontSel').onchange = (e) => brandPref({ font: e.target.value });
 $('#animSel').onchange = (e) => { brandPref({ anim: e.target.value }); previewAnimation(); };
+if ($('#animExitSel')) $('#animExitSel').onchange = (e) => { brandPref({ animExit: e.target.value }); previewAnimation(); };
+if ($('#animSpeedSel')) $('#animSpeedSel').onchange = (e) => { brandPref({ animSpeed: e.target.value }); previewAnimation(); };
 $('#bgDim').oninput = (e) => brandPref({ dim: Number(e.target.value) });
 $('#logoSize').oninput = (e) => { brandPref({ logoSize: Number(e.target.value) }); placeLayer('logo', S.state.brand.logoPos || 'tr', Number(e.target.value)); };
 /** Put the logo or sponsor layer in a corner (inside action-safe, on the grid). If the corner is taken it goes stacked and says so. */
@@ -5380,8 +5561,23 @@ function placeLayer(type, pos, size) {
   setStage({ elements: els });
 }
 function previewAnimation() {
-  S.banner.key = ''; featAnim.key = '';
-  if (!S.state.banner && !S.state.featured) toast('Show a banner to see the animation on stage.');
+  const now = performance.now();
+  S.banner.key = ''; S.banner.t0 = now; S.banner.phase = 'enter';
+  featAnim.key = ''; featAnim.t0 = now; featAnim.phase = 'enter';
+  sponsorAnim.id = ''; sponsorAnim.t0 = now; sponsorAnim.phase = 'enter';
+  for (const st of nameCardAnim.values()) { if (st.shown) { st.phase = 'enter'; st.t0 = now; } }
+  if (!S.state.banner) {
+    const presetLabel = ANIM_PRESETS[S.state.brand.anim || 'slide']?.label || 'Slide';
+    S.banner.previewItem = {
+      id: 'preview',
+      text: $('#bannerText')?.value.trim() || 'Smooth broadcast graphics',
+      sub: $('#bannerSub')?.value.trim() || `${presetLabel} entrance & exit preview`,
+    };
+    S.banner.previewStart = now;
+    const sp = S.state.brand.animSpeed === 'slow' ? 3200 : S.state.brand.animSpeed === 'fast' ? 2100 : 2600;
+    S.banner.previewDur = sp;
+  }
+  requestStageRender();
 }
 $('#animPreview').onclick = previewAnimation;
 function renderBrandPanel() {
@@ -5390,6 +5586,8 @@ function renderBrandPanel() {
   segOn('#tagSeg', 'tag', b.tag || 'solid'); segOn('#bannerStyleSeg', 'bs', b.bannerStyle || 'classic'); segOn('#frameSeg', 'frame', b.frame || 'none'); segOn('#logoPosSeg', 'lp', b.logoPos || 'tr');
   $('#fontSel').value = b.font || 'jakarta'; $('#fontSel').disabled = !host;
   $('#animSel').value = b.anim || 'slide'; $('#animSel').disabled = !host;
+  if ($('#animExitSel')) { $('#animExitSel').value = b.animExit || 'match'; $('#animExitSel').disabled = !host; }
+  if ($('#animSpeedSel')) { $('#animSpeedSel').value = b.animSpeed || 'normal'; $('#animSpeedSel').disabled = !host; }
   $('#bgDim').value = b.dim ?? 0.25; $('#bgDim').disabled = !host;
   $('#logoSize').value = b.logoSize ?? 0.12; $('#logoSize').disabled = !host;
   $('#bgImgClear').hidden = !b.bgImage; $('#overlayClear').hidden = !b.overlay; $('#logoClear').hidden = !b.logo;
@@ -6456,7 +6654,7 @@ function setTab(tab) {
   S.tab = rail;
   document.body.classList.remove('panel-closed'); $('#panelToggle').setAttribute('aria-expanded', 'true');
   lifecycle?.resetPhaseFilterIfHidden?.(rail);
-  $$('.rail-btn').forEach((b) => { const on = b.dataset.tab === rail; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $$('.rail-btn').forEach((b) => { const on = b.dataset.tab === rail; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $$('.panel').forEach((p) => (p.hidden = p.dataset.panel !== panel));
   $$('.look-seg [data-look]').forEach((b) => { const on = b.dataset.look === panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   if (rail === 'show') applyAudienceSub(S.audSub || 'watch');
@@ -6464,6 +6662,139 @@ function setTab(tab) {
   if (rail === 'analytics') { ensureAnalyticsPanel(); }
   if (panel !== 'layouts' && editor.on) setEditing(false);
 }
+
+// ---------------------------------------------------------------- accessibility: roving focus, arrow keys & ARIA state
+(() => {
+  const GROUP_SEL = '.seg, [role="radiogroup"], [role="tablist"], #swatches, #bgs, #grFx';
+  let syncingAria = false;
+
+  // Wire panel headings to panels and rail buttons to their target panel.
+  $$('.panel').forEach((p, idx) => {
+    if (p.hasAttribute('aria-labelledby') || p.hasAttribute('aria-label')) return;
+    const h = p.querySelector('.panel-head h2, header h2, h2');
+    if (h) {
+      if (!h.id) h.id = `panel-h-${p.dataset.panel || idx}`;
+      p.setAttribute('aria-labelledby', h.id);
+    } else if (p.dataset.panel) {
+      p.setAttribute('aria-label', p.dataset.panel.replace(/[-_]/g, ' '));
+    }
+  });
+  $$('.rail-btn[data-tab]').forEach((b) => {
+    if (b.hasAttribute('aria-controls')) return;
+    const t = b.dataset.tab;
+    const target = t === 'look' ? $('.panel[data-panel="layouts"]') : $(`.panel[data-panel="${t}"]`);
+    if (target) {
+      if (!target.id) target.id = `panel-${target.dataset.panel || t}`;
+      b.setAttribute('aria-controls', target.id);
+    }
+  });
+
+  function groupItems(container) {
+    return [...container.querySelectorAll(':scope > button, :scope > [role="tab"], :scope > [role="radio"]')];
+  }
+  function isItemActive(el) {
+    return el.classList.contains('on')
+      || el.getAttribute('aria-checked') === 'true'
+      || el.getAttribute('aria-selected') === 'true'
+      || el.getAttribute('aria-pressed') === 'true';
+  }
+  function syncSegAria(container) {
+    if (!container || syncingAria) return;
+    syncingAria = true;
+    try {
+      const items = groupItems(container);
+      if (!items.length) return;
+      const gRole = container.getAttribute('role');
+      const activeIdx = items.findIndex((el) => !el.disabled && isItemActive(el));
+      const fallbackIdx = activeIdx >= 0 ? activeIdx : items.findIndex((el) => !el.disabled && !el.hidden);
+      items.forEach((el, i) => {
+        const on = el.classList.contains('on');
+        const r = el.getAttribute('role');
+        if (r === 'radio' || (!r && gRole === 'radiogroup')) {
+          if (!r) el.setAttribute('role', 'radio');
+          el.setAttribute('aria-checked', String(on || el.getAttribute('aria-checked') === 'true' && !items.some((x) => x.classList.contains('on'))));
+        } else if (r === 'tab' || (!r && gRole === 'tablist')) {
+          if (!r) el.setAttribute('role', 'tab');
+          el.setAttribute('aria-selected', String(on || el.getAttribute('aria-selected') === 'true' && !items.some((x) => x.classList.contains('on'))));
+        } else {
+          el.setAttribute('aria-pressed', String(on));
+        }
+        el.tabIndex = i === fallbackIdx ? 0 : -1;
+      });
+    } finally {
+      syncingAria = false;
+    }
+  }
+
+  function syncAllGroups() {
+    $$(GROUP_SEL).forEach(syncSegAria);
+  }
+  syncAllGroups();
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button, [role="tab"], [role="radio"]') : null;
+    const grp = btn?.parentElement?.matches?.(GROUP_SEL) ? btn.parentElement : null;
+    if (!grp) return;
+    setTimeout(() => syncSegAria(grp), 0);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+
+    // Menu arrow navigation (#presentMenu and any [role="menu"] popover)
+    const menu = target.closest('[role="menu"]');
+    if (menu) {
+      const items = [...menu.querySelectorAll('.menu-item:not(:disabled), [role="menuitem"]:not(:disabled)')].filter((el) => !el.hidden && el.offsetParent !== null);
+      if (!items.length) return;
+      const cur = items.indexOf(target.closest('.menu-item, [role="menuitem"]'));
+      let next = cur;
+      if (k === 'ArrowDown' || k === 'ArrowRight') next = cur < 0 ? 0 : (cur + 1) % items.length;
+      else if (k === 'ArrowUp' || k === 'ArrowLeft') next = cur < 0 ? items.length - 1 : (cur - 1 + items.length) % items.length;
+      else if (k === 'Home') next = 0;
+      else if (k === 'End') next = items.length - 1;
+      else return;
+      e.preventDefault();
+      items[next]?.focus({ preventScroll: true });
+      return;
+    }
+
+    // Segmented controls, radiogroups, tablists, swatches, and backgrounds
+    const grp = target.parentElement?.matches?.(GROUP_SEL) ? target.parentElement : null;
+    if (!grp) return;
+    const items = groupItems(grp).filter((el) => !el.disabled && !el.hidden);
+    if (items.length < 2) return;
+    const cur = items.indexOf(target);
+    if (cur < 0) return;
+    let next = cur;
+    if (k === 'ArrowRight' || k === 'ArrowDown') next = (cur + 1) % items.length;
+    else if (k === 'ArrowLeft' || k === 'ArrowUp') next = (cur - 1 + items.length) % items.length;
+    else if (k === 'Home') next = 0;
+    else if (k === 'End') next = items.length - 1;
+    else return;
+    e.preventDefault();
+    const dest = items[next];
+    items.forEach((el, i) => { el.tabIndex = i === next ? 0 : -1; });
+    dest.focus({ preventScroll: true });
+    dest.click();
+    setTimeout(() => syncSegAria(grp), 0);
+  });
+
+  // Keep ARIA attributes and roving tabindex synced whenever other code toggles .on.
+  const mo = new MutationObserver((records) => {
+    if (syncingAria) return;
+    const touched = new Set();
+    for (const r of records) {
+      if (r.type !== 'attributes' || !(r.target instanceof Element)) continue;
+      const p = r.target.parentElement;
+      if (p?.matches?.(GROUP_SEL)) touched.add(p);
+    }
+    touched.forEach(syncSegAria);
+  });
+  mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+})();
 const phoneLayout = matchMedia('(max-width: 900px)');
 function placeDock() {
   if (!dockEl) return;
@@ -7116,7 +7447,7 @@ function renderBgFx() {
   $('#bgFxNote').textContent = {
     none: 'Your real background.',
     blur: 'Softens everything behind you. Runs on this device; the first use downloads a small model.',
-    image: hasImg ? 'Replaces your background with the picture, no green screen needed.' : 'Choose a picture to put behind you.',
+    image: hasImg ? 'Replaces your background with an image, no green screen needed.' : 'Upload an image to put behind you.',
     green: 'For a physical green or blue screen. Pick the screen colour and adjust until the edges look clean.',
   }[S.videoFx.effect];
 }
@@ -8058,7 +8389,7 @@ $$('#grFx button').forEach((b) => b.addEventListener('click', () => { $(`#bgFxSe
 $('#grCam').onchange = (e) => { $('#camSelect').value = e.target.value; $('#camSelect').dispatchEvent(new Event('change')); };
 $('#grMic').onchange = (e) => { $('#micSelect').value = e.target.value; $('#micSelect').dispatchEvent(new Event('change')); };
 function renderGreenRoom() {
-  $$('#grFx button').forEach((b) => b.classList.toggle('on', b.dataset.fx === S.videoFx.effect));
+  $$('#grFx button').forEach((b) => { const on = b.dataset.fx === S.videoFx.effect; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   for (const [from, to] of [['#camSelect', '#grCam'], ['#micSelect', '#grMic']]) {
     const src = $(from), dst = $(to);
     if (dst.options.length !== src.options.length) replaceKids(dst, ...[...src.options].map((o) => new Option(o.text, o.value)));
@@ -8906,7 +9237,7 @@ addEventListener('keydown', (e) => {
   const k = (e.key || '').toLowerCase();
   if (!k) return;
   if (k === 'escape') { if (editor.on) { e.preventDefault(); setEditing(false); } return; } // never swallow Esc for menus
-  if (!store.get('keys', true) || ae?.closest?.('button, a, [role="tab"], [role="radio"], [contenteditable]:not([contenteditable="false"]), .popover')) return;
+  if (!store.get('keys', true) || ae?.closest?.('button, a, [role], [contenteditable]:not([contenteditable="false"]), .popover')) return;
   const act = {
     m: () => setMic(!(S.local.micOn && S.local.audio)),
     v: () => setCam(!S.local.camOn),

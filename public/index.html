@@ -12,6 +12,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#08090c">
 <link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="/" id="canonicalLink">
+<script>try{document.getElementById('canonicalLink').href=location.origin+location.pathname;}catch(e){}</script>
 <script>
   // Dark by default. Applied before first paint so the page never flashes light.
   (function () { var t = 'dark'; try { t = JSON.parse(localStorage.getItem('gather:theme')) || 'dark'; } catch (e) {}
@@ -68,7 +71,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="/tokens.css?v=20261219d">
 <link rel="stylesheet" href="/ui.css?v=20261219d">
 <link rel="stylesheet" href="/style.css?v=20261219d">
-<link rel="stylesheet" href="/panels.css?v=20261220a">
+<link rel="stylesheet" href="/panels.css?v=20261224a">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -171,7 +174,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
   </header>
 
   <!-- Notification bar: its own row under the header, so it never covers the stage or the controls. -->
-  <div class="toasts" id="toasts" role="status" aria-live="polite" popover="manual"></div>
+  <div class="toasts" id="toasts" popover="manual"></div>
 
   <!-- ================= MAIN ================= -->
   <main class="main">
@@ -320,12 +323,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 
       <div class="deck glass" id="deck">
         <div class="deck-head">
-          <div class="seg sm deck-tabs" role="tablist">
-            <button type="button" role="tab" class="host-only" data-deck="scenes">Scenes</button>
-            <button type="button" role="tab" class="host-only" data-deck="rundown" id="rundownDeckTab">Run of show <i class="count" id="rundownTabCount" hidden>0</i></button>
-            <button type="button" role="tab" data-deck="people">In the studio <i class="count" id="peopleTabCount"></i></button>
-            <button type="button" role="tab" class="host-only" data-deck="obs" id="obsDeckTab">OBS <i class="obs-tab-dot" id="obsTabDot" data-state="off" aria-hidden="true"></i></button>
-            <button type="button" role="tab" data-deck="lobby" id="lobbyTab" hidden>Waiting <i class="count hot" id="lobbyCount">0</i></button>
+          <div class="seg sm deck-tabs" role="tablist" aria-label="Studio deck">
+            <button type="button" role="tab" id="deckTabScenes" aria-controls="scenesDeckLayer" class="host-only" data-deck="scenes">Scenes</button>
+            <button type="button" role="tab" id="rundownDeckTab" aria-controls="rundownDeckLayer" class="host-only" data-deck="rundown">Run of show <i class="count" id="rundownTabCount" hidden>0</i></button>
+            <button type="button" role="tab" id="deckTabPeople" aria-controls="peopleDeckLayer" data-deck="people">In the studio <i class="count" id="peopleTabCount"></i></button>
+            <button type="button" role="tab" id="obsDeckTab" aria-controls="obsDeckLayer" class="host-only" data-deck="obs">OBS <i class="obs-tab-dot" id="obsTabDot" data-state="off" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="lobbyTab" aria-controls="lobbyDeckLayer" data-deck="lobby" hidden>Waiting <i class="count hot" id="lobbyCount">0</i></button>
           </div>
           <div class="deck-filter host-only" id="sceneFilter" role="group" aria-label="Filter scenes">
             <button type="button" class="df-btn on" data-sf="all" aria-pressed="true">All</button>
@@ -357,7 +360,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
         </div>
         <div class="deck-body" id="deckBody">
-          <div class="deck-layer" data-layer="scenes">
+          <div class="deck-layer" data-layer="scenes" id="scenesDeckLayer" role="tabpanel" aria-labelledby="deckTabScenes">
             <div class="deck-ai-suggest host-only" id="deckAiSuggest" aria-label="AI Scene Layout Suggestions">
               <div class="das-head">
                 <svg class="i sm das-ic" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>
@@ -368,7 +371,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
             <div class="scenes" id="sceneStrip" role="toolbar" aria-label="Scenes (arrow keys to move)"></div>
           </div>
-          <div class="deck-layer" data-layer="people">
+          <div class="deck-layer" data-layer="people" id="peopleDeckLayer" role="tabpanel" aria-labelledby="deckTabPeople">
             <ul class="crew-sk" aria-hidden="true"><li class="sk sk-card"></li><li class="sk sk-card"></li><li class="sk sk-card"></li></ul>
             <ul class="crew-list" id="crewList">
               <li class="crew-add host-only"><button class="tile crew-add-btn" id="addSlot" aria-label="Invite a guest"><span class="crew-add-ic"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg></span><b>Invite guest</b><small>Copy or share link</small></button></li>
@@ -384,7 +387,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <div class="gmood-grid" id="guestMoodGrid"></div>
             </section>
           </div>
-          <div class="deck-layer" data-layer="obs" id="obsDeckLayer">
+          <div class="deck-layer" data-layer="obs" id="obsDeckLayer" role="tabpanel" aria-labelledby="obsDeckTab">
             <div class="obs-deck" id="obsDeck">
               <div class="obs-conn-bar">
                 <span class="obs-status" id="obsStatus" data-state="disconnected" role="status" aria-live="polite">
@@ -445,7 +448,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </div>
             </div>
           </div>
-          <div class="deck-layer" data-layer="rundown" id="rundownDeckLayer">
+          <div class="deck-layer" data-layer="rundown" id="rundownDeckLayer" role="tabpanel" aria-labelledby="rundownDeckTab">
             <div class="ros-wrap">
               <div class="ros-presets" id="rosPresets" role="group" aria-label="Show rundown presets">
                 <span class="hint">Presets:</span>
@@ -487,7 +490,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </div>
             </div>
           </div>
-          <div class="deck-layer" data-layer="lobby"><ul class="lobby-list" id="lobbyList"></ul></div>
+          <div class="deck-layer" data-layer="lobby" id="lobbyDeckLayer" role="tabpanel" aria-labelledby="lobbyTab"><ul class="lobby-list" id="lobbyList"></ul></div>
         </div>
       </div>
     </section>
@@ -608,7 +611,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button class="send-btn" id="aiAsk" aria-label="Send"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-arrow-up"/></svg></button>
             </div>
           </div>
-          <p class="composer-hint"><span id="aiHint">Answers land in the chat with Google Search sources, ready for stage</span><button type="button" class="btn link quiet" id="aiClear">Clear AI</button></p>
+          <p class="composer-hint"><span id="aiHint">Answers land in the chat with Google Search sources, ready for stage</span><button type="button" class="btn link quiet" id="aiClear">Clear conversation</button></p>
         </form>
       </section>
 
@@ -863,7 +866,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                     <select class="input sm" id="trigTargetSel" aria-label="Trigger target"></select>
                   </div>
                   <input class="input sm" id="trigBannerText" maxlength="100" placeholder="Banner headline to show" aria-label="Banner text" hidden>
-                  <button type="button" class="btn sm primary" id="trigAddBtn">+ Add phrase trigger</button>
+                  <button type="button" class="btn sm primary" id="trigAddBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add phrase trigger</button>
                 </div>
                 <ul class="trig-list" id="trigList"></ul>
               </div>
@@ -1231,7 +1234,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <ul class="ccf-list" id="cloudClipsList"></ul>
               <p class="hint ccf-empty" id="cloudClipsEmpty">Press <b>Mark clip</b> (or <b>M</b>) during a show to capture a 30-second clip straight into Cloud Clips &amp; Google Drive.</p>
             </div>
-            <div class="lib-upload-wrap"><button type="button" class="btn sm block" id="libPick">+ PDF, video, audio or image</button></div>
+            <div class="lib-upload-wrap"><button type="button" class="btn sm block" id="libPick"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>PDF, video, audio or image</button></div>
             <input class="input" id="libUrl" placeholder="YouTube or web link" spellcheck="false" aria-label="YouTube or web link"><div class="row nowrap"><input class="input grow" id="libUrlName" maxlength="40" placeholder="Name it" aria-label="Name"><button type="button" class="btn" id="libUrlAdd">Add</button></div>
             <ul class="el-list" id="libList"></ul>
             <p class="hint" id="libEmpty">Add decks, clips, tracks and pictures once, then present them in one click, from a scene, or by asking your AI.</p>
@@ -1249,7 +1252,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </button>
               <button type="button" class="btn sm ghost" id="cloudSignOutBtn" hidden>Sign out</button>
             </div>
-            <div class="composer-row"><input id="layoutName" maxlength="40" placeholder="Scene name (or auto-named)"><button type="button" class="btn sm ai-recap-btn" id="aiRecapBtn" data-tip="Preview Gemini 50-char summary & stage participants"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg><span>AI Recap</span></button><button type="button" class="btn sm primary" id="saveLayout">Save</button></div>
+            <div class="composer-row"><input id="layoutName" maxlength="40" placeholder="Scene name (or auto-named)" aria-label="Scene name"><button type="button" class="btn sm ai-recap-btn" id="aiRecapBtn" data-tip="Preview Gemini 50-char summary & stage participants"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg><span>AI Recap</span></button><button type="button" class="btn sm primary" id="saveLayout">Save</button></div>
             <p class="recap-status" id="aiRecapStatus" role="status" aria-live="polite" hidden></p>
             <label class="fld">
               <span class="recap-lbl-row"><span>Scene description</span><em class="num" id="layoutDescCount">0/50</em></span>
@@ -1481,11 +1484,20 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <div class="seg block" id="bannerStyleSeg"><button type="button" data-bs="classic">Classic</button><button type="button" data-bs="glass">Glass</button><button type="button" data-bs="bold">Bold</button><button type="button" data-bs="minimal">Minimal</button></div>
           </div>
           <div class="row2">
-            <label class="fld"><span>Animation</span>
-              <select id="animSel"><option value="slide">Slide in</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="type">Typewriter</option></select>
+            <label class="fld"><span>Entrance</span>
+              <select id="animSel"><option value="slide">Slide</option><option value="rise">Rise</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option><option value="type">Typewriter</option></select>
             </label>
-            <div class="fld"><span>&nbsp;</span><button type="button" class="btn" id="animPreview">Play it again</button></div>
+            <label class="fld"><span>Exit</span>
+              <select id="animExitSel"><option value="match">Match entrance</option><option value="slide">Slide</option><option value="rise">Rise</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select>
+            </label>
           </div>
+          <div class="row2">
+            <label class="fld"><span>Speed</span>
+              <select id="animSpeedSel"><option value="fast">Fast</option><option value="normal">Normal</option><option value="slow">Slow</option></select>
+            </label>
+            <div class="fld"><span>&nbsp;</span><button type="button" class="btn" id="animPreview">Preview animation</button></div>
+          </div>
+          <p class="hint">Applies smooth entrance and exit motion to banners, lower thirds, and alerts.</p>
 
             <label class="fld"><span>Banner text</span><textarea id="bannerText" rows="3" maxlength="120">Welcome to the conversation</textarea></label>
             <label class="fld"><span>Second line <em>optional</em></span><input id="bannerSub" maxlength="120" placeholder="Episode 12 · Live from the studio"></label>
@@ -1496,7 +1508,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
             <p class="hint" id="bannerHint">Banners appear on every participant's stage and in recordings.</p>
             <ul class="presets" id="bannerPresets"></ul>
-            <button class="btn link" id="bannerSave">+ Save current text as a preset</button>
+            <button class="btn link" id="bannerSave"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Save current text as a preset</button>
             <hr>
             <label class="fld"><span>Scrolling ticker</span><input id="tickerText" maxlength="200" placeholder="Ask your questions in the chat · New episodes every Thursday"></label>
             <div class="row">
@@ -1508,7 +1520,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <details class="psec" data-sec="ads" open><summary><b>Sponsors &amp; ads</b><span class="hint">rotating sponsor images</span></summary><div class="psec-body">
             <label class="toggle-row"><span><b>Rotate sponsor banners</b><small>Up to 8 images, shown one at a time</small></span><input type="checkbox" class="toggle" id="adsSwitch" role="switch"></label>
             <div class="ad-list" id="adList"></div>
-            <div class="row"><button type="button" class="btn sm" id="adPick">+ Add sponsor images</button></div>
+            <div class="row"><button type="button" class="btn sm" id="adPick"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Upload sponsor images</button></div>
             <div class="form" id="adOpts" hidden>
               <div class="fld"><span>Position</span><div class="seg block" id="adPosSeg"><button type="button" data-ap="br">Bottom right</button><button type="button" data-ap="bl">Bottom left</button><button type="button" data-ap="tr">Top right</button><button type="button" data-ap="bottom">Bottom banner</button></div></div>
               <label class="fld"><span>Each ad shows for</span><select id="adEvery"><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
@@ -1633,7 +1645,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <div class="fld">
                 <span class="poll-fld-head"><span>Choices</span><em>2 to 4 options</em></span>
                 <div class="poll-choices" id="pollChoices"></div>
-                <button type="button" class="btn sm ghost poll-add-choice" id="pollAddChoice">+ Add choice</button>
+                <button type="button" class="btn sm ghost poll-add-choice" id="pollAddChoice"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add choice</button>
                 <textarea id="pollOpts" rows="2" maxlength="200" hidden aria-hidden="true"></textarea>
               </div>
 
@@ -1843,7 +1855,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <div class="panel-body form" id="musicPanelBody">
           <details class="psec" data-sec="music" id="musicSec" open><summary><b>Background music</b><span class="hint">a bed under the show</span></summary><div class="psec-body">
             <div class="row">
-              <button type="button" class="btn sm" id="musicPick">+ Choose audio track</button>
+              <button type="button" class="btn sm" id="musicPick"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Choose audio track</button>
               <button type="button" class="btn ghost sm" id="musicClear" hidden>Remove</button>
               <input type="file" id="musicFile" accept="audio/*" hidden>
             </div>
@@ -2139,7 +2151,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <span class="hl-sec-meta num" id="hlBinCount">0</span>
               </div>
               <div class="hl-sec-acts">
-                <button type="button" class="btn sm" id="hlCapture30Btn" data-tip="Capture a 30-second highlight clip from the live stage">+ Capture 30s</button>
+                <button type="button" class="btn sm" id="hlCapture30Btn" data-tip="Capture a 30-second highlight clip from the live stage"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Capture 30s</button>
                 <button type="button" class="btn sm ghost" id="hlImportBtn" data-tip="Import local video clips into the library">Import</button>
                 <input type="file" id="hlImportFile" accept="video/*" multiple hidden>
               </div>
@@ -2205,12 +2217,6 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     </aside>
 
     <nav class="rail glass" aria-label="Studio panels">
-      <div class="rail-phases host-only" id="railPhases" role="group" aria-label="Workflow phase">
-        <button type="button" class="rp-btn on" data-phase-filter="all" aria-pressed="true">All</button>
-        <button type="button" class="rp-btn" data-phase-filter="pre" aria-pressed="false">Pre</button>
-        <button type="button" class="rp-btn" data-phase-filter="air" aria-pressed="false">Air</button>
-        <button type="button" class="rp-btn" data-phase-filter="post" aria-pressed="false">Post</button>
-      </div>
       <button class="icon-btn stacked rail-btn on" data-tab="chat" data-phases="air"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-message-square"/></svg><span class="caption">Chat</span><b class="dot-badge" id="chatBadge" hidden></b></button>
       <button class="icon-btn stacked rail-btn host-only" data-tab="look" data-phases="pre air" aria-label="Stage — layouts, scene AI, brand, overlays &amp; music" data-tip="Stage — layouts, scene AI, brand, overlays &amp; music"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-palette"/></svg><span class="caption">Stage</span></button>
       <button class="icon-btn stacked rail-btn host-only" data-tab="highlights" data-phases="post air" id="highlightsTabBtn" aria-label="Smart Highlights Playlist Editor" data-tip="Smart Highlights — drag 30s clips into a playlist, preview, export or send to stream overlay"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-scissors"/></svg><span class="caption">Clips</span><b class="dot-badge" id="hlTabBadge" hidden></b></button>
@@ -2302,7 +2308,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <button type="button" class="plat-tile" data-plat="tiktok" style="--c:#fe2c55"><i></i>TikTok</button>
           <button type="button" class="plat-tile" data-plat="rumble" style="--c:#85c742"><i></i>Rumble</button>
           <button type="button" class="plat-tile" data-plat="custom" style="--c:#8b9bb8"><i></i>Other</button>
-          <select id="destAdd" aria-label="Add a destination" tabindex="-1"><option value="">+ Add a destination</option><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option><option value="x">X</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="rumble">Rumble</option><option value="custom">Other (RTMP)</option></select>
+          <select id="destAdd" aria-label="Add a destination" tabindex="-1"><option value="">Add a destination</option><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option><option value="x">X</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="rumble">Rumble</option><option value="custom">Other (RTMP)</option></select>
         </div>
         <ul class="dest-list" id="destList"></ul>
         <figure class="tall-prev" id="tallPrev" hidden><canvas id="tallPrevCanvas" width="180" height="320" aria-label="What tall destinations see"></canvas>
@@ -2328,7 +2334,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <p class="hint live-stats" id="liveStats" hidden></p>
       </div>
       <div class="live-later" id="upBlock">
-        <div class="live-later-row"><span>Not today?</span><button type="button" class="btn link" id="wizOpen">Plan a stream for later</button></div>
+        <div class="live-later-row"><span>Not today?</span><button type="button" class="btn link" id="wizOpen">Schedule a stream</button></div>
         <div id="upSignin" class="soft-card"><p>Sign in to schedule streams, email invites and keep them here.</p><button type="button" class="btn sm" id="upSigninBtn">Create an account or sign in</button></div>
         <div id="upWrap" hidden>
           <button type="button" class="icon-btn sm round up-nav-btn prev" id="upPrev" hidden aria-label="Previous scheduled streams"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></button>
@@ -2367,7 +2373,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
           <label class="fld"><span>Display name</span><input id="nameInput" maxlength="24" placeholder="Your name"></label>
           <div class="fld"><span>Camera-off background <em>behind your photo when your camera is off</em></span>
-            <div class="row"><img id="offBgThumb" class="bgfx-thumb" alt="" hidden><button type="button" class="btn sm" id="offBgPick">Choose a picture</button><button type="button" class="btn ghost sm" id="offBgClear" hidden>Remove</button></div>
+            <div class="row"><img id="offBgThumb" class="bgfx-thumb" alt="" hidden><button type="button" class="btn sm" id="offBgPick">Upload image</button><button type="button" class="btn ghost sm" id="offBgClear" hidden>Remove</button></div>
             <input type="file" id="offBgFile" accept="image/*" hidden>
           </div>
       </section>
@@ -2463,17 +2469,17 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <div class="seg block" id="bgFxSeg" role="radiogroup" aria-label="Background effect">
             <button type="button" role="radio" data-fx="none">None</button>
             <button type="button" role="radio" data-fx="blur">Blur</button>
-            <button type="button" role="radio" data-fx="image">Replace</button>
+            <button type="button" role="radio" data-fx="image">Image</button>
             <button type="button" role="radio" data-fx="green">Green screen</button>
           </div>
           <p class="hint" id="bgFxNote" style="margin-top:0"></p>
           <div class="callout warn" id="bgFxNoScreen" role="status" hidden>
-            <p><strong>No green or blue screen in view.</strong> Green screen only removes a real coloured backdrop behind you. Without one, use Blur or Replace: they cut you out with AI.</p>
-            <div class="row"><button type="button" class="btn sm" data-fx-switch="blur">Use Blur</button><button type="button" class="btn sm" data-fx-switch="image">Use Replace</button></div>
+            <p><strong>No green or blue screen in view.</strong> Green screen only removes a real coloured backdrop behind you. Without one, use Blur or Image: they cut you out with AI.</p>
+            <div class="row"><button type="button" class="btn sm" data-fx-switch="blur">Use Blur</button><button type="button" class="btn sm" data-fx-switch="image">Use Image</button></div>
           </div>
           <div class="row" id="bgFxImgRow" hidden>
             <img id="bgFxThumb" class="bgfx-thumb" alt="" hidden>
-            <button type="button" class="btn sm" id="bgFxPick">Choose a picture</button>
+            <button type="button" class="btn sm" id="bgFxPick">Upload image</button>
             <button type="button" class="btn ghost sm" id="bgFxClear" hidden>Remove</button>
             <input type="file" id="bgFxFile" accept="image/*" hidden>
           </div>
@@ -2643,7 +2649,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
         </div>
         <div class="gr-quick">
-          <div class="seg block gr-fx" id="grFx" role="group" aria-label="Background"><button type="button" data-fx="none">Real</button><button type="button" data-fx="blur">Blur</button><button type="button" data-fx="image">Picture</button><button type="button" data-fx="green">Green screen</button></div>
+          <div class="seg block gr-fx" id="grFx" role="group" aria-label="Background"><button type="button" data-fx="none" aria-pressed="true">None</button><button type="button" data-fx="blur" aria-pressed="false">Blur</button><button type="button" data-fx="image" aria-pressed="false">Image</button><button type="button" data-fx="green" aria-pressed="false">Green screen</button></div>
           <div class="gr-dev"><select class="input sm" id="grCam" aria-label="Camera"><option value="">Default camera</option></select><select class="input sm" id="grMic" aria-label="Microphone"><option value="">Default microphone</option></select></div>
         </div>
         <div class="gr-checklist" id="grChecklist" aria-live="polite">
@@ -2736,7 +2742,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <p class="ac-side-note">Guests never need an account.</p>
     </aside>
     <div class="ac-main">
-    <h2 id="acH">Welcome back.</h2>
+    <h2 id="acH">Welcome back</h2>
     <p class="sub" id="acWhy" hidden>Sign in or create a free account to start a studio.</p>
     <div id="acOut">
       <div class="seg block" role="tablist" id="acTabs"><button type="button" role="tab" data-ac="in">Sign in</button><button type="button" role="tab" data-ac="up">Create account</button></div>
@@ -3453,7 +3459,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <dialog class="modal" id="recDlg" aria-labelledby="recH">
   <form method="dialog" class="modal-card glass raised">
     <button type="button" class="icon-btn sm modal-close" value="cancel" data-close aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button>
-    <h2 id="recH">Recording ready.</h2>
+    <h2 id="recH">Recording ready</h2>
     <p class="sub" id="recInfo">—</p>
     <video id="recVideo" controls playsinline></video>
     <div class="row2"><a class="btn primary lg block" id="recDownload" download>Download video</a><button type="button" class="btn lg block" id="recDrive"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-upload"/></svg>Save to Google Drive</button></div>
@@ -3513,7 +3519,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     <div class="form">
       <label class="fld"><span>Show notes / talking points for guests</span><textarea id="gbNote" rows="3" maxlength="1000" placeholder="Run-of-show timing, sponsor talking points, call cues…"></textarea></label>
       <div class="fld">
-        <div class="row between"><span>Guest-only links</span><button type="button" class="btn sm" id="gbAddLink">+ Add link</button></div>
+        <div class="row between"><span>Guest-only links</span><button type="button" class="btn sm" id="gbAddLink"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add link</button></div>
         <div class="gb-links-edit" id="gbLinksEdit"></div>
       </div>
       <div class="fld">

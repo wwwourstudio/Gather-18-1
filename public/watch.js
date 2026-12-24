@@ -1545,7 +1545,9 @@ const QUALS = ['auto', '720', '480', '360'];
 W.q = store.get('quality', 'auto');
 function setQuality(q) {
   W.q = q; store.set('quality', q);
-  $('#wQual').textContent = q === 'auto' ? 'Quality · Auto' : `Quality · ${q}p`;
+  const label = q === 'auto' ? 'Quality · Auto' : `Quality · ${q}p`;
+  $('#wQual').textContent = label;
+  $('#wQual').setAttribute('aria-label', `${label} — switch video quality`);
   if (sess && W.direct.state === 'live') api('wrtcSignal', { ...creds(), data: { quality: q === 'auto' ? '720' : q } }).catch(() => {});
 }
 $('#wQual').onclick = () => setQuality(QUALS[(QUALS.indexOf(W.q) + 1) % QUALS.length]);

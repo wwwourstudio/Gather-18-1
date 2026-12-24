@@ -125,6 +125,107 @@ export function motionTransform(presetId, elapsedMs, totalMs, w, h) {
   return m.offset(p, h || 120, w || 600);
 }
 
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const easeInCubic = (t) => t * t * t;
+const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+const easeOutBack = (t) => {
+  const c1 = 1.6, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+const easeInOutQuad = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+export const ANIM_SPEEDS = { fast: 0.68, normal: 1, slow: 1.45 };
+
+/** Unified smooth entrance & exit presets shared by banners, lower thirds, featured chat, and alerts. */
+export const ANIM_PRESETS = {
+  slide: {
+    label: 'Slide',
+    inMs: 460,
+    outMs: 320,
+    enter(p, len) { const e = easeOutCubic(p); return { alpha: Math.min(1, p * 1.6), dx: -(1 - e) * 48, dy: 0, scale: 1, clip: 1, chars: len }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: -e * 42, dy: 0, scale: 1, clip: 1, chars: len }; },
+  },
+  rise: {
+    label: 'Rise',
+    inMs: 480,
+    outMs: 320,
+    enter(p, len) { const e = easeOutQuart(p); return { alpha: Math.min(1, p * 1.5), dx: 0, dy: (1 - e) * 28, scale: 0.985 + 0.015 * e, clip: 1, chars: len }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: 0, dy: e * 22, scale: 1 - 0.015 * e, clip: 1, chars: len }; },
+  },
+  fade: {
+    label: 'Fade',
+    inMs: 460,
+    outMs: 360,
+    enter(p, len) { const e = easeInOutQuad(p); return { alpha: e, dx: 0, dy: (1 - e) * 6, scale: 1, clip: 1, chars: len }; },
+    exit(p, len) { const e = easeInOutQuad(p); return { alpha: Math.max(0, 1 - e), dx: 0, dy: -e * 6, scale: 1, clip: 1, chars: len }; },
+  },
+  pop: {
+    label: 'Pop',
+    inMs: 480,
+    outMs: 280,
+    enter(p, len) { const e = easeOutBack(p); return { alpha: Math.min(1, p * 2.4), dx: 0, dy: (1 - easeOutCubic(p)) * 10, scale: 0.84 + 0.16 * e, clip: 1, chars: len }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: 0, dy: e * 8, scale: 1 - 0.12 * e, clip: 1, chars: len }; },
+  },
+  wipe: {
+    label: 'Wipe',
+    inMs: 480,
+    outMs: 340,
+    enter(p, len) { const e = easeOutCubic(p); return { alpha: 1, dx: -(1 - e) * 10, dy: 0, scale: 1, clip: e, chars: len }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: -e * 8, dy: 0, scale: 1, clip: Math.max(0, 1 - e), chars: len }; },
+  },
+  zoom: {
+    label: 'Zoom',
+    inMs: 460,
+    outMs: 320,
+    enter(p, len) { const e = easeOutCubic(p); return { alpha: Math.min(1, p * 1.5), dx: 0, dy: 0, scale: 1.07 - 0.07 * e, clip: 1, chars: len }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: 0, dy: 0, scale: 1 + 0.05 * e, clip: 1, chars: len }; },
+  },
+  type: {
+    label: 'Typewriter',
+    inMs: 880,
+    outMs: 340,
+    enter(p, len) { return { alpha: 1, dx: 0, dy: 0, scale: 1, clip: 1, chars: Math.max(0, Math.ceil(len * easeOutCubic(Math.min(1, p * 1.05)))) }; },
+    exit(p, len) { const e = easeInCubic(p); return { alpha: Math.max(0, 1 - e), dx: -e * 18, dy: 0, scale: 1, clip: 1, chars: len }; },
+  },
+};
+
+export function resolveAnimSpeed(speed) {
+  return ANIM_SPEEDS[speed] || 1;
+}
+
+export function overlayMotion({ enterPreset = 'slide', exitPreset = 'match', speed = 'normal', phase = 'enter', elapsedMs = 0, totalMs = 0, len = 0, offsetScale = 1 } = {}) {
+  const inKey = ANIM_PRESETS[enterPreset] ? enterPreset : 'slide';
+  const outKey = exitPreset && exitPreset !== 'match' && ANIM_PRESETS[exitPreset] ? exitPreset : inKey;
+  const inCfg = ANIM_PRESETS[inKey];
+  const outCfg = ANIM_PRESETS[outKey];
+  const mult = resolveAnimSpeed(speed);
+  const inMs = Math.round(inCfg.inMs * mult);
+  const outMs = Math.round(outCfg.outMs * mult);
+  const el = Math.max(0, Number(elapsedMs) || 0);
+  const scaleOff = (r) => (offsetScale === 1 ? r : { ...r, dx: r.dx * offsetScale, dy: r.dy * offsetScale });
+
+  if (phase === 'exit') {
+    const p = Math.max(0, Math.min(1, el / Math.max(1, outMs)));
+    return { ...scaleOff(outCfg.exit(p, len)), done: p >= 1, active: p < 1, phase: 'exit', inMs, outMs };
+  }
+  if (phase === 'auto' && totalMs > 0) {
+    if (el >= totalMs) return { alpha: 0, dx: 0, dy: 0, scale: 1, clip: 0, chars: len, done: true, active: false, phase: 'exit', inMs, outMs };
+    if (el < inMs) {
+      const p = Math.max(0, Math.min(1, el / Math.max(1, inMs)));
+      return { ...scaleOff(inCfg.enter(p, len)), done: false, active: true, phase: 'enter', inMs, outMs };
+    }
+    const exitStart = Math.max(inMs, totalMs - outMs);
+    if (el > exitStart) {
+      const p = Math.max(0, Math.min(1, (el - exitStart) / Math.max(1, totalMs - exitStart)));
+      return { ...scaleOff(outCfg.exit(p, len)), done: p >= 1, active: p < 1, phase: 'exit', inMs, outMs };
+    }
+    return { alpha: 1, dx: 0, dy: 0, scale: 1, clip: 1, chars: len, done: false, active: false, phase: 'hold', inMs, outMs };
+  }
+  const p = Math.max(0, Math.min(1, el / Math.max(1, inMs)));
+  if (p >= 1) return { alpha: 1, dx: 0, dy: 0, scale: 1, clip: 1, chars: len, done: false, active: false, phase: 'hold', inMs, outMs };
+  return { ...scaleOff(inCfg.enter(p, len)), done: false, active: true, phase: 'enter', inMs, outMs };
+}
+
 /** Resolve card surface & ink colours from the active brand kit (never hardcoded white). */
 export function resolveCardColors(brand = {}, styleOverride) {
   const accent = /^#[0-9a-f]{6}$/i.test(brand.color || '') ? brand.color : '#3b82f6';
@@ -183,7 +284,7 @@ function wrapLines(g, text, maxW, maxLines) {
 }
 
 /** Themeable featured chat message card on stage (replaces hardcoded white card). */
-export function drawThemedFeatured(g, W, H, f, brand, font, elapsedMs, rect) {
+export function drawThemedFeatured(g, W, H, f, brand, font, elapsedMs, rect, motionOverride) {
   if (!f) return;
   const c = resolveCardColors(brand);
   const pad = Math.round(W * 0.022);
@@ -196,11 +297,28 @@ export function drawThemedFeatured(g, W, H, f, brand, font, elapsedMs, rect) {
   const x = rect ? rect.x : pad;
   const y = rect ? rect.y : H - bh - Math.round(H * 0.06);
 
-  const tr = motionTransform(brand.motion, elapsedMs, 0, bw, bh);
-  g.globalAlpha = Math.max(0, Math.min(1, tr.alpha));
-  g.translate(x + bw / 2 + tr.x, y + bh / 2 + tr.y);
-  g.scale(tr.scale, tr.scale);
+  const tr = motionOverride || overlayMotion({
+    enterPreset: brand.anim || 'slide',
+    exitPreset: brand.animExit || 'match',
+    speed: brand.animSpeed || 'normal',
+    phase: 'enter',
+    elapsedMs,
+    len: String(f.text || '').length,
+  });
+  const alpha = Math.max(0, Math.min(1, tr.alpha ?? 1));
+  if (alpha <= 0.004 || (tr.clip !== undefined && tr.clip <= 0.004)) { g.restore(); return; }
+  const dx = tr.dx ?? tr.x ?? 0;
+  const dy = tr.dy ?? tr.y ?? 0;
+  const sc = tr.scale ?? 1;
+  g.globalAlpha = alpha;
+  g.translate(x + bw / 2 + dx, y + bh / 2 + dy);
+  g.scale(sc, sc);
   g.translate(-bw / 2, -bh / 2);
+  if (tr.clip !== undefined && tr.clip < 0.999) {
+    g.beginPath();
+    g.rect(-12, -24, (bw + 24) * tr.clip, bh + 48);
+    g.clip();
+  }
 
   g.shadowColor = c.style === 'neon' ? `rgba(${c.ar},${c.ag},${c.ab},0.48)` : 'rgba(0,0,0,0.42)';
   g.shadowBlur = c.style === 'neon' ? 28 : 24;
@@ -257,13 +375,27 @@ export function drawPurchaseAlert(g, W, H, alert, brand, font, now = Date.now())
   const bh = 78;
   const x = W - bw - Math.round(W * 0.025);
   const y = Math.round(H * 0.05);
-  const tr = motionTransform(brand.motion, elapsed, dur, bw, bh);
+  const tr = overlayMotion({
+    enterPreset: brand.anim || 'slide',
+    exitPreset: brand.animExit || 'match',
+    speed: brand.animSpeed || 'normal',
+    phase: 'auto',
+    elapsedMs: elapsed,
+    totalMs: dur,
+    len: String(alert.title || '').length,
+  });
+  if (tr.done || tr.alpha <= 0.004 || (tr.clip < 0.004)) return;
 
   g.save();
   g.globalAlpha = Math.max(0, Math.min(1, tr.alpha));
-  g.translate(x + bw / 2 + tr.x, y + bh / 2 + tr.y);
+  g.translate(x + bw / 2 + tr.dx, y + bh / 2 + tr.dy);
   g.scale(tr.scale, tr.scale);
   g.translate(-bw / 2, -bh / 2);
+  if (tr.clip < 0.999) {
+    g.beginPath();
+    g.rect(-12, -20, (bw + 24) * tr.clip, bh + 40);
+    g.clip();
+  }
 
   g.shadowColor = c.style === 'neon' ? `rgba(${c.ar},${c.ag},${c.ab},0.55)` : 'rgba(0,0,0,0.45)';
   g.shadowBlur = 24;
@@ -349,15 +481,34 @@ export function drawShopDropBadge(g, W, H, shop, brand, font, now = Date.now()) 
 export function drawVoiceOnAir(g, W, H, voice, brand, font, now = Date.now()) {
   if (!voice || !voice.ts) return;
   const elapsed = now - voice.ts;
-  const dur = (voice.dur || 8) * 1000;
-  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > dur + 800) return;
+  const dur = (voice.dur || 8) * 1000 + 800;
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > dur) return;
   const c = resolveCardColors(brand);
   const bw = Math.min(440, Math.round(W * 0.38));
   const bh = 82;
   const x = Math.round((W - bw) / 2);
   const y = H - bh - Math.round(H * 0.14);
+  const tr = overlayMotion({
+    enterPreset: brand.anim || 'rise',
+    exitPreset: brand.animExit || 'match',
+    speed: brand.animSpeed || 'normal',
+    phase: 'auto',
+    elapsedMs: elapsed,
+    totalMs: dur,
+    len: String(voice.name || '').length,
+  });
+  if (tr.done || tr.alpha <= 0.004 || tr.clip < 0.004) return;
 
   g.save();
+  g.globalAlpha = Math.max(0, Math.min(1, tr.alpha));
+  g.translate(x + bw / 2 + tr.dx, y + bh / 2 + tr.dy);
+  g.scale(tr.scale, tr.scale);
+  g.translate(-x - bw / 2, -y - bh / 2);
+  if (tr.clip < 0.999) {
+    g.beginPath();
+    g.rect(x - 16, y - 20, (bw + 32) * tr.clip, bh + 40);
+    g.clip();
+  }
   g.fillStyle = c.bg;
   g.shadowColor = `rgba(${c.ar},${c.ag},${c.ab},0.45)`;
   g.shadowBlur = 26;
@@ -841,7 +992,7 @@ export function drawCountdownScreen(g, W, H, cd, brand, font, recentChat, now) {
 }
 
 /** Draw sponsor card overlay on stage when a sponsor slot is active. */
-export function drawSponsorCard(g, W, H, sponsor, brand, font) {
+export function drawSponsorCard(g, W, H, sponsor, brand, font, motionOverride) {
   if (!sponsor) return;
   const c = resolveCardColors(brand);
   const bw = Math.min(360, Math.round(W * 0.3));
@@ -849,6 +1000,19 @@ export function drawSponsorCard(g, W, H, sponsor, brand, font) {
   const x = W - bw - Math.round(W * 0.025);
   const y = H - bh - Math.round(H * 0.055);
   g.save();
+  if (motionOverride) {
+    const alpha = Math.max(0, Math.min(1, motionOverride.alpha ?? 1));
+    if (alpha <= 0.004 || (motionOverride.clip !== undefined && motionOverride.clip <= 0.004)) { g.restore(); return; }
+    g.globalAlpha = alpha;
+    g.translate(x + bw / 2 + (motionOverride.dx || 0), y + bh / 2 + (motionOverride.dy || 0));
+    g.scale(motionOverride.scale ?? 1, motionOverride.scale ?? 1);
+    g.translate(-x - bw / 2, -y - bh / 2);
+    if (motionOverride.clip !== undefined && motionOverride.clip < 0.999) {
+      g.beginPath();
+      g.rect(x - 10, y - 18, (bw + 20) * motionOverride.clip, bh + 36);
+      g.clip();
+    }
+  }
   g.fillStyle = c.bg;
   rrect(g, x, y, bw, bh, 14);
   g.fill();

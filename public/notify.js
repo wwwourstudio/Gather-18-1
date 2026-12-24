@@ -180,12 +180,35 @@ export function createNotifier(root) {
     syncPopover(box, true);
     setCoachVisibility(true);
     attachSwipe(el, () => { if (active === item) finishActive(false); });
-    const ms = item.opts.ms ?? (item.opts.err ? 5500 : 3800);
+    const ms = item.opts.action ? 0 : (item.opts.ms ?? (item.opts.err ? 5500 : 3800));
     item.shownAt = Date.now();
-    if (ms > 0) {
-      item.endsAt = item.shownAt + ms;
-      item.timer = setTimeout(() => { if (active === item) finishActive(true); }, ms);
-    }
+    item.remaining = ms;
+    item.paused = false;
+    const armTimer = (delay) => {
+      clearTimeout(item.timer);
+      if (delay > 0) {
+        item.endsAt = Date.now() + delay;
+        item.timer = setTimeout(() => { if (active === item && !item.paused) finishActive(true); }, delay);
+      } else {
+        item.endsAt = 0;
+      }
+    };
+    const pause = () => {
+      if (item.paused || !item.endsAt) return;
+      item.paused = true;
+      item.remaining = Math.max(800, item.endsAt - Date.now());
+      clearTimeout(item.timer);
+    };
+    const resume = () => {
+      if (!item.paused || active !== item) return;
+      item.paused = false;
+      armTimer(item.remaining);
+    };
+    el.addEventListener('pointerenter', pause);
+    el.addEventListener('pointerleave', resume);
+    el.addEventListener('focusin', pause);
+    el.addEventListener('focusout', (ev) => { if (!el.contains(ev.relatedTarget)) resume(); });
+    if (ms > 0) armTimer(ms);
     hurry();
   }
 

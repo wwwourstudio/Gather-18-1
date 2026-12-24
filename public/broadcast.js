@@ -336,6 +336,7 @@ export function createBroadcast(app) {
     renderWizard();
     drawThumb();
     $('#wizDlg').showModal();
+    requestAnimationFrame(() => ($('#wTypes .wiz-type[aria-pressed="true"]') || $('#wModeSeg [aria-selected="true"]') || $('#wTitle'))?.focus?.({ preventScroll: true }));
   }
   $('#wizOpen').onclick = () => openWizard('later');
   $('#wCancelBtn')?.addEventListener('click', () => $('#wizDlg').close());
