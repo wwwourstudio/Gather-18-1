@@ -66,11 +66,23 @@ export function initChatTools({ navigate, canProduce, getState }) {
     if (sec && !sec.hidden) { sec.open=true; focus($('summary',sec)); return true; }
     return false;
   }
+  // On explicit Chat navigation, reveal the existing composer in the
+  // scrollable stacked workspace. Never resize/hide the stage, and never
+  // scroll on message, role, state, resize, or initial boot updates.
+  function revealChatComposer() {
+    if(!matchMedia('(max-width:900px)').matches||chat.hidden)return;
+    const main=$('.app > .main'), composer=$('#chatForm',chat);
+    if(!main||!composer||!composer.getClientRects().length)return;
+    const delta=composer.getBoundingClientRect().bottom-main.getBoundingClientRect().bottom;
+    if(delta>1)main.scrollTop+=delta;
+  }
+  const chatTab=$('.rail-btn[data-tab="chat"]',rail || document);
+  chatTab?.addEventListener('click',()=>requestAnimationFrame(revealChatComposer));
   function returnToChat() {
     if (!canProduce()) return;
     const g=++generation, from=origin;
     navigate('chat');
-    if(g===generation && !chat.hidden && canProduce())focus(from?.isConnected && from.getClientRects().length?from:$('.rail-btn[data-tab="chat"]'));
+    if(g===generation && !chat.hidden && canProduce()){focus(from?.isConnected && from.getClientRects().length?from:$('.rail-btn[data-tab="chat"]'));requestAnimationFrame(revealChatComposer);}
   }
   function addBack(panel) {
     let b=$('.chat-tool-return',panel);

@@ -1,0 +1,41 @@
+PASS 320 actual signed-in host, no live broadcast
+CHAT-GEOMETRY 320 {"viewport":844,"main":{"y":171,"bottom":844,"h":673,"w":320,"scroll":808,"client":673,"overflow":"auto","position":"relative","flex":"1 1 auto","min":"0px"},"side":{"y":360,"bottom":844,"h":484,"w":320,"scroll":484,"client":484,"overflow":"hidden","position":"static","flex":"1 0 auto","min":"300px"},"panel":{"y":360,"bottom":844,"h":484,"w":320,"scroll":484,"client":484,"overflow":"visible","position":"static","flex":"1 1 auto","min":"0px"},"body":{"y":474,"bottom":635,"h":161,"w":320,"scroll":161,"client":161,"overflow":"auto","position":"static","flex":"1 1 auto","min":"92px"},"form":{"y":679,"bottom":844,"h":165,"w":320,"scroll":164,"client":164,"overflow":"visible","position":"static","flex":"0 0 auto","min":"auto"},"input":{"y":731,"bottom":767,"h":36,"w":276,"scroll":36,"client":36,"overflow":"auto","position":"static","flex":"1 1 0%","min":"36px"},"send":{"y":781,"bottom":825,"h":44,"w":44,"scroll":44,"client":44,"overflow":"visible","position":"static","flex":"0 0 auto","min":"44px"},"scrollY":0}
+PASS 320 composer/send fully inside initial viewport
+PASS 320 input fully inside initial viewport
+PASS 320 Polls action remains visible above composer without overlay
+PASS 320 existing Chat send still works
+PASS 320 manual stage scroll remains possible
+PASS 320 explicit Chat re-reveal
+PASS 320 no runtime errors
+PASS 390 actual signed-in host, no live broadcast
+CHAT-GEOMETRY 390 {"viewport":844,"main":{"y":114,"bottom":844,"h":730,"w":390,"scroll":808,"client":730,"overflow":"auto","position":"relative","flex":"1 1 auto","min":"0px"},"side":{"y":361,"bottom":845,"h":484,"w":390,"scroll":484,"client":484,"overflow":"hidden","position":"static","flex":"1 0 auto","min":"300px"},"panel":{"y":361,"bottom":845,"h":484,"w":390,"scroll":484,"client":484,"overflow":"visible","position":"static","flex":"1 1 auto","min":"0px"},"body":{"y":475,"bottom":636,"h":161,"w":390,"scroll":161,"client":161,"overflow":"auto","position":"static","flex":"1 1 auto","min":"92px"},"form":{"y":680,"bottom":845,"h":165,"w":390,"scroll":164,"client":164,"overflow":"visible","position":"static","flex":"0 0 auto","min":"auto"},"input":{"y":732,"bottom":768,"h":36,"w":346,"scroll":36,"client":36,"overflow":"auto","position":"static","flex":"1 1 0%","min":"36px"},"send":{"y":782,"bottom":826,"h":44,"w":44,"scroll":44,"client":44,"overflow":"visible","position":"static","flex":"0 0 auto","min":"44px"},"scrollY":0}
+PASS 390 composer/send fully inside initial viewport
+PASS 390 input fully inside initial viewport
+PASS 390 Polls action remains visible above composer without overlay
+PASS 390 existing Chat send still works
+PASS 390 manual stage scroll remains possible
+PASS 390 explicit Chat re-reveal
+PASS 390 no runtime errors
+PASS 768 actual signed-in host, no live broadcast
+CHAT-GEOMETRY 768 {"viewport":900,"main":{"y":92,"bottom":900,"h":808,"w":768,"scroll":908,"client":808,"overflow":"auto","position":"relative","flex":"1 1 auto","min":"0px"},"side":{"y":405,"bottom":901,"h":496,"w":768,"scroll":496,"client":496,"overflow":"hidden","position":"static","flex":"1 0 auto","min":"300px"},"panel":{"y":405,"bottom":901,"h":496,"w":768,"scroll":496,"client":496,"overflow":"visible","position":"static","flex":"1 1 auto","min":"0px"},"body":{"y":519,"bottom":688,"h":169,"w":768,"scroll":169,"client":169,"overflow":"auto","position":"static","flex":"1 1 auto","min":"92px"},"form":{"y":732,"bottom":901,"h":169,"w":768,"scroll":168,"client":168,"overflow":"visible","position":"static","flex":"0 0 auto","min":"auto"},"input":{"y":788,"bottom":824,"h":36,"w":724,"scroll":36,"client":36,"overflow":"auto","position":"static","flex":"1 1 0%","min":"36px"},"send":{"y":838,"bottom":882,"h":44,"w":44,"scroll":44,"client":44,"overflow":"visible","position":"static","flex":"0 0 auto","min":"44px"},"scrollY":0}
+PASS 768 composer/send fully inside initial viewport
+PASS 768 input fully inside initial viewport
+PASS 768 Polls action remains visible above composer without overlay
+PASS 768 existing Chat send still works
+PASS 768 manual stage scroll remains possible
+PASS 768 explicit Chat re-reveal
+PASS 768 no runtime errors
+PASS 1280 actual signed-in host, no live broadcast
+CHAT-GEOMETRY 1280 {"viewport":900,"main":{"y":88,"bottom":824,"h":736,"w":1280,"scroll":736,"client":736,"overflow":"visible","position":"relative","flex":"0 1 auto","min":"0px"},"side":{"y":88,"bottom":824,"h":736,"w":344,"scroll":736,"client":736,"overflow":"hidden","position":"relative","flex":"0 1 auto","min":"0px"},"panel":{"y":88,"bottom":824,"h":736,"w":342,"scroll":736,"client":736,"overflow":"visible","position":"static","flex":"0 1 auto","min":"0px"},"body":{"y":192,"bottom":613,"h":421,"w":342,"scroll":421,"client":421,"overflow":"auto","position":"static","flex":"1 1 0%","min":"0px"},"form":{"y":657,"bottom":824,"h":167,"w":342,"scroll":166,"client":166,"overflow":"visible","position":"relative","flex":"0 1 auto","min":"auto"},"input":{"y":719,"bottom":755,"h":36,"w":286,"scroll":36,"client":36,"overflow":"auto","position":"static","flex":"1 1 0%","min":"36px"},"send":{"y":770,"bottom":802,"h":32,"w":32,"scroll":32,"client":32,"overflow":"visible","position":"static","flex":"0 0 auto","min":"auto"},"scrollY":0}
+PASS 1280 composer/send fully inside initial viewport
+PASS 1280 input fully inside initial viewport
+PASS 1280 Polls action remains visible above composer without overlay
+PASS 1280 existing Chat send still works
+PASS 1280 no runtime errors
+PASS 1920 actual signed-in host, no live broadcast
+CHAT-GEOMETRY 1920 {"viewport":900,"main":{"y":88,"bottom":824,"h":736,"w":1920,"scroll":736,"client":736,"overflow":"visible","position":"relative","flex":"0 1 auto","min":"0px"},"side":{"y":88,"bottom":824,"h":736,"w":344,"scroll":736,"client":736,"overflow":"hidden","position":"relative","flex":"0 1 auto","min":"0px"},"panel":{"y":88,"bottom":824,"h":736,"w":342,"scroll":736,"client":736,"overflow":"visible","position":"static","flex":"0 1 auto","min":"0px"},"body":{"y":192,"bottom":613,"h":421,"w":342,"scroll":421,"client":421,"overflow":"auto","position":"static","flex":"1 1 0%","min":"0px"},"form":{"y":657,"bottom":824,"h":167,"w":342,"scroll":166,"client":166,"overflow":"visible","position":"relative","flex":"0 1 auto","min":"auto"},"input":{"y":719,"bottom":755,"h":36,"w":286,"scroll":36,"client":36,"overflow":"auto","position":"static","flex":"1 1 0%","min":"36px"},"send":{"y":770,"bottom":802,"h":32,"w":32,"scroll":32,"client":32,"overflow":"visible","position":"static","flex":"0 0 auto","min":"auto"},"scrollY":0}
+PASS 1920 composer/send fully inside initial viewport
+PASS 1920 input fully inside initial viewport
+PASS 1920 Polls action remains visible above composer without overlay
+PASS 1920 existing Chat send still works
+PASS 1920 no runtime errors
