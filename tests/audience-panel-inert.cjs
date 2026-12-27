@@ -32,8 +32,9 @@ window.fixtureReady=true;
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());if(u.hostname!=='gather.fixture')return route.abort();
-    if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:fixture.replace('</head>',kind==='candidate'?'<link rel="stylesheet" href="/audience-panel.css"></head>':'</head>')});
+    if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:fixture.replace('<link rel="stylesheet" href="/style.css?v=20261219d">',kind==='candidate'?'<link rel="stylesheet" href="/style.css?v=20261219d"><link rel="stylesheet" href="/audience-panel.css">':'<link rel="stylesheet" href="/style.css?v=20261219d">')});
     if(u.pathname==='/style.css')return route.fulfill({contentType:'text/css',body:css});
+    if(['/tokens.css','/ui.css','/panels.css'].includes(u.pathname))return route.fulfill({contentType:'text/css',body:fs.readFileSync(path.join(src,u.pathname.slice(1)),'utf8')});
     if(u.pathname==='/audience-panel.css')return route.fulfill({contentType:'text/css',body:candidateCSS});
     if(u.pathname==='/panels.js')return route.fulfill({contentType:'application/javascript',body:kind==='candidate'?candidateJS:panels});
     if(u.pathname==='/ui.js')return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(src,'ui.js'),'utf8')});
