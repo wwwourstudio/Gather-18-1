@@ -153,8 +153,8 @@ test('memory resolver final authority snapshot contains every record and rejects
   assert.ok(await check.resolveVisitor({studio:f.studio,session:v.session}));
   assert.equal(calls.length,2);
   assert.equal(calls[0].length,1);
-  assert.deepEqual(calls[1].map(c=>c[0]),['GET','GET','GET','GET','GET','HGET','GET']);
-  assert.equal(calls[1].length,7);
+  assert.deepEqual(calls[1].map(c=>c[0]),['GET','GET','GET','GET','GET','HGET','GET','GET']);
+  assert.equal(calls[1].length,8);
   const mutations=[
     async x=>store.pipe([['DEL','g:visitor-v1:invite:'+sha(x.invite)]]),
     async x=>store.pipe([['DEL','g:visitor-v1:session:'+sha(x.session)]]),
@@ -162,6 +162,7 @@ test('memory resolver final authority snapshot contains every record and rejects
     async x=>store.pipe([['SET','g:'+x.studio+':state','invalid fixture state']]),
     async x=>store.pipe([['HDEL','g:'+x.studio+':m',x.host.id]]),
     async x=>store.pipe([['DEL','g:visitor-v1:creation-owner:'+x.studio+':'+x.host.id]]),
+    async x=>store.pipe([['DEL','acct:u:'+x.account.user.id]]),
     async x=>store.pipe([['SET','g:'+x.studio+':owner',JSON.stringify({u:x.other.user.id})]]),
     async x=>store.pipe([['SET','g:'+x.studio+':host','fixture-retired-host']]),
   ];
@@ -212,4 +213,194 @@ test('anonymous and pre-reserved creation do not receive unverified creator proo
   const host=await handle('join',{studio:reserved,acct:f.account.token,intent:'create',name:'Reserved fixture',dev:'b'.repeat(24)});
   assert.equal((await store.pipe([['GET','g:visitor-v1:creation-owner:'+reserved+':'+host.id]]))[0],null);
   await assert.rejects(createVisitorAdmission().issueInvite({studio:reserved,acct:f.account.token}),{status:403});
+});
+test('normal authenticated streamCreate then fresh owner open uses same immutable reserved lifetime and retires on cancel/end',async()=>{
+  const {route}=require('../api/account');
+  const a=createVisitorAdmission(),f=await fixture();
+  const body={title:'Fixture wizard title',description:'Fixture description',streamType:'live',hashtags:['fixture'],destinations:[],notify:false,notifyPrefs:{dayBefore:false,min15:false,emailInvites:false}};
+  const ctx={token:f.account.token,ip:'wizard-fixture',mailOrigin:''};
+  const {stream}=await route('streamCreate',body,ctx);
+  assert.equal(stream.status,'ready');assert.equal(stream.title,body.title);assert.equal(stream.description,body.description);
+  const reservationKey='g:visitor-v1:reservation:'+stream.studio;
+  const [reservationRaw,reserved]=await store.pipe([['GET',reservationKey],['GET','g:'+stream.studio+':reserved']]);
+  const reservation=JSON.parse(reservationRaw);
+  assert.equal(reservation.creator,f.account.user.id);assert.equal(reservation.streamId,stream.id);assert.equal(reserved,f.account.user.id);
+  assert.ok((await route('streamList',{},ctx)).streams.some(x=>x.id===stream.id));
+  const owner=await handle('join',{studio:stream.studio,acct:f.account.token,name:'Wizard Owner',intent:'create',dev:'a'.repeat(24)});
+  const [receiptRaw]=await store.pipe([['GET','g:visitor-v1:creation-owner:'+stream.studio+':'+owner.id]]);
+  assert.equal(JSON.parse(receiptRaw).creationId,reservation.creationId);
+  assert.equal(owner.host,owner.id);
+  const inv=await a.issueInvite({studio:stream.studio,acct:f.account.token});
+  const session=await a.redeemInvite({studio:stream.studio,invite:inv.invite,name:'Visitor'});
+  assert.ok(await a.resolveVisitor({studio:stream.studio,session:session.session}));
+  await route('streamCancel',{id:stream.id,notify:false},ctx);
+  assert.equal(await a.resolveVisitor({studio:stream.studio,session:session.session}),null);
+  await assert.rejects(a.issueInvite({studio:stream.studio,acct:f.account.token}),{status:403});
+  const scheduled=(await route('streamCreate',{...body,title:'Fixture scheduled',when:Date.now()+10*60_000},ctx)).stream;
+  assert.equal(scheduled.status,'scheduled');
+  await route('streamStart',{id:scheduled.id},ctx);
+  const next=await handle('join',{studio:scheduled.studio,acct:f.account.token,name:'Wizard Owner',intent:'create',dev:'a'.repeat(24)});
+  assert.equal(next.host,next.id);
+  const nextInvite=await a.issueInvite({studio:scheduled.studio,acct:f.account.token});
+  const nextSession=await a.redeemInvite({studio:scheduled.studio,invite:nextInvite.invite,name:'Visitor'});
+  await route('streamEnd',{id:scheduled.id},ctx);
+  assert.equal(await a.resolveVisitor({studio:scheduled.studio,session:nextSession.session}),null);
+});
+test('reserved early guest waiting keeps host and legacy stage safe without retrofitting receipt',async()=>{
+  const {route}=require('../api/account');
+  const a=createVisitorAdmission(),f=await fixture();
+  const ctx={token:f.account.token,ip:'waiting-fixture',mailOrigin:''};
+  const stream=(await route('streamCreate',{title:'Waiting fixture',when:Date.now()+10*60_000,notify:false},ctx)).stream;
+  const guest=await handle('join',{studio:stream.studio,acct:f.other.token,name:'Waiting guest',intent:'join',dev:'b'.repeat(24)});
+  assert.notEqual(guest.id,guest.host);
+  await route('streamStart',{id:stream.id},ctx);
+  const owner=await handle('join',{studio:stream.studio,acct:f.account.token,name:'Fixture Owner',intent:'create',dev:'a'.repeat(24)});
+  assert.equal(owner.host,owner.id);
+  assert.ok(owner.peers.some(p=>p.id===guest.id));
+  const [receipt]=await store.pipe([['GET','g:visitor-v1:creation-owner:'+stream.studio+':'+owner.id]]);
+  assert.equal(receipt,null);
+  await assert.rejects(a.issueInvite({studio:stream.studio,acct:f.account.token}),{status:403});
+});
+test('mixed anonymous legacy and authenticated fresh create collision never grants receipt to non-owner',async()=>{
+  const f=await fixture(),studio='mixed-legacy-'+(++sequence);
+  const original=process.env.ALLOW_ANON_STUDIOS;process.env.ALLOW_ANON_STUDIOS='1';
+  try{
+    const outcomes=await Promise.allSettled([
+      handle('join',{studio,acct:f.account.token,name:'Signed fixture',intent:'create',dev:'a'.repeat(24)}),
+      handle('join',{studio,name:'Anonymous fixture',intent:'legacy',dev:'b'.repeat(24)}),
+    ]);
+    const [ownerRaw,host,members]=await store.pipe([['GET','g:'+studio+':owner'],['GET','g:'+studio+':host'],['HGETALL','g:'+studio+':m']]);
+    const owner=JSON.parse(ownerRaw), hostMember=JSON.parse(members[members.indexOf(host)+1]);
+    assert.equal(hostMember.id,host);
+    assert.equal(outcomes.filter(x=>x.status==='fulfilled'&&x.value.host===x.value.id).length,1);
+    const [proof]=await store.pipe([['GET','g:visitor-v1:creation-owner:'+studio+':'+host]]);
+    if(owner.u===f.account.user.id){
+      assert.equal(JSON.parse(proof).creator,owner.u);assert.equal(hostMember.u,owner.u);
+      assert.ok((await createVisitorAdmission().issueInvite({studio,acct:f.account.token})).invite);
+    }else{
+      assert.equal(owner.d,hostMember.dev);assert.equal(proof,null);
+      await assert.rejects(createVisitorAdmission().issueInvite({studio,acct:f.account.token}),{status:403});
+    }
+  }finally{if(original===undefined)delete process.env.ALLOW_ANON_STUDIOS;else process.env.ALLOW_ANON_STUDIOS=original;}
+});
+test('atomic fresh creation refreshes prepared chat, brief and short-invite metadata expiry',async()=>{
+  const f=await fixture(),studio='prepared-meta-'+(++sequence),k='g:'+studio+':';
+  await store.pipe([['RPUSH',k+'chat',JSON.stringify({id:'meta',name:'Host',text:'Prepared ordinary chat'})],['EXPIRE',k+'chat',1],
+    ['SET',k+'brief',JSON.stringify({title:'Prepared brief'}),'EX',1],['SET',k+'shortInv','fixture-short','EX',1]]);
+  const joined=await handle('join',{studio,acct:f.account.token,name:'Fixture owner',intent:'create',dev:'a'.repeat(24)});
+  assert.equal(joined.host,joined.id);
+  const realNow=Date.now;
+  try{
+    Date.now=()=>realNow()+2000;
+    const [chat,brief,short]=await store.pipe([['LRANGE',k+'chat',0,-1],['GET',k+'brief'],['GET',k+'shortInv']]);
+    assert.equal(chat.length,1);assert.equal(JSON.parse(brief).title,'Prepared brief');assert.equal(short,'fixture-short');
+    Date.now=()=>realNow()+7*3600_000;
+    const [laterChat,laterBrief,laterShort]=await store.pipe([['LRANGE',k+'chat',0,-1],['GET',k+'brief'],['GET',k+'shortInv']]);
+    assert.deepEqual(laterChat,[]);assert.equal(laterBrief,null);assert.equal(laterShort,'fixture-short');
+    Date.now=()=>realNow()+25*3600_000;
+    assert.equal((await store.pipe([['GET',k+'shortInv']]))[0],null);
+  }finally{Date.now=realNow;}
+});
+test('reservation collision and expired proof do not overwrite an existing room or retrofit authority',async()=>{
+  const {route}=require('../api/account');
+  const f=await fixture(),a=createVisitorAdmission(),studio='gather-111111111111';
+  const existing=await handle('join',{studio,acct:f.account.token,name:'Existing owner',intent:'create',dev:'a'.repeat(24)});
+  const fakeCollision={id:'1111111111111111',owner:f.other.user.id,studio,status:'ready',createdAt:Date.now()};
+  assert.equal(store.claimVisitorReservation({record:fakeCollision}),false);
+  const [owner,host]=await store.pipe([['GET','g:'+studio+':owner'],['GET','g:'+studio+':host']]);
+  assert.equal(JSON.parse(owner).u,f.account.user.id);assert.equal(host,existing.id);
+  const ctx={token:f.account.token,ip:'expiry-fixture',mailOrigin:''};
+  const fresh=(await route('streamCreate',{title:'Expiry fixture',notify:false},ctx)).stream;
+  await store.pipe([['EXPIRE','g:visitor-v1:reservation:'+fresh.studio,-1]]);
+  const joined=await handle('join',{studio:fresh.studio,acct:f.account.token,name:'Fixture owner',intent:'create',dev:'a'.repeat(24)});
+  assert.equal(joined.host,joined.id);
+  await assert.rejects(a.issueInvite({studio:fresh.studio,acct:f.account.token}),{status:403});
+});
+test('account stream cleanup retires any active reserved visitor authority',async()=>{
+  const {route}=require('../api/account'),{deleteUserStreams}=require('../lib/streams');
+  const f=await fixture(),a=createVisitorAdmission(),ctx={token:f.account.token,ip:'cleanup-fixture',mailOrigin:''};
+  const stream=(await route('streamCreate',{title:'Cleanup fixture',notify:false},ctx)).stream;
+  const owner=await handle('join',{studio:stream.studio,acct:f.account.token,name:'Fixture owner',intent:'create',dev:'a'.repeat(24)});
+  const invite=await a.issueInvite({studio:stream.studio,acct:f.account.token});
+  const session=await a.redeemInvite({studio:stream.studio,invite:invite.invite,name:'Visitor'});
+  await deleteUserStreams(f.account.user.id);
+  assert.equal(await a.resolveVisitor({studio:stream.studio,session:session.session}),null);
+  const [r,p]=await store.pipe([['GET','g:visitor-v1:reservation:'+stream.studio],['GET','g:visitor-v1:creation-owner:'+stream.studio+':'+owner.id]]);
+  assert.equal(r,null);assert.equal(p,null);
+});
+test('reserved visitor snapshot additionally rechecks live reservation and actual stream record without trusting receipt alone',async()=>{
+  const {route}=require('../api/account');
+  for(const change of ['reservation','reserved-owner','stream-status']){
+    const f=await fixture(),a=createVisitorAdmission(),ctx={token:f.account.token,ip:'reserved-race-'+change,mailOrigin:''};
+    const stream=(await route('streamCreate',{title:'Reserved race fixture',notify:false},ctx)).stream;
+    await handle('join',{studio:stream.studio,acct:f.account.token,name:'Fixture owner',intent:'create',dev:'a'.repeat(24)});
+    const i=await a.issueInvite({studio:stream.studio,acct:f.account.token});
+    const v=await a.redeemInvite({studio:stream.studio,invite:i.invite,name:'Visitor'});
+    let calls=[];
+    const adapter={kind:'memory',pipe:async commands=>{calls.push(commands);return store.pipe(commands)}};
+    assert.ok(await createVisitorAdmission({backend:adapter}).resolveVisitor({studio:stream.studio,session:v.session}));
+    assert.deepEqual(calls[1].map(c=>c[0]),['GET','GET','GET','GET','GET','HGET','GET','GET','GET','GET','GET']);
+    calls=[];
+    const interleaved={kind:'memory',pipe:async commands=>{
+      calls.push(commands);const result=await store.pipe(commands);
+      if(calls.length===1){
+        if(change==='reservation')await store.pipe([['DEL','g:visitor-v1:reservation:'+stream.studio]]);
+        if(change==='reserved-owner')await store.pipe([['DEL','g:'+stream.studio+':reserved']]);
+        if(change==='stream-status'){
+          const [raw]=await store.pipe([['GET','str:'+stream.id]]),r=JSON.parse(raw);
+          await store.pipe([['SET','str:'+stream.id,JSON.stringify({...r,status:'ended'})]]);
+        }
+      }
+      return result;
+    }};
+    assert.equal(await createVisitorAdmission({backend:interleaved}).resolveVisitor({studio:stream.studio,session:v.session}),null);
+    assert.equal(calls.length,2);
+  }
+});
+
+test('actual creator account deletion invalidates ad-hoc visitor despite remaining studio owner/member/receipt',async()=>{
+  const f=await fixture(),a=createVisitorAdmission();
+  const i=await a.issueInvite({studio:f.studio,acct:f.account.token});
+  const v=await a.redeemInvite({studio:f.studio,invite:i.invite,name:'Visitor'});
+  await handleAccount('delete',{password:'synthetic-password-owner'},{token:f.account.token});
+  const [owner,proof,account]=await store.pipe([['GET','g:'+f.studio+':owner'],['GET','g:visitor-v1:creation-owner:'+f.studio+':'+f.host.id],['GET','acct:u:'+f.account.user.id]]);
+  assert.ok(owner&&proof);assert.equal(account,null);
+  assert.equal(await a.resolveVisitor({studio:f.studio,session:v.session}),null);
+});
+test('actual creator account deletion invalidates a still-live reserved stream trimmed out of bounded cleanup list',async()=>{
+  const {route}=require('../api/account');
+  const f=await fixture(),a=createVisitorAdmission(),ctx={token:f.account.token,ip:'trimmed-fixture',mailOrigin:''};
+  const stream=(await route('streamCreate',{title:'Old still live fixture',notify:false},ctx)).stream;
+  const host=await handle('join',{studio:stream.studio,acct:f.account.token,name:'Fixture creator',intent:'create',dev:'a'.repeat(24)});
+  const i=await a.issueInvite({studio:stream.studio,acct:f.account.token});
+  const v=await a.redeemInvite({studio:stream.studio,invite:i.invite,name:'Visitor'});
+  for(let n=0;n<100;n++)await route('streamCreate',{title:'Synthetic newer '+n,notify:false},ctx);
+  const [ids]=await store.pipe([['LRANGE','str:list:'+f.account.user.id,0,-1]]);
+  assert.equal(ids.length,100);assert.ok(!ids.includes(stream.id));
+  await handleAccount('delete',{password:'synthetic-password-owner'},{token:f.account.token});
+  const [oldStream,proof,account]=await store.pipe([['GET','str:'+stream.id],['GET','g:visitor-v1:creation-owner:'+stream.studio+':'+host.id],['GET','acct:u:'+f.account.user.id]]);
+  assert.ok(oldStream&&proof);assert.equal(account,null);
+  assert.equal(await a.resolveVisitor({studio:stream.studio,session:v.session}),null);
+});
+test('stale mixed legacy lookup loses to a newer trusted reservation without claiming its studio',async()=>{
+  const f=await fixture(),studio='gather-666666666666';
+  const original=process.env.ALLOW_ANON_STUDIOS;process.env.ALLOW_ANON_STUDIOS='1';
+  const rawPipe=store.pipe;let intercepted=false;
+  store.pipe=async commands=>{
+    const result=await rawPipe(commands);
+    if(!intercepted&&commands.length===2&&commands[0][0]==='GET'&&commands[0][1]==='g:'+studio+':reserved'&&commands[1][1]==='g:'+studio+':owner'){
+      intercepted=true;
+      assert.equal(store.claimVisitorReservation({record:{id:'6666666666666666',owner:f.account.user.id,studio,status:'ready',createdAt:Date.now()}}),true);
+    }
+    return result;
+  };
+  try{
+    await assert.rejects(handle('join',{studio,name:'Legacy fixture',intent:'legacy',dev:'c'.repeat(24)}),{status:409});
+    assert.ok(intercepted);
+    const [reserved,owner,host]=await rawPipe([['GET','g:'+studio+':reserved'],['GET','g:'+studio+':owner'],['GET','g:'+studio+':host']]);
+    assert.equal(reserved,f.account.user.id);assert.equal(owner,null);assert.equal(host,null);
+  }finally{
+    store.pipe=rawPipe;
+    if(original===undefined)delete process.env.ALLOW_ANON_STUDIOS;else process.env.ALLOW_ANON_STUDIOS=original;
+  }
 });
