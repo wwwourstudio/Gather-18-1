@@ -26,13 +26,11 @@ export function initCreatorAI(api) {
   let dirMode = ['suggest', 'auto', 'off'].includes(store.get('dirMode', 'suggest'))
     ? store.get('dirMode', 'suggest')
     : 'suggest';
-  let dirAiCues = store.get('dirAiCues', true) !== false;
-  let lastEvalAt = 0;
+  const dirAiCues = false; // unqualified Dojo; saved preference remains unchanged
   let lastSwitchAt = 0;
   let pendingSuggestion = null; // { scene, reason, key }
   const dismissedKeys = new Set();
   let lastDirectorUndo = null;
-  let evalBusy = false;
 
   function setDirStatus(msg, cls = '') {
     if (!dirStatus) return;
@@ -43,7 +41,7 @@ export function initCreatorAI(api) {
 
   function syncDirUI() {
     if (dirModeBadge) {
-      dirModeBadge.textContent = dirMode === 'auto' ? 'Auto-Cut' : dirMode === 'off' ? 'Off' : 'Suggest';
+      dirModeBadge.textContent = dirMode === 'auto' ? 'Local Auto-Cut' : dirMode === 'off' ? 'Off' : 'Local Suggest';
     }
     if (dirModeSeg) {
       $$('button[data-dirmode]', dirModeSeg).forEach((b) => {
@@ -52,12 +50,15 @@ export function initCreatorAI(api) {
         b.setAttribute('aria-checked', String(on));
       });
     }
-    if (dirAiCuesChk) dirAiCuesChk.checked = dirAiCues;
+    if (dirAiCuesChk) { dirAiCuesChk.checked = false; dirAiCuesChk.disabled = true; dirAiCuesChk.title = 'Dojo cues unavailable; saved preference retained.'; }
+    const cueHelp = dirAiCuesChk?.closest('label')?.querySelector('small'); if (cueHelp) cueHelp.textContent = 'Dojo transcript/chat analysis is unavailable. Local scene rules do not read those cues.';
+    if (dirCheckBtn) dirCheckBtn.textContent = 'Check local cues';
+    const heading = $('#aiDirectorSec > summary b'); if (heading) heading.textContent = 'Local Scene Director';
     if (dirMode === 'off') {
       hideDirSuggest();
-      setDirStatus('Paused · Director off');
-    } else if (!evalBusy) {
-      setDirStatus(`Ready · ${dirMode === 'auto' ? 'Auto-Cut' : 'Suggest'} mode active`);
+      setDirStatus('Director off · Dojo cues unavailable');
+    } else {
+      setDirStatus(`${dirMode === 'auto' ? 'Local Auto-Cut' : 'Local Suggest'} · Dojo transcript/chat cues unavailable`);
     }
   }
 
@@ -87,15 +88,15 @@ export function initCreatorAI(api) {
     lastSwitchAt = Date.now();
     hideDirSuggest();
     api.applyScene?.(scene, { byHost: false, source: 'ai-director' });
-    toast?.(`AI Director → ${scene.name} (${reason})`, {
+    toast?.(`Local director → ${scene.name} (${reason})`, {
       action: ['Undo', () => {
         if (!lastDirectorUndo) return;
         api.setStage?.(lastDirectorUndo);
-        toast?.('Reverted AI Director scene switch.');
+        toast?.('Reverted local director scene switch.');
       }],
       ms: 7000,
     });
-    setDirStatus(`Switched → ${scene.name}`, 'is-active');
+    setDirStatus(`Local rule switched → ${scene.name} · Dojo cues unavailable`, 'is-active');
     return true;
   }
 
@@ -111,10 +112,7 @@ export function initCreatorAI(api) {
     if (!b) return;
     setDirMode(b.dataset.dirmode);
   });
-  dirAiCuesChk?.addEventListener('change', () => {
-    dirAiCues = !!dirAiCuesChk.checked;
-    store.set('dirAiCues', dirAiCues);
-  });
+  // No transcript/chat model activation or saved preference overwrite.
 
   dirSuggestApply?.addEventListener('click', () => {
     if (!pendingSuggestion?.scene) return;
@@ -129,7 +127,7 @@ export function initCreatorAI(api) {
       dismissedKeys.add(key);
       switchWithUndo(scene, reason);
     } else {
-      toast?.('AI Director Auto-Cut enabled.');
+      toast?.('Local Auto-Cut enabled for presentation/product/comment rules. Dojo cues remain unavailable.');
     }
   });
   dirSuggestDismiss?.addEventListener('click', () => {
@@ -175,85 +173,14 @@ export function initCreatorAI(api) {
 
   async function evaluateDirector({ manual = false } = {}) {
     if (!api.inStudio?.() || !api.isHost?.() || dirMode === 'off') return null;
-    if (!manual && evalBusy) return null;
-
     const det = pickDeterministicCue();
     if (det && !dismissedKeys.has(det.key)) {
-      if (dirMode === 'auto' && Date.now() - lastSwitchAt > 6000) {
-        switchWithUndo(det.scene, det.reason);
-      } else if (dirMode === 'suggest') {
-        showDirSuggest(det.scene, det.reason, det.key);
-      }
-      if (!manual) return det;
+      if (dirMode === 'auto' && Date.now() - lastSwitchAt > 6000) switchWithUndo(det.scene, det.reason);
+      else if (dirMode === 'suggest') { showDirSuggest(det.scene, det.reason, det.key); setDirStatus('Local scene suggestion · Dojo cues unavailable'); }
+      return det;
     }
-
-    if (!dirAiCues && !manual) return null;
-    const now = Date.now();
-    if (!manual && (now - lastEvalAt < 20_000 || now - lastSwitchAt < 12_000)) return null;
-
-    const transcript = (api.getTranscript?.() || []).slice(-6);
-    const chat = (api.getRecentMessages?.() || []).slice(-6);
-    if (!manual && !transcript.length && !chat.length) return null;
-
-    const scenes = (api.getSceneList?.() || []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      desc: s.desc || s.saved?.desc || '',
-    }));
-    const curId = api.activeSceneId?.() || '';
-    const curScene = scenes.find((s) => s.id === curId);
-    const st = api.getState?.() || {};
-
-    evalBusy = true;
-    lastEvalAt = now;
-    setDirStatus('Checking live cues…', 'is-active');
-    try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'director-eval',
-          ...(api.getCreds?.() || {}),
-          title: st.title || 'Live Studio',
-          currentSceneId: curId,
-          currentSceneName: curScene?.name || st.layout || 'Solo',
-          scenes,
-          context: {
-            participants: (st.stage || []).length || 1,
-            presenting: !!api.isPresenting?.(),
-            pinnedProduct: st.shop?.pinned || '',
-            activePoll: st.poll?.q || '',
-            featuredMsg: st.featured?.text || '',
-            streamType: st.streamType || 'live',
-          },
-          transcript,
-          chat,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setDirStatus(manual ? (data?.error || 'Dojo is not connected') : `Ready · ${dirMode === 'auto' ? 'Auto-Cut' : 'Suggest'}`, manual ? 'is-err' : '');
-        if (manual && data?.error) toast?.(data.error, { err: true });
-        return null;
-      }
-      if (data?.shouldSwitch && data?.targetSceneId && (Number(data?.confidence) || 0) >= 65) {
-        const sc = (api.getSceneList?.() || []).find((s) => s.id === data.targetSceneId);
-        if (sc) {
-          const key = `ai:${curId}->${sc.id}:${data.reason}`;
-          if (dirMode === 'auto') switchWithUndo(sc, data.reason || 'AI cue');
-          else showDirSuggest(sc, data.reason || 'AI cue', key);
-          return data;
-        }
-      }
-      setDirStatus(`Staying on ${curScene?.name || 'current scene'} · ${data?.reason || 'no switch needed'}`);
-      return data;
-    } catch (e) {
-      setDirStatus('Director offline', 'is-err');
-      if (manual) toast?.(e?.message || 'AI Director check failed.', { err: true });
-      return null;
-    } finally {
-      evalBusy = false;
-    }
+    if (manual) setDirStatus('No local layout trigger · Dojo transcript/chat cues unavailable');
+    return null;
   }
 
   dirCheckBtn?.addEventListener('click', () => evaluateDirector({ manual: true }));
@@ -285,75 +212,22 @@ export function initCreatorAI(api) {
   });
 
   async function buildSceneFromPrompt(rawPrompt) {
-    if (!api.isHost?.()) {
-      toast?.('Only the host can build scenes.', { err: true });
-      return null;
-    }
+    if (!api.isHost?.()) { toast?.('Only the host can build scenes.', { err: true }); return null; }
     const promptText = String(rawPrompt ?? sbPrompt?.value ?? '').trim();
-    if (promptText.length < 3) {
-      toast?.('Describe the scene layout you want first.', { err: true });
-      sbPrompt?.focus();
+    if (promptText.length < 3 || !/solo|speaker|interview|two|guest|co-?host|duo|podcast|product|shop|image|slide|deck|screen|demo|qr|scan|link|watch|chat|comment|audience|score|match|game|esport|round|timer|countdown|clock/i.test(promptText)) {
+      setSbStatus('Dojo is unavailable. Choose a supported local layout or edit the stage manually.', 'is-err');
       return null;
     }
-    if (sbBtn) { sbBtn.disabled = true; sbBtn.textContent = 'Building…'; }
-    setSbStatus('Checking Dojo connection…', 'is-active');
+    if (typeof window.__gatherQuickScene !== 'function') { setSbStatus('Local layout tools are not available yet.', 'is-err'); return null; }
     try {
-      const st = api.getState?.() || {};
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'scene-build',
-          ...(api.getCreds?.() || {}),
-          prompt: promptText,
-          aspect: st.aspect === '9:16' ? '9:16' : '16:9',
-          accent: api.getBrand?.()?.color || '#3b82f6',
-          participants: (st.stage || []).length || 1,
-          existingNames: (api.getSceneList?.() || []).map((s) => s.name),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !Array.isArray(data?.elements)) {
-        throw new Error(data?.error || 'Could not build scene.');
-      }
-      const prev = {
-        layout: st.layout || 'solo',
-        scene: api.activeSceneId?.() || '',
-        elements: api.elementsCopy?.() || [],
-      };
-      const saved = await api.saveCustomScene?.({
-        name: data.name || 'AI Scene',
-        desc: data.desc || promptText.slice(0, 50),
-        layout: 'custom',
-        elements: data.elements,
-      });
-      if (saved) {
-        await api.loadCustomScene?.(saved);
-      } else {
-        api.setStage?.({ layout: 'custom', elements: api.materializeElements?.(data.elements) || data.elements });
-      }
-      setSbStatus(`Built “${data.name}” (${data.elements.length} elements)`, 'is-active');
-      toast?.(`Built & applied “${data.name}”`, {
-        action: ['Undo', () => api.setStage?.(prev)],
-        ms: 7000,
-      });
-      return data;
-    } catch (e) {
-      // No Gemini (no key, offline, quota): build a quick layout from the words instead of leaving the host stuck.
-      if (typeof window.__gatherQuickScene === 'function') {
-        try {
-          window.__gatherQuickScene(promptText);
-          setSbStatus('Dojo is unavailable; a deterministic local layout was applied to your explicit request. Drag anything to fine-tune.', 'is-active');
-          return { fallback: true };
-        } catch {}
-      }
-      setSbStatus(e?.message || 'Scene build failed.', 'is-err');
-      toast?.(e?.message || 'Could not build scene.', { err: true });
-      return null;
-    } finally {
-      if (sbBtn) { sbBtn.disabled = false; sbBtn.textContent = 'Build & Apply Scene'; }
-    }
+      window.__gatherQuickScene(promptText);
+      setSbStatus('Deterministic local layout applied to your explicit request. Dojo inference unavailable; drag to edit.', 'is-active');
+      return { fallback: true, method: 'local-keyword-layout' };
+    } catch (e) { setSbStatus(e?.message || 'Local scene layout failed.', 'is-err'); return null; }
   }
+  if (sbBtn) sbBtn.textContent = 'Apply local layout';
+  const sbHeading = $('#aiSceneBuilderSec > summary b'); if (sbHeading) sbHeading.textContent = 'Local Scene Builder';
+  setSbStatus('Dojo unavailable · supported local keyword layouts remain available.');
 
   sbBtn?.addEventListener('click', () => buildSceneFromPrompt());
 
@@ -378,7 +252,7 @@ export function initCreatorAI(api) {
     return `${m}:${String(r).padStart(2, '0')}`;
   };
 
-  function gatherShowMaterials() {
+  function gatherShowMaterials({ includeCaptions = false } = {}) {
     const rec = api.getLastRecording?.() || null;
     const moments = (window.__gatherClips?.moments || []).map((m) => ({
       id: m.id,
@@ -389,7 +263,7 @@ export function initCreatorAI(api) {
       state: m.state,
       hasBlobs: !!(m.blobs && m.blobs.length),
     }));
-    const srt = api.getSrtEvents?.() || { events: [], anchors: {} };
+    const srt = includeCaptions ? (api.getSrtEvents?.() || { events: [], anchors: {} }) : { events: [], anchors: {} };
     const anchor = Number(srt.anchors?.recStartAt || srt.anchors?.sessionStartAt || sessionStartMs);
     const transcript = (srt.events || []).slice(-100).map((ev) => ({
       tSec: Math.max(0, Math.round(((Number(ev.startMs) || anchor) - anchor) / 1000)),
@@ -397,7 +271,7 @@ export function initCreatorAI(api) {
       text: ev.text || '',
     })).filter((x) => x.text);
 
-    if (!transcript.length) {
+    if (includeCaptions && !transcript.length) {
       for (const t of (api.getTranscript?.() || [])) {
         if (!t?.text) continue;
         transcript.push({
@@ -408,25 +282,13 @@ export function initCreatorAI(api) {
       }
     }
 
-    const events = [];
-    for (const s of (api.getRecentSupers?.() || [])) {
-      events.push({
-        kind: 'superchat',
-        label: `$${s.amount} from ${s.name}: ${s.text}`.slice(0, 80),
-        tSec: Math.max(0, Math.round(((s.ts || sessionStartMs) - sessionStartMs) / 1000)),
-      });
-    }
-    for (const m of moments) {
-      events.push({ kind: m.kind, label: m.label, tSec: m.tSec });
-    }
-
     const maxT = Math.max(
       30,
       Math.round((Date.now() - sessionStartMs) / 1000),
       ...transcript.map((x) => x.tSec + 10),
       ...moments.map((m) => m.tSec + 5),
     );
-    return { rec, moments, transcript, events, durationSec: maxT };
+    return { rec, moments, transcript, durationSec: maxT };
   }
 
   function captionLinesToText(lines) {
@@ -444,7 +306,7 @@ export function initCreatorAI(api) {
     }));
   }
 
-  function buildLocalFallbackClips({ moments, transcript, durationSec }) {
+  function buildLocalFallbackClips({ rec, moments, transcript, durationSec }) {
     const readyMoments = moments.filter((m) => m.hasBlobs);
     if (readyMoments.length) {
       return readyMoments.slice(0, 6).map((m, i) => {
@@ -460,7 +322,7 @@ export function initCreatorAI(api) {
           id: `local_${m.id}`,
           momentId: m.id,
           title: m.label || `Highlight #${i + 1}`,
-          hookScore: Math.max(70, 92 - i * 4),
+          hookScore: null,
           startSec: Math.max(0, m.tSec - 25),
           endSec: m.tSec + 5,
           reason: m.kind.startsWith('auto') ? 'Triggered by live audience spike' : 'Marked during show',
@@ -469,12 +331,12 @@ export function initCreatorAI(api) {
         };
       });
     }
-    if (transcript.length) {
+    if (rec?.blob && transcript.length) {
       return transcript.slice(-4).reverse().map((t, i) => ({
         id: `tr_${i}`,
         momentId: '',
         title: t.text.slice(0, 44),
-        hookScore: 78 - i * 3,
+        hookScore: null,
         startSec: Math.max(0, t.tSec - 10),
         endSec: Math.min(durationSec, t.tSec + 20),
         reason: 'Captured spoken transcript cue',
@@ -564,7 +426,7 @@ export function initCreatorAI(api) {
       const tags = (clip.hashtags || []).map((h) => `#${h}`).join(' ');
       li.innerHTML = `
         <div class="mc-card-top">
-          <span class="mc-score num">${clip.hookScore} / 100</span>
+          <span class="mc-score num">Not ranked</span>
           <input class="input sm mc-title-in" maxlength="52" aria-label="Clip title">
           <span class="mc-time num">${fmtSec(clip.startSec)} – ${fmtSec(clip.endSec)} (${dur}s)</span>
         </div>
@@ -600,85 +462,27 @@ export function initCreatorAI(api) {
 
   async function analyzeMagicClips() {
     if (mcBusy) return [];
-    const materials = gatherShowMaterials();
-    if (mcSub) {
-      mcSub.textContent = `${materials.moments.length} buffered moment${materials.moments.length === 1 ? '' : 's'} · ${materials.transcript.length} transcript cues${materials.rec ? ' · Full recording ready' : ''}`;
-    }
     mcBusy = true;
-    if (mcAnalyzeBtn) { mcAnalyzeBtn.disabled = true; mcAnalyzeBtn.textContent = 'Ranking…'; }
     try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'magic-clips',
-          ...(api.getCreds?.() || {}),
-          title: api.getState?.()?.title || 'Live Studio',
-          durationSec: materials.durationSec,
-          transcript: materials.transcript,
-          moments: materials.moments,
-          events: materials.events,
-          maxClips: 6,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const fallback = buildLocalFallbackClips(materials);
-        if (mcSummary) {
-          mcSummary.hidden = false;
-          mcSummary.textContent = fallback.length
-            ? `${data?.error || 'Gemini ranking unavailable'} — showing ${fallback.length} captured clip${fallback.length === 1 ? '' : 's'} with editable captions.`
-            : (data?.error || 'Configure GEMINI_API_KEY to rank transcript moments with Gemini.');
-        }
-        rankedClips = fallback;
-        renderMagicClips();
-        return rankedClips;
-      }
-      rankedClips = Array.isArray(data.clips) && data.clips.length
-        ? data.clips
-        : buildLocalFallbackClips(materials);
-      if (mcSummary) {
-        mcSummary.hidden = false;
-        mcSummary.textContent = data.summary || `Ranked ${rankedClips.length} top clips ready for 9:16 export.`;
-      }
+      const materials = gatherShowMaterials({includeCaptions:true});
+      rankedClips = buildLocalFallbackClips(materials);
+      if (mcSummary) { mcSummary.hidden = false; mcSummary.textContent = 'Local clip review only · Dojo ranking unavailable. Captions remain editable.'; }
       renderMagicClips();
       return rankedClips;
-    } catch (e) {
-      const fallback = buildLocalFallbackClips(materials);
-      rankedClips = fallback;
-      if (mcSummary) {
-        mcSummary.hidden = false;
-        mcSummary.textContent = e?.message || 'Could not reach Magic Clips service.';
-      }
-      renderMagicClips();
-      return rankedClips;
-    } finally {
-      mcBusy = false;
-      if (mcAnalyzeBtn) { mcAnalyzeBtn.disabled = false; mcAnalyzeBtn.textContent = 'Rank with Gemini'; }
-    }
+    } finally { mcBusy = false; }
   }
 
-  function openMagicClips({ autoAnalyze = true } = {}) {
+  function openMagicClips(_opts = {}) {
     if (!mcDlg) return;
     const materials = gatherShowMaterials();
-    if (mcSub) {
-      mcSub.textContent = `${materials.moments.length} buffered moment${materials.moments.length === 1 ? '' : 's'} · ${materials.transcript.length} transcript cues${materials.rec ? ' · Full recording ready' : ''}`;
-    }
-    if (autoAnalyze) {
-      rankedClips = [];
-      renderMagicClips();
-      if (mcEmpty) mcEmpty.hidden = true;
-      if (mcSummary) {
-        mcSummary.hidden = false;
-        mcSummary.textContent = 'Analyzing your show with Gemini…';
-      }
-    } else if (!rankedClips.length) {
-      rankedClips = buildLocalFallbackClips(materials);
-      renderMagicClips();
-    }
+    if (mcSub) mcSub.textContent = `${materials.moments.length} buffered moments · local review only`;
+    if (!rankedClips.length) rankedClips = buildLocalFallbackClips(materials);
+    if (mcSummary) { mcSummary.hidden = false; mcSummary.textContent = 'Dojo ranking unavailable. Review captured clips locally; choose Review local clips & captions to load local caption lines.'; }
+    renderMagicClips();
     if (!mcDlg.open) mcDlg.showModal();
-    if (autoAnalyze) analyzeMagicClips();
   }
+  if (mcAnalyzeBtn) mcAnalyzeBtn.textContent = 'Review local clips & captions';
+  if (mcEmpty) mcEmpty.textContent = 'No captured local clips yet; Dojo ranking unavailable.';
 
   mcAnalyzeBtn?.addEventListener('click', () => analyzeMagicClips());
   openMagicClipsBtn?.addEventListener('click', () => openMagicClips({ autoAnalyze: true }));
