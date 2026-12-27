@@ -1,0 +1,9 @@
+PASS Cinematic studio exact deterministic and colour-sensitive SVG
+PASS Neon night exact deterministic and colour-sensitive SVG
+PASS Clean minimal exact deterministic and colour-sensitive SVG
+PASS Bold gradient exact deterministic and colour-sensitive SVG
+PASS Retro VHS exact deterministic and colour-sensitive SVG
+PASS Natural daylight exact deterministic and colour-sensitive SVG
+PASS all six static designs distinct
+PASS invalid accent and style refuse
+{"checks":8,"sourceSha":"1edd13dfd5faab31f246c04f3eb7685e8f2df0414ff92c82427cbb2757a698b1"}

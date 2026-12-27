@@ -1,4 +1,5 @@
 import { busy, replaceKids } from './ui.js';
+import { staticCoverBackground, COVER_STYLES } from './static-cover.js';
 import { googleConfigured, setYouTubeThumbnail } from './google.js';
 
 // AI designer: one window for covers, backdrops, logos and overlays, and the broadcast dialog's targets.
@@ -34,6 +35,14 @@ export function createDesigner(app) {
     refs: [], prompt: {}, style: { cover: 'Cinematic studio', backdrop: 'Cozy studio', logo: 'Monogram', overlay: 'Corner brackets' },
     results: { cover: [], backdrop: [], logo: [], overlay: [] }, pick: { cover: null, backdrop: null, logo: null, overlay: null }, busy: false,
   };
+  let coverEpoch=0, wizardCover=false;
+  const coverReceipts=new Map();
+  window.addEventListener('gather:user-change',()=>{coverEpoch++;});
+  const localCover=t=>wizardCover&&t==='cover';
+  function coverContext(){return {epoch:coverEpoch,owner:acct?.user?.id||'',studio:S.studio,id:S.id,headline:$('#wHeadline').value,title:$('#wTitle').value,style:AID.style.cover,brand:$('#aidBrand').checked,accent:$('#aidBrand').checked?normalizeHex(S.state.brand.color):'#5c91c4',prompt:AID.prompt.cover??aidPromptFor('cover'),refs:AID.refs.length,upload:wiz.upload,aiBg:wiz.aiBg,photo:wiz.photo};}
+  const coverReady=c=>!!(c.headline||c.title).trim()&&COVER_STYLES.includes(c.style)&&/^#[0-9a-f]{6}$/i.test(c.accent||'');
+  const sameCover=c=>$('#aidDlg').open&&localCover(AID.target)&&Object.entries(coverContext()).every(([k,v])=>v===c[k]);
+  const checkCover=c=>{if(!sameCover(c))throw new Error('Cover draft or account changed. Create a new static preview.');};
   function aiImageSource() { return null; }
   function activeWizAi() { return { prov: 'dojo', key: '', house: false }; }
   const imgToDataUrl = (src, max = 768) => new Promise((resolve) => {
@@ -89,7 +98,7 @@ export function createDesigner(app) {
     replaceKids($('#aidTarget'), ...AID.targets.map((k) => {
       const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = AID_TARGETS[k].label;
       b.classList.toggle('on', k === t); b.setAttribute('aria-selected', String(k === t));
-      b.onclick = () => { AID.target = k; aidRender(); };
+      b.onclick = () => { if(AID.target!==k)coverEpoch++; AID.target = k; aidRender(); };
       return b;
     }));
     if (document.activeElement !== $('#aidPrompt')) $('#aidPrompt').value = aidPromptFor(t);
@@ -129,15 +138,20 @@ export function createDesigner(app) {
       b.setAttribute('aria-label', `Result ${i + 1}`); b.innerHTML = `<img alt="" src="${d}">`; b.onclick = () => { AID.pick[t] = d; aidRender(); };
       return b;
     }));
-    $('#aidWho').textContent = src ? src.label : 'Dojo unavailable';
+    const local=localCover(t), context=local?coverContext():null;
+    $('#aidWho').textContent = local ? 'Dojo unavailable · Local static designer' : src ? src.label : 'Dojo unavailable';
+    let hint=$('#aidLocalCoverHint');
+    if(local){if(!hint){hint=document.createElement('p');hint.id='aidLocalCoverHint';hint.className='hint';$('#aidGo').before(hint);}hint.hidden=false;hint.textContent=coverReady(context)?'Creates an original static background using the selected style and '+(context.brand?'your brand colour.':'a neutral blue palette.')+' Your editable headline/photo stay in the wizard. Prompt and references are not used.':'Enter a show title or headline in the wizard and choose a style. No image model is connected.';}
+    else if(hint)hint.hidden=true;
     $('#aidWho').classList.toggle('warn', !src);
-    $('#aidGo').disabled = AID.busy || !src;
-    $('#aidGo').querySelector('span').textContent = AID.busy ? 'Designing…' : pick ? `Generate another ${AID_TARGETS[t].label.toLowerCase()}` : `Generate ${AID_TARGETS[t].label.toLowerCase()}`;
+    $('#aidGo').disabled = AID.busy || (!src && (!local || !coverReady(context)));
+    $('#aidGo').querySelector('span').textContent = local ? (AID.busy ? 'Creating…' : 'Create static cover background') : AID.busy ? 'Designing…' : pick ? `Generate another ${AID_TARGETS[t].label.toLowerCase()}` : `Generate ${AID_TARGETS[t].label.toLowerCase()}`;
     $('#aidTemplate').hidden = !!src;
     $('#aidUse').disabled = !pick || AID.busy;
     $('#aidUse').textContent = `Use this ${AID_TARGETS[t].label.toLowerCase()}`;
   }
-  function openDesigner({ target, targets, onUse, title, kind, keys } = {}) {
+  function openDesigner({ target, targets, onUse, title, kind, keys, staticWizardCover=false } = {}) {
+    coverEpoch++; wizardCover=staticWizardCover===true;
     AID.targets = targets || AID.targets; AID.target = target && AID.targets.includes(target) ? target : AID.targets[0];
     AID.onUse = onUse || null; AID.title = title || (() => S.state.title || ''); AID.kind = kind || (() => ({ live: 'live talk show', shopping: 'live shopping show', gamer: 'gaming stream' }[S.state.streamType] || 'live show'));
     aidKeys(!!keys || false);
@@ -165,11 +179,25 @@ export function createDesigner(app) {
   $('#aidRefs').addEventListener('drop', (e) => { e.preventDefault(); $('#aidRefs').classList.remove('over'); aidAddFiles(e.dataTransfer.files); });
   $('#aidDlg').addEventListener('paste', (e) => { const fs = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); aidAddFiles(fs); toast('Reference image added.'); } });
   $('#aidUseLogo').addEventListener('click', async () => { const d = savedBrandImgs().logo || wiz.logoData; if (d && AID.refs.length < 3) { AID.refs.push(await imgToDataUrl(d)); aidRender(); } });
+  $('#aidDlg').addEventListener('close',()=>{coverEpoch++;});
+  $('#aidBrand').addEventListener('change',()=>{if(localCover(AID.target))aidRender();});
   $('#aidPrompt').addEventListener('input', () => { AID.prompt[AID.target] = $('#aidPrompt').value; });
   $('#aidPrompt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#aidGo').click(); } });
   $('#aidKeyBtn').addEventListener('click', () => aidKeys($('#aidKeyBar').hidden));
   $('#aidGo').addEventListener('click', async () => {
     const t = AID.target;
+    if(localCover(t)){
+      const c=coverContext();if(!coverReady(c))return;
+      AID.busy=true;aidRender();
+      try{
+        const svg=staticCoverBackground({style:c.style,accent:c.accent});
+        const data=await fitImage(await rasterizeSvg(svg,1280,720));
+        if(!data.startsWith('data:image/jpeg;base64,')||data.length>=850000)throw Error('Static cover background exceeds the image budget.');
+        checkCover(c);coverReceipts.set(data,c);AID.results[t]=[data,...AID.results[t]].slice(0,6);AID.pick[t]=data;
+        for(const key of coverReceipts.keys())if(!AID.results.cover.includes(key)&&AID.pick.cover!==key)coverReceipts.delete(key);
+      }catch(e){toast(e.message||'Static cover unavailable.',{err:true});}finally{AID.busy=false;aidRender();}
+      return;
+    }
     const prompt = [$('#aidPrompt').value.trim() || aidPromptFor(t), AID.style[t] ? `Style: ${AID.style[t]}` : '', $('#aidBrand').checked && S.state.brand.color ? `Accent colour ${S.state.brand.color}` : ''].filter(Boolean).join('. ');
     AID.busy = true; aidRender();
     try {
@@ -185,24 +213,31 @@ export function createDesigner(app) {
   $('#aidUse').addEventListener('click', async () => {
     const t = AID.target, d = AID.pick[t]; if (!d || !AID.onUse) return;
     busy($('#aidUse'));
-    try { await AID.onUse(t, d); $('#aidDlg').close(); toast(`${AID_TARGETS[t].label} applied.`); }
+    try {
+      const c=t==='cover'?coverReceipts.get(d):null;
+      if(c)checkCover(c);
+      await AID.onUse(t, d, c?()=>checkCover(c):undefined);
+      $('#aidDlg').close(); toast(`${AID_TARGETS[t].label} applied.`);
+    }
     catch (err) { toast(err.message, { err: true }); }
     finally { busy($('#aidUse'), false); }
   });
 
   // The broadcast dialog's targets and how it uses a result.
-  async function wizApply(t, data) {
-    if (t === 'cover') { wiz.upload = null; wiz.aiBg = await loadImg(data); drawThumb(); thumbState(); return; }
+  async function wizApply(t, data, verify) {
+    if (t === 'cover') { const image=await loadImg(data); verify?.(); wiz.upload = null; wiz.aiBg = image; drawThumb(); thumbState(); return; }
     const imgs = savedBrandImgs();
     if (t === 'logo') { wiz.logoData = data; imgs.logo = data; } else { wiz.overlayData = data; imgs.overlay = data; }
     try { rawSet('brandImgs', imgs); } catch {}
     renderKitVisualPreviews();
   }
   const wizDesigner = (target, extra = {}) => openDesigner({
-    target, targets: ['cover', 'logo', 'overlay'], onUse: wizApply,
+    target, targets: ['cover', 'logo', 'overlay'], onUse: wizApply, staticWizardCover:true,
     title: () => $('#wTitle')?.value.trim() || (S.name ? `${S.name}’s show` : ''), kind: () => ({ live: 'live talk show', shopping: 'live shopping show', gamer: 'gaming stream' }[wiz.streamType] || 'live show'), ...extra,
   });
-  $('#wThumbAiBtn')?.addEventListener('click', () => wizDesigner('cover'));
+  const coverOpenButton=$('#wThumbAiBtn');
+  if(coverOpenButton?.lastChild?.nodeType===Node.TEXT_NODE)coverOpenButton.lastChild.textContent='Design cover';
+  coverOpenButton?.addEventListener('click', () => wizDesigner('cover'));
   $('#wLogoAiBtn')?.addEventListener('click', () => wizDesigner('logo'));
   $('#wOverlayAiBtn')?.addEventListener('click', () => wizDesigner('overlay'));
 

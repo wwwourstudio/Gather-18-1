@@ -1,0 +1,54 @@
+PASS baseline 1280 cover opener label matches actual capability
+PASS baseline 1280 existing wizard target tabs cover logo overlay
+PASS baseline 1280 original AI unavailable, manual template available
+PASS baseline 1280 original manual preview still available
+PASS candidate 320 cover opener label matches actual capability
+PASS candidate 320 existing wizard target tabs cover logo overlay
+PASS candidate 320 honest local static action and unavailable Dojo label
+PASS candidate 320 actual generated 1280×720 JPEG and fit budget
+PASS candidate 320 preview leaves wizard canvas and prompt unchanged
+PASS candidate 320 explicit Use this updates actual wizard canvas and retains title
+PASS candidate 320 unsupported logo still unavailable and manual
+PASS candidate 320 unsupported overlay still unavailable and manual
+PASS candidate 320 no AI POST or runtime errors
+PASS candidate 390 cover opener label matches actual capability
+PASS candidate 390 existing wizard target tabs cover logo overlay
+PASS candidate 390 honest local static action and unavailable Dojo label
+PASS candidate 390 actual generated 1280×720 JPEG and fit budget
+PASS candidate 390 preview leaves wizard canvas and prompt unchanged
+PASS candidate 390 explicit Use this updates actual wizard canvas and retains title
+PASS candidate 390 unsupported logo still unavailable and manual
+PASS candidate 390 unsupported overlay still unavailable and manual
+PASS candidate 390 no AI POST or runtime errors
+PASS candidate 768 cover opener label matches actual capability
+PASS candidate 768 existing wizard target tabs cover logo overlay
+PASS candidate 768 honest local static action and unavailable Dojo label
+PASS candidate 768 actual generated 1280×720 JPEG and fit budget
+PASS candidate 768 preview leaves wizard canvas and prompt unchanged
+PASS candidate 768 explicit Use this updates actual wizard canvas and retains title
+PASS candidate 768 unsupported logo still unavailable and manual
+PASS candidate 768 unsupported overlay still unavailable and manual
+PASS candidate 768 no AI POST or runtime errors
+PASS candidate 1280 cover opener label matches actual capability
+PASS candidate 1280 existing wizard target tabs cover logo overlay
+PASS candidate 1280 honest local static action and unavailable Dojo label
+PASS candidate 1280 actual generated 1280×720 JPEG and fit budget
+PASS candidate 1280 preview leaves wizard canvas and prompt unchanged
+PASS candidate 1280 actual six distinct style results
+PASS candidate 1280 stale preview refused, unchanged wizard
+PASS candidate 1280 account epoch change refuses stale cover
+PASS candidate 1280 no explicit style disables local creation
+PASS candidate 1280 explicit Use this updates actual wizard canvas and retains title
+PASS candidate 1280 unsupported logo still unavailable and manual
+PASS candidate 1280 unsupported overlay still unavailable and manual
+PASS candidate 1280 no AI POST or runtime errors
+PASS candidate 1920 cover opener label matches actual capability
+PASS candidate 1920 existing wizard target tabs cover logo overlay
+PASS candidate 1920 honest local static action and unavailable Dojo label
+PASS candidate 1920 actual generated 1280×720 JPEG and fit budget
+PASS candidate 1920 preview leaves wizard canvas and prompt unchanged
+PASS candidate 1920 explicit Use this updates actual wizard canvas and retains title
+PASS candidate 1920 unsupported logo still unavailable and manual
+PASS candidate 1920 unsupported overlay still unavailable and manual
+PASS candidate 1920 no AI POST or runtime errors
+{"checks":53,"candidateSha":"52a1d46c824968a91d110cbf4c72d0ad83167863714d6c81245552d002c654e1","rendererSha":"1edd13dfd5faab31f246c04f3eb7685e8f2df0414ff92c82427cbb2757a698b1"}
