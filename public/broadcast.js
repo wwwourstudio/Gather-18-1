@@ -250,7 +250,8 @@ export function createBroadcast(app) {
   const parseHashtags = (raw) => [...new Set(String(raw || '').split(/[\s,;]+/).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean).map((t) => '#' + t.replace(/[^a-z0-9_]/gi, '')).filter((t) => t.length > 1))].slice(0, 6);
 
   function syncWizAiBar() {
-    if ($('#wAiStatus')) { $('#wAiStatus').textContent = 'Local review · no AI generation'; $('#wAiStatus').classList.remove('warn'); }
+    const src = aiImageSource();
+    if ($('#wAiStatus')) { $('#wAiStatus').textContent = src ? src.label : 'Dojo unavailable'; $('#wAiStatus').classList.toggle('warn', !src); }
   }
 
   function renderKitVisualPreviews() {
@@ -304,8 +305,8 @@ export function createBroadcast(app) {
     const bits = [`${qual}p`, priv];
     if ($('#wOptCountdown')?.checked) bits.push('3m countdown');
     if ($('#wOptAutoRec')?.checked) bits.push('Auto-record');
+    bits.push(destCount ? `Watch page + ${destCount} destination${destCount === 1 ? '' : 's'}` : 'Watch page ready');
     el.textContent = bits.join(' · ');
-    if ($('#wDestSummary')) $('#wDestSummary').textContent = destCount ? `Gather + ${destCount} destination${destCount === 1 ? '' : 's'}` : 'Gather watch page';
   }
   function openWizard(mode = 'now') {
     if (S.studio && !isHost()) return;
@@ -317,7 +318,7 @@ export function createBroadcast(app) {
       $('#wTags').value = tags.join(', ');
     }
     const d = new Date(Date.now() + 864e5); d.setMinutes(0, 0, 0);
-    if (!$('#wDate').value) { $('#wDate').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; $('#wTime').value = d.toTimeString().slice(0, 5); }
+    if (!$('#wDate').value) { $('#wDate').value = d.toISOString().slice(0, 10); $('#wTime').value = d.toTimeString().slice(0, 5); }
     const np = store.get('notifyPrefs', { email: true, r24h: true, r15m: true });
     if ($('#wNotifyEmail')) $('#wNotifyEmail').checked = np.email !== false;
     if ($('#wNotify24h')) $('#wNotify24h').checked = np.r24h !== false;
@@ -334,7 +335,6 @@ export function createBroadcast(app) {
         } else option.textContent = 'Public — anyone with the link';
       }
       choice.value = sp.privacy && sp.privacy !== 'public' ? '' : 'public';
-      if (!choice.value && $('#wProductionFold')) $('#wProductionFold').open = true;
       // A previously chosen restricted visibility must not silently switch to public.
       if (!$('#wVisibilityNotice')) {
         const note = document.createElement('small');
@@ -383,8 +383,8 @@ export function createBroadcast(app) {
     });
     $$('#wTypes [data-wtype]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wtype === wiz.streamType)));
     $$('.w-later').forEach((el) => (el.hidden = !later));
-    if ($('#wGo')) $('#wGo').textContent = later ? 'Schedule stream' : 'Continue to studio';
-    if ($('#wLaunchHint')) $('#wLaunchHint').textContent = later ? 'Review date and visibility before scheduling.' : 'Camera and mic check before going live.';
+    if (later && $('#wMoreFold')) $('#wMoreFold').open = true; // scheduling: the guest list matters
+    if ($('#wGo')) $('#wGo').textContent = later ? 'Schedule Stream' : 'Go Live Now';
     if ($('#wMailNote')) {
       $('#wMailNote').textContent = !acct.user
         ? 'Sign in to schedule streams and send automatic reminders.'

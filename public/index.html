@@ -79,7 +79,6 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <script type="module" src="/stage-control-compact.js?v=1"></script>
 <link rel="stylesheet" href="/reports-panel.css?v=1">
 <link rel="stylesheet" href="/settings-compact.css?v=1">
-<link rel="stylesheet" href="/broadcast-compact.css?v=1">
 <link rel="stylesheet" href="/studio-interiors-compact.css?v=2">
 </head>
 <body class="pre">
@@ -3107,68 +3106,109 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 </dialog>
 
 <dialog class="modal" id="wizDlg" aria-labelledby="wH">
-  <div class="modal-card glass raised wide wiz-card compact-broadcast">
+  <div class="modal-card glass raised wide wiz-card">
+    <div class="inv-glow" aria-hidden="true"></div>
     <header class="wiz-head">
       <div class="wiz-head-l">
         <h2 id="wH">Start a broadcast</h2>
         <div class="seg sm wiz-mode-seg" id="wModeSeg" role="tablist" aria-label="Broadcast timing">
-          <button type="button" role="tab" data-wmode="now" aria-selected="true" class="on">Now</button>
+          <button type="button" role="tab" data-wmode="now" aria-selected="true" class="on">Go Live Now</button>
           <button type="button" role="tab" data-wmode="later" aria-selected="false">Schedule</button>
         </div>
       </div>
       <form method="dialog"><button class="icon-btn sm modal-close" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form>
     </header>
+
     <div id="wSteps" class="wiz-body">
       <div class="wiz-scroll">
-        <section class="wiz-canvas" aria-label="Broadcast setup">
+        <div class="wiz-canvas">
           <div class="wiz-col-setup">
-            <div class="wiz-block wiz-essential">
-              <div class="wiz-field-top"><label for="wTitle">Broadcast title</label><span class="hint">Optional · default if blank</span></div>
-              <input class="input" id="wTitle" maxlength="100" placeholder="Name your show">
+            <div class="wiz-block">
+              <div class="wiz-blk-h"><b>1. Show format &amp; title</b><span>Configures watch page tools automatically</span></div>
               <div class="wiz-types" id="wTypes" role="group" aria-label="Stream format">
-                <button type="button" class="wiz-type" data-wtype="live" aria-pressed="true"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-radio"/></svg><b>Live</b></button>
-                <button type="button" class="wiz-type" data-wtype="shopping" aria-pressed="false"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-shopping-bag"/></svg><b>Shopping</b></button>
-                <button type="button" class="wiz-type" data-wtype="gamer" aria-pressed="false"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><b>Gaming</b></button>
+                <button type="button" class="wiz-type" data-wtype="live" aria-pressed="true"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-radio"/></svg><div><b>Live</b><small>Talk &amp; Q&amp;A</small></div></button>
+                <button type="button" class="wiz-type" data-wtype="shopping" aria-pressed="false"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-shopping-bag"/></svg><div><b>Shopping</b><small>Drops &amp; checkout</small></div></button>
+                <button type="button" class="wiz-type" data-wtype="gamer" aria-pressed="false"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-gamepad-2"/></svg><div><b>Gamer</b><small>Queue &amp; wagers</small></div></button>
+              </div>
+              <div class="fld wiz-title-fld">
+                <span class="wiz-lbl-row"><label for="wTitle">Broadcast title</label><button type="button" class="wiz-link" id="wAiCopyBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Write with AI</button></span>
+                <input id="wTitle" maxlength="100" placeholder="Episode 12: Building in public">
               </div>
             </div>
+
             <div class="wiz-block w-sched-box w-later" hidden>
-              <div class="wiz-blk-h"><b>Schedule</b><span>Local date &amp; time</span></div>
+              <div class="wiz-blk-h"><b>2. Schedule &amp; alerts</b><span>Subscribers get notified automatically</span></div>
               <div class="row3">
                 <label class="fld"><span>Date</span><input type="date" id="wDate"></label>
                 <label class="fld"><span>Time</span><input type="time" id="wTime"></label>
                 <label class="fld"><span>Duration</span><select id="wDur"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
               </div>
+              <div class="wiz-notifs">
+                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotifyEmail" checked><span>Email invites</span></label>
+                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotify24h" checked><span>24h alert</span></label>
+                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotify15m" checked><span>15m alert</span></label>
+              </div>
+              <p class="hint" id="wMailNote" style="margin:0"></p>
+            </div>
+
+            <div class="wiz-block">
+              <div class="wiz-blk-h"><b>Production options</b><span>Recording, privacy &amp; starting screen</span></div>
+              <div class="wiz-opts-grid">
+                <label class="wiz-opt-tog"><span><b>Auto-record &amp; Auto Shorts</b><small>Save show + clip top moments</small></span><input type="checkbox" class="toggle sm" id="wOptAutoRec"></label>
+                <label class="wiz-opt-tog"><span><b>3-min countdown screen</b><small>Start with a branded lobby</small></span><input type="checkbox" class="toggle sm" id="wOptCountdown"></label>
+              </div>
+              <div class="wiz-row2">
+                <label class="fld"><span>Watch page visibility</span>
+                  <select id="wOptPrivacy">
+                    <option value="public">Public (anyone with link)</option>
+                    <option value="unlisted">Unlisted (hidden from directory)</option>
+                    <option value="invite">Invite-only (guests only)</option>
+                  </select>
+                </label>
+                <label class="fld"><span>Video resolution</span>
+                  <select id="wOptQuality">
+                    <option value="1080">1080p Full HD</option>
+                    <option value="720" selected>720p HD</option>
+                    <option value="480">480p Saver</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <details class="wiz-fold" id="wMoreFold">
+              <summary><b>Show details &amp; guest invites</b><span class="wiz-fold-hint">hashtags, co-hosts, description</span></summary>
+              <div class="wiz-fold-body">
+                <label class="fld"><span>Hashtags</span><input id="wTags" maxlength="140" placeholder="#live, #qa, #gaming"></label>
+                <label class="fld"><span>Invite guests by email</span><input id="wInvites" maxlength="320" placeholder="jordan@example.com, sam@example.com"></label>
+                <label class="fld"><span>Description</span><textarea id="wDesc" rows="2" maxlength="1000" placeholder="Topics, guests, or drop schedule…"></textarea></label>
+              </div>
+            </details>
+
+            <div class="wiz-block wiz-sec">
+              <div class="wiz-blk-h"><b>Destinations</b><span>Multistream everywhere at once</span></div>
+              <div class="social-matrix" id="wizSocialMatrix"></div>
             </div>
           </div>
+
           <div class="wiz-col-media">
             <div class="wiz-cover-wrap wiz-thumb-card">
-              <div class="wt-head wiz-kit-review">
-                <div class="wiz-ak-copy"><b>Cover &amp; show kit</b><small id="wAiStatus">Local review · no AI generation</small></div>
-                <button type="button" class="btn sm wiz-kit-btn" id="wAiKitBtn">Review kit</button>
+              <div class="wt-head">
+                <div><b>Broadcast cover</b><small>1280 × 720 · YouTube · Twitch · Kick · Gather</small></div>
               </div>
-              <div class="wiz-cover-line">
-                <div class="wt-canvas"><canvas id="wThumb" width="1280" height="720" class="w-thumb" aria-label="Thumbnail preview"></canvas><span class="wt-badge" id="wThumbBadge" hidden>Your upload</span></div>
-                <div class="wt-main">
-                  <button type="button" class="btn sm" id="wThumbAiBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-palette"/></svg>Design cover</button>
-                  <button type="button" class="btn sm" id="wUploadPick"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-upload"/></svg>Upload cover</button>
-                  <button type="button" class="btn ghost sm" id="wUploadClear" hidden>Remove</button>
-                  <input type="file" id="wUploadFile" accept="image/png,image/jpeg,image/webp" hidden>
-                </div>
+              <div class="wt-canvas">
+                <canvas id="wThumb" width="1280" height="720" class="w-thumb" aria-label="Thumbnail preview"></canvas>
+                <span class="wt-badge" id="wThumbBadge" hidden>Your upload</span>
               </div>
-
-            </div>
-          </div>
-
-          <details class="wiz-fold wiz-full" id="wMoreFold">
-            <summary><b>Show details &amp; cover</b><span class="wiz-fold-hint">Description, tags, guests</span></summary>
-            <div class="wiz-fold-body">
-              <label class="fld"><span>Description</span><textarea id="wDesc" rows="2" maxlength="1000" placeholder="Topics, guests, or drop schedule…"></textarea></label>
-              <label class="fld"><span>Hashtags</span><input id="wTags" maxlength="140" placeholder="#live, #qa, #gaming"></label>
-              <label class="fld"><span>Invite guests by email</span><input id="wInvites" maxlength="320" placeholder="jordan@example.com, sam@example.com"></label>
-              <section class="wt-make" id="wThumbMake" aria-label="Cover options">
-                <b class="wiz-cover-subhead">Cover options</b>
+              <div class="wt-main">
+                <button type="button" class="btn primary wiz-ai-open" id="wThumbAiBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Generate with AI</button>
+                <button type="button" class="btn" id="wUploadPick"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-upload"/></svg>Upload cover</button>
+                <button type="button" class="btn ghost sm" id="wUploadClear" hidden>Remove</button>
+                <input type="file" id="wUploadFile" accept="image/png,image/jpeg,image/webp" hidden>
+              </div>
+              <details class="wt-make" id="wThumbMake">
+                <summary>Customize headline, layout &amp; photo</summary>
                 <div class="wt-make-body">
-                  <label class="fld"><span>Cover headline</span><input class="input sm" id="wHeadline" maxlength="80" placeholder="Uses your broadcast title"></label>
+                  <input class="input sm" id="wHeadline" maxlength="80" placeholder="Headline on the thumbnail">
                   <div class="wiz-media-bar">
                     <div class="seg sm" id="wStyle"><button type="button" data-ws="bold">Bold</button><button type="button" data-ws="split">Split</button><button type="button" data-ws="center">Center</button></div>
                     <div class="wiz-asset-acts">
@@ -3177,42 +3217,27 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                       <input type="file" id="wPhotoFile" accept="image/*" hidden>
                     </div>
                   </div>
-                  <div class="wt-out">
-                    <button type="button" class="btn ghost sm" id="wThumbDl"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-download"/></svg>Download</button>
-                    <button type="button" class="btn ghost sm" id="wThumbYt"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-monitor-play"/></svg>Set on YouTube</button>
-                    <span class="hint" id="wThumbNote">Used on your Watch Page too</span>
-                  </div>
                 </div>
-              </section>
-              <div class="wiz-notifs w-later" hidden>
-                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotifyEmail" checked><span>Email invites</span></label>
-                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotify24h" checked><span>24h alert</span></label>
-                <label class="wiz-chk"><input type="checkbox" class="toggle sm" id="wNotify15m" checked><span>15m alert</span></label>
-                <p class="hint" id="wMailNote"></p>
+              </details>
+              <div class="wt-out">
+                <button type="button" class="btn ghost sm" id="wThumbDl"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-download"/></svg>Download</button>
+                <button type="button" class="btn ghost sm" id="wThumbYt"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-monitor-play"/></svg>Set on YouTube</button>
+                <span class="hint" id="wThumbNote">Used on your Watch Page too</span>
               </div>
             </div>
-          </details>
 
-          <details class="wiz-fold wiz-full" id="wProductionFold">
-            <summary><b>Production settings</b><span class="wiz-fold-hint" id="wReadySummary">720p · Public link access</span></summary>
-            <div class="wiz-fold-body">
-              <div class="wiz-row2">
-                <label class="fld"><span>Watch page visibility</span><select id="wOptPrivacy"><option value="public">Public (anyone with link)</option><option value="unlisted">Unlisted (hidden from directory)</option><option value="invite">Invite-only (guests only)</option></select></label>
-                <label class="fld"><span>Video resolution</span><select id="wOptQuality"><option value="1080">1080p Full HD</option><option value="720" selected>720p HD</option><option value="480">480p Saver</option></select></label>
+            <div class="wiz-ai-kit-card">
+              <div class="wiz-ak-copy">
+                <b>AI Show Kit</b>
+                <small>Write title, tags, description &amp; design a matching thumbnail in one click.</small>
               </div>
-              <div class="wiz-opts-grid">
-                <label class="wiz-opt-tog"><span><b>Auto-record &amp; Auto Shorts</b><small>Save show + clip top moments</small></span><input type="checkbox" class="toggle sm" id="wOptAutoRec"></label>
-                <label class="wiz-opt-tog"><span><b>3-min countdown screen</b><small>Start with a branded lobby</small></span><input type="checkbox" class="toggle sm" id="wOptCountdown"></label>
+              <div class="wiz-ak-row">
+                <button type="button" class="btn sm wiz-kit-btn" id="wAiKitBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Make my whole kit</button>
+                <span class="wiz-ai-who" id="wAiStatus">Dojo unavailable</span>
               </div>
-              <button type="button" class="btn sm ghost" id="wSaveDefaults"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-check"/></svg>Save as defaults</button>
             </div>
-          </details>
 
-          <details class="wiz-fold wiz-full wiz-col-setup" id="wDestFold">
-            <summary><b>Destinations</b><span class="wiz-fold-hint" id="wDestSummary">Gather watch page</span></summary>
-            <div class="wiz-fold-body"><div class="social-matrix" id="wizSocialMatrix"></div></div>
-          </details>
-          <div class="wiz-brand-strip" hidden><!-- logo & overlay now live in Stage → Brand -->
+            <div class="wiz-brand-strip" hidden><!-- logo & overlay now live in Stage → Brand -->
               <div class="wiz-mini-asset">
                 <img id="wLogoPreview" class="wiz-logo-box" alt="Brand logo">
                 <div class="wiz-mini-meta">
@@ -3238,14 +3263,20 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 </div>
               </div>
             </div>
-        </section>
+          </div>
+        </div>
+        <p class="err" id="wErr" hidden></p>
       </div>
+
       <footer class="w-nav">
-        <div class="wiz-footer-copy"><p class="err" id="wErr" role="alert" hidden></p><span id="wLaunchHint">Camera and mic check before going live.</span></div>
+        <button type="button" class="btn sm ghost" id="wSaveDefaults"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-check"/></svg>Save as defaults</button>
+        <span class="wiz-ready-note" id="wReadySummary">Watch page ready</span>
+        <span class="grow"></span>
         <button type="button" class="btn ghost" id="wCancelBtn">Cancel</button>
-        <button type="button" class="btn primary lg" id="wGo">Continue to studio</button>
+        <button type="button" class="btn primary lg" id="wGo">Go Live Now</button>
       </footer>
     </div>
+
     <div id="wDone" class="form w-done" hidden>
       <div class="w-done-badge" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-check"/></svg></div>
       <p class="ok-msg">Scheduled for <b id="wDoneWhen"></b>.</p>

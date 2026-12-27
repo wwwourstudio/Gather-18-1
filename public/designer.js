@@ -1,5 +1,5 @@
 import { busy, replaceKids } from './ui.js';
-import { formatShowMetadata } from './dojo-show-metadata.js';
+import { openShowMetadataInterview } from './dojo-show-metadata.js';
 import { staticCoverBackground, COVER_STYLES } from './static-cover.js';
 import { staticBrandSvg, LOGO_STYLES, OVERLAY_STYLES } from './static-brand.js';
 import { googleConfigured, setYouTubeThumbnail } from './google.js';
@@ -271,47 +271,24 @@ export function createDesigner(app) {
   $('#wLogoAiBtn')?.addEventListener('click', () => wizDesigner('logo'));
   $('#wOverlayAiBtn')?.addEventListener('click', () => wizDesigner('overlay'));
 
-  // Optional review of the current draft: do not ask the user to enter the same metadata twice.
-  // The formatter consumes literal fields only; it is not model inference or visual generation.
-  function reviewWizKit() {
-    const anchor = $('#wAiKitBtn')?.closest('.wiz-kit-review');
-    if (!anchor) return;
-    $('#dojo-local-show-interview')?.remove();
-    const read = () => {
-      const topic = $('#wTitle').value.trim(), facts = $('#wDesc').value.trim().split(/\r?\n/).filter(v => v.trim());
-      const tags = $('#wTags').value.trim().split(/[,;\s]+/).filter(Boolean);
-      const headline = $('#wHeadline').value.trim();
-      return { format: wiz.streamType, titleMode:'literal', topic,
-        descriptionMode:facts.length?'facts':'empty', facts,
-        tagMode:tags.length?'literal':'none', tags,
-        headlineMode:headline?'literal':'title', ...(headline?{headline}:{}) };
-    };
-    const before = JSON.stringify(read());
-    let result = formatShowMetadata(read(), true);
-    // A review must match the same six-tag normalization that actual launch uses.
-    if (result.status==='metadata-preview' && JSON.stringify(result.preview.hashtags)!==JSON.stringify(parseHashtags($('#wTags').value))) result={status:'needs-input',message:'Use at most six unique tags with letters A–Z, numbers or underscores.'};
-    const panel = document.createElement('section');
-    panel.id = 'dojo-local-show-interview'; panel.className = 'wiz-block'; panel.setAttribute('aria-label','Review current show kit'); panel.tabIndex=-1;
-    const el = (tag, value, cls) => { const x=document.createElement(tag);x.textContent=value;if(cls)x.className=cls;return x; };
-    panel.append(el('h3','Review current kit'),el('p','Uses your existing fields and cover preview. No AI-generated text or image.','hint'));
-    const status = el('p', result.status==='metadata-preview'?'Review the literal metadata below.':'Edit the existing fields to review: '+(result.message||'Invalid draft.'),'hint');
-    status.setAttribute('role','status'); panel.append(status);
-    if (result.status==='metadata-preview') panel.append(el('pre',`Title: ${result.preview.title}\nDescription: ${result.preview.description||'None'}\nTags: ${result.preview.hashtags.join(', ')||'None'}\nCover headline: ${result.preview.headline}`));
-    const acts = el('div','','row');const use = el('button','Use reviewed details','btn sm'),close=el('button','Close','btn sm ghost');
-    use.type=close.type='button'; use.disabled=result.status!=='metadata-preview'; acts.append(use,close);panel.append(acts);
-    function finish(){panel.remove();$('#wAiKitBtn')?.focus();}
-    close.addEventListener('click',finish);
-    use.addEventListener('click',()=>{
-      if (!panel.isConnected || !$('#wizDlg').open || JSON.stringify(read())!==before) {status.textContent='Draft changed. Close and review the latest fields.';use.disabled=true;return;}
-      if (result.status!=='metadata-preview')return;
-      const p=result.preview;
-      $('#wTitle').value=p.title;$('#wDesc').value=p.description;$('#wTags').value=p.hashtags.join(', ');
-      $('#wHeadline').value=p.headline;$('#wHeadline').dataset.touched='1';
-      drawThumb();thumbState();syncWizAiBar();finish();toast('Reviewed local details applied.');
+  // Use the local deterministic interview, never the retired model kit route.
+  function generateWizKit(withVisuals) {
+    const anchor = withVisuals ? $('#wAiKitBtn')?.closest('.wiz-ai-kit-card') : $('#wTitle')?.closest('.wiz-title-fld');
+    openShowMetadataInterview({
+      anchor, getFormat: () => wiz.streamType || 'live', wholeKit: withVisuals,
+      onApplied: () => { drawThumb(); thumbState(); syncWizAiBar(); toast('Local metadata applied after your review.'); },
+      onVisualReview: () => wizDesigner('cover'),
     });
-    anchor.after(panel);panel.focus();panel.scrollIntoView({block:'nearest'});
   }
-  $('#wAiKitBtn')?.addEventListener('click',reviewWizKit);
+  const copyButton = $('#wAiCopyBtn'), kitButton = $('#wAiKitBtn');
+  if (copyButton?.lastChild?.nodeType === Node.TEXT_NODE) copyButton.lastChild.textContent = 'Prepare copy';
+  if (kitButton?.lastChild?.nodeType === Node.TEXT_NODE) kitButton.lastChild.textContent = 'Prepare show kit';
+  const kitCard = kitButton?.closest('.wiz-ai-kit-card');
+  const kitTitle = kitCard?.querySelector('.wiz-ak-copy b'), kitHelp = kitCard?.querySelector('.wiz-ak-copy small');
+  if (kitTitle) kitTitle.textContent = 'Show kit · local preparation';
+  if (kitHelp) kitHelp.textContent = 'Review locally formatted title, tags and description, then review visual assets separately.';
+  copyButton?.addEventListener('click', () => generateWizKit(false));
+  kitButton?.addEventListener('click', () => generateWizKit(true));
   $('#wizDlg')?.addEventListener('close', () => $('#dojo-local-show-interview')?.remove());
   $('#wLogoPick')?.addEventListener('click', () => $('#wLogoFile').click());
   $('#wLogoFile')?.addEventListener('change', async (e) => {
