@@ -25,8 +25,8 @@ export function createProducer(app) {
   }
   function renderProducerUI() {
     const host = isHost();
-    $('#cmdInput').placeholder = 'Status or open controller, layouts, chat';
-    $('#aiInput').placeholder = 'Status or open controller, layouts, chat';
+    $('#cmdInput').placeholder = 'Status; open controller, layouts, chat; open polls (manual)';
+    $('#aiInput').placeholder = 'Status; open controller, layouts, chat; open polls (manual)';
     $('#aiWakeHint').textContent = 'Dojo wake word unavailable.';
     for (const id of ['#cmdName', '#aiTitle', '#aiDockName']) $(id).textContent = 'Producer';
     $('#aiDock').hidden = !host || !S.studio;

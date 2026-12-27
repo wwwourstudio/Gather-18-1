@@ -6340,7 +6340,7 @@ $('#chatForm').addEventListener('submit', (e) => {
     if (S.phase !== 'online' || !S.id || !S.tok || S.host !== S.id) return toast('Only the confirmed studio host can direct Producer.', { err: true });
     if (S.pendingChatFile) return toast('Producer accepts text commands only. Your draft and attachment are retained.', { err: true });
     const command = v.slice(at[0].length).trim();
-    if (!command) return toast('Try @Dojo status, open controller, open layouts or open chat.');
+    if (!command) return toast('Try @Dojo status, open controller, open layouts, open chat, or open polls (manual shortcut).');
     askProducer(command); return; // Keep the draft; never publish a directed command as ordinary chat.
   }
   const scope = canProduce() ? (S.chatScope || S.state.chatOpts?.defaultScope || 'every') : 'guests';

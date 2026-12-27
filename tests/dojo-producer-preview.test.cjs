@@ -19,3 +19,14 @@ test('stale result and malformed status cannot navigate',async()=>{
  let p=preview.ask('open layouts');c={...c,id:'changed'};done(response('layouts','look:layouts'));assert.equal(await p,false);
  p=preview.ask('open layouts');done(response('layouts','controller'));assert.equal(await p,false);assert.deepEqual(actions,[]);
 });
+test('manual open polls does not call model or endpoint and requires current host confirmation',async()=>{
+ let host=true,c={studio:'fixture',id:'host',tok:'fixture'},allow=false,actions=[],requests=0,logs=[],change=false;
+ const p=createDojoProducerPreview({credentials:()=>({...c}),confirmedHost:()=>host,navigate:x=>actions.push(x),toast:x=>logs.push(x),
+  confirmAction:message=>{assert.match(message,/Manual shortcut \(not AI\)/);if(change)c={...c,id:'other'};return allow},
+  request:()=>{requests++;throw Error('No request permitted')}});
+ assert.equal(await p.ask('open polls'),false);assert.deepEqual(actions,[]);
+ allow=true;assert.equal(await p.ask('open polls'),true);assert.deepEqual(actions,['show:polls']);
+ host=false;assert.equal(await p.ask('open polls'),false);assert.equal(requests,0);
+ host=true;change=true;assert.equal(await p.ask('open polls'),false);assert.deepEqual(actions,['show:polls']);
+ assert.equal(await p.ask('open polls and start'),false);assert.equal(requests,0);
+});

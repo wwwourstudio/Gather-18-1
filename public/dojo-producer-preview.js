@@ -7,8 +7,20 @@ const validHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function createDojoProducerPreview({credentials,confirmedHost,navigate,toast,request=globalThis.fetch,confirmAction=globalThis.confirm}){
  let epoch=0;
  async function ask(text){
-   const command=commands[String(text||'').trim().toLowerCase()];
-   if(!Object.hasOwn(routes,command)){toast('Producer accepts: status, open controller, open layouts or open chat. General Dojo chat is not connected.',{err:true});return false}
+   const input=String(text||'').trim().toLowerCase();
+   // One explicit local shortcut, not a model call. Keep general Dojo
+   // status separate; opening the existing control does not launch a poll.
+   if(input==='open polls'){
+     if(!confirmedHost()){toast('Only the confirmed studio host can open Producer tools.',{err:true});return false}
+     const c=credentials(),generation=++epoch;
+     const current=()=>{const x=credentials();return generation===epoch&&confirmedHost()&&x.studio===c.studio&&x.id===c.id&&x.tok===c.tok};
+     if(confirmAction('Manual shortcut (not AI): open the existing Polls controls? You still review and launch the poll yourself.')&&current()){
+       navigate('show:polls');return true;
+     }
+     return false;
+   }
+   const command=commands[input];
+   if(!Object.hasOwn(routes,command)){toast('Producer accepts: status, open controller, open layouts, open chat, or open polls (manual shortcut). General Dojo chat is not connected.',{err:true});return false}
    if(!confirmedHost()){toast('Only the confirmed studio host can direct Producer.',{err:true});return false}
    const c=credentials(),generation=++epoch;
    const current=()=>{const x=credentials();return generation===epoch&&confirmedHost()&&x.studio===c.studio&&x.id===c.id&&x.tok===c.tok};
