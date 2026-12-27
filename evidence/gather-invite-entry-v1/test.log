@@ -1,0 +1,56 @@
+PASS baseline unsolicited Invite opens after joined
+PASS baseline outside settings click blocked while Invite owns modal
+PASS baseline explicit Done recovers modal
+PASS 320 candidate joined without unsolicited Invite
+PASS 320 candidate chat rail usable after entry
+PASS 320 candidate explicit Invite opens correct live studio
+PASS 320 candidate Done closes Invite
+PASS 320 candidate close icon closes Invite
+PASS 320 candidate Escape closes Invite
+PASS 320 candidate no runtime errors or AI POST
+PASS 390 candidate joined without unsolicited Invite
+PASS 390 candidate actual metadata-only recovery notice and original metadata retained
+PASS 390 candidate chat rail usable after entry
+PASS 390 candidate explicit Invite opens correct live studio
+PASS 390 candidate Done closes Invite
+PASS 390 candidate close icon closes Invite
+PASS 390 candidate Escape closes Invite
+PASS 390 candidate no runtime errors or AI POST
+PASS 768 candidate joined without unsolicited Invite
+PASS 768 candidate actual settings click works after entry
+PASS 768 candidate explicit Invite opens correct live studio
+PASS 768 candidate Done closes Invite
+PASS 768 candidate close icon closes Invite
+PASS 768 candidate Escape closes Invite
+PASS 768 candidate no runtime errors or AI POST
+PASS 1280 candidate joined without unsolicited Invite
+PASS 1280 candidate actual settings click works after entry
+PASS 1280 candidate explicit Invite opens correct live studio
+PASS 1280 candidate Done closes Invite
+PASS 1280 candidate close icon closes Invite
+PASS 1280 candidate Escape closes Invite
+PASS 1280 candidate no runtime errors or AI POST
+PASS 1920 candidate joined without unsolicited Invite
+PASS 1920 candidate actual settings click works after entry
+PASS 1920 candidate explicit Invite opens correct live studio
+PASS 1920 candidate Done closes Invite
+PASS 1920 candidate close icon closes Invite
+PASS 1920 candidate Escape closes Invite
+PASS 1920 candidate no runtime errors or AI POST
+PASS 1280 post-join-failure joined without unsolicited Invite
+PASS 1280 post-join-failure visible recovery guidance for setup interruption
+PASS 1280 post-join-failure actual settings click works after entry
+PASS 1280 post-join-failure explicit Invite opens correct live studio
+PASS 1280 post-join-failure Done closes Invite
+PASS 1280 post-join-failure close icon closes Invite
+PASS 1280 post-join-failure Escape closes Invite
+PASS 1280 post-join-failure no runtime errors or AI POST
+PASS 1280 pre-join-failure actual pre-membership failed entry returns to green room, no Invite
+PASS 1280 pre-join-failure joined without unsolicited Invite
+PASS 1280 pre-join-failure actual settings click works after entry
+PASS 1280 pre-join-failure explicit Invite opens correct live studio
+PASS 1280 pre-join-failure Done closes Invite
+PASS 1280 pre-join-failure close icon closes Invite
+PASS 1280 pre-join-failure Escape closes Invite
+PASS 1280 pre-join-failure no runtime errors or AI POST
+{"checks":55,"baseSha":"e5721ed075ebdfdbec2335c0f19e6cdd5590a2a689fbd89bb5c0cdba0893b01a","candidateSha":"833c7514e51d9a9b88b0785cab249649a62d0b6814886a348ef701fd0a7f4128"}

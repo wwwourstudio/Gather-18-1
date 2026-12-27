@@ -1368,19 +1368,10 @@ async function onServer(m) {
       preloadStudioAssets();
       renderAll();
       renderChatMood();
-      guestIso.checkRecovery().then((rec) => {
-        if (!rec?.blob?.size) return;
-        toast('Found an unsaved local ISO camera track from an earlier session.', {
-          ms: 14000,
-          action: ['Download ISO', () => {
-            const u = URL.createObjectURL(rec.blob);
-            const a = document.createElement('a');
-            a.href = u; a.download = `gather-recovered-iso.webm`; a.click();
-            setTimeout(() => URL.revokeObjectURL(u), 2000);
-            rec.discard?.();
-          }],
-        });
-      }).catch(() => {});
+      // The recorder exposes synchronous metadata here, not a recovery Blob or Promise.
+      // Finding an earlier recording must never interrupt entry or implicitly open a file.
+      const guestRecovery = guestIso.checkRecovery();
+      if (guestRecovery) toast('Found an unsaved local ISO camera track from an earlier session. The recovery data is unchanged.', { ms: 14000 });
       if (S.state?.rec?.on && !S.rec) startLocalIso();
       // No invite pop-up on entry: the header's Invite button and the footer's "Copy link" are one click away.
       // Keyboard users land on Invite rather than on the bare page.
@@ -9032,6 +9023,7 @@ $('#enterForm').addEventListener('submit', async (e) => {
   try { await join(code, { callin: S.callin && enterMode === 'join', create: enterMode !== 'join', producer: enterMode === 'join' && !S.callin && !!$('#enterProducerChk')?.checked }); }
   catch (err) {
     if (err.handled) { toast(err.message, { err: true }); return; }
+    if (S.studio) { toast('Joined the studio, but a setup step did not finish. Reopen the studio to retry.', { err: true }); return; }
     setEnterMode(enterMode); showEnterErr(err.message); setPhase('offline');
   }
   finally { busy($('#enterGo'), false); }
@@ -9705,7 +9697,13 @@ S.callin = typeof location?.pathname === 'string' && location.pathname.startsWit
         try {
           await join(linkCode, { callin: S.callin && mode === 'join', create: mode !== 'join' });
           return;
-        } catch {}
+        } catch (err) {
+          // A failed setup step after membership was established is not a request to invite guests.
+          if (S.studio) {
+            toast('Joined the studio, but a setup step did not finish. Reopen the studio to retry.', { err: true });
+            return;
+          }
+        }
       }
       openEnter(mode, linkCode);
     });

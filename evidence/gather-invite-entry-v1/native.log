@@ -1,0 +1,7 @@
+PASS exact OPFS checkRecovery no recovery synchronously null
+PASS exact OPFS checkRecovery returns metadata (not Blob or Promise)
+PASS inactive/empty metadata returns null
+PASS actual baseline null.then aborts joined handler
+PASS candidate no metadata completes without notice
+PASS candidate existing metadata-only notice, no automatic data read
+checks=6
