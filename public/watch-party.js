@@ -5,8 +5,8 @@ import { replaceKids } from './ui.js';
 export function createWatchParty(app) {
   const {
     $, $$, code, ACCT, W, store, api, creds, toast, updateStageStatus, money, MODE_CFG, renderInteractive,
-    scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, renderLookbook, renderShopQa, renderGamerDeck,
-    dispose3dStage, awardXp, settleWagers, renderArena
+    scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop, renderCatalogue, renderShopQa, renderGamerDeck,
+    awardXp, settleWagers, renderArena
   } = app;
   // ---------------------------------------------------------------- the watch party: top fans, your XP, watch-time badges
   const BADGES = [[0, '👀', 'Just arrived'], [5, '📺', 'Tuned in'], [15, '⭐', 'Regular'], [30, '💎', 'Superfan'], [60, '👑', 'Legend']];
@@ -190,17 +190,9 @@ export function createWatchParty(app) {
     const type = info.found && MODE_CFG[info.streamType] ? info.streamType : '';
     $('#wv').dataset.mode = type || 'live';
     const box = $('#wMode');
-    box.hidden = !type;
+    box.hidden = type !== 'gamer';
     if (W.modeType !== type) {
       W.modeType = type;
-      if (type !== 'shopping') {
-        dispose3dStage?.();
-        if ($('#wShopLookbookShelf')) $('#wShopLookbookShelf').hidden = true;
-        if ($('#wTopBagBtn')) $('#wTopBagBtn').hidden = true;
-        if ($('#wShopChatSub')) $('#wShopChatSub').hidden = true;
-        if ($('#wShopQaPane')) $('#wShopQaPane').hidden = true;
-        if ($('#wMsgs')) $('#wMsgs').hidden = false;
-      }
       if (type !== 'gamer') {
         if ($('#wGamerBar')) $('#wGamerBar').hidden = true;
         if ($('#wGamerDeck')) $('#wGamerDeck').hidden = true;
@@ -212,7 +204,10 @@ export function createWatchParty(app) {
       $('#wModeTabs').hidden = true; $('#wBagBtn').hidden = true; W.shopTab = 'drop'; W.shopChatSub = 'chat';
       const shownXp = app.sess?.named && typeof W.serverXp === 'number' ? W.serverXp : W.xp;
       $('#wXpBadge').hidden = type !== 'gamer'; $('#wXpBadge').textContent = `${shownXp.toLocaleString()} XP`;
-      $('#wTabShop').classList.toggle('mode-hidden', type === 'shopping');
+      $('#wTabShop').classList.remove('mode-hidden');
+      const cards = $('#wCards');
+      if (type === 'shopping') $('#wStagePanel').append(cards);
+      else $('#wMsgs').before(cards);
       if (type === 'gamer') {
         body.innerHTML = `<div class="wv-arena-top" id="wArenaTop"></div><div class="wv-play-lull" id="wModeLull" hidden></div><div class="wv-play" id="wModePlay">
         <div class="wv-play-col"><div class="wv-cards" id="wModeQueue"></div><div class="wv-play-empty" id="wModeQueueEmpty"><b>🎮 The line is closed</b><span>When the streamer opens it, you can join with your gamertag and get called up to play.</span></div><div class="wv-upnext" id="wModeUpNext" hidden></div></div>
@@ -221,11 +216,7 @@ export function createWatchParty(app) {
       }
       app.applyModeTheater?.(type);
     }
-    if (type === 'shopping') {
-      renderShopDrop(info);
-      renderLookbook(info);
-      renderShopQa(info);
-    } else if (type === 'gamer') {
+    if (type === 'gamer') {
       renderGamerDeck(info);
     }
   }
@@ -241,22 +232,7 @@ export function createWatchParty(app) {
     const sh = info.shop || {}, sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
     const pinned = W.modeType === 'shopping' && (sh.items || []).find((x) => x.id === sh.pinned);
     const qi = info.queue || {}, poll = info.poll && info.poll.until > Date.now() ? info.poll : null;
-    if (pinned && !W.hotspotHidden) {
-      const s = sale?.id === pinned.id ? sale : null;
-      key = JSON.stringify(['p', pinned, s]);
-      build = () => {
-        const a = document.createElement('div'); a.className = 'wv-hs wv-hs-prod' + (s ? ' sale' : '');
-        const txt = document.createElement('div'); txt.className = 'wv-hs-txt';
-        const k = document.createElement('span'); k.className = 'wv-hs-k'; k.textContent = s ? `⚡ ${s.pct ? s.pct + '% off' : 'Flash sale'}` : 'Featured now';
-        if (s) { const cd = document.createElement('span'); cd.className = 'num'; cd.dataset.until = s.until; k.append(' · ', cd); }
-        txt.append(k, Object.assign(document.createElement('b'), { textContent: pinned.title }), Object.assign(document.createElement('span'), { className: 'wv-hs-p num', textContent: salePriceOf(pinned, s) || money(pinned.price) }));
-        const buy = document.createElement('a'); buy.className = 'btn sm primary'; buy.href = pinned.url; buy.target = '_blank'; buy.rel = 'noopener'; buy.textContent = 'Buy'; buy.onclick = buyWithCode(s);
-        const x = document.createElement('button'); x.type = 'button'; x.className = 'wv-hs-x'; x.setAttribute('aria-label', 'Hide product card'); x.innerHTML = '<svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg>';
-        x.onclick = () => { W.hotspotHidden = true; renderHotspot(W.info); };
-        a.append(skuThumb(pinned), txt, buy, x);
-        return a;
-      };
-    } else if (W.modeType === 'gamer' && (W.called || (qi.open && !W.queued) || (poll && W.votes[poll.id] == null))) {
+    if (W.modeType === 'gamer' && (W.called || (qi.open && !W.queued) || (poll && W.votes[poll.id] == null))) {
       const mode = W.called ? 'called' : qi.open && !W.queued ? 'queue' : 'poll';
       key = JSON.stringify(['g', mode, qi.size, poll?.id]);
       build = () => {

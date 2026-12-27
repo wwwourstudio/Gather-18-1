@@ -1,6 +1,6 @@
 import { replaceKids } from './ui.js';
 
-// Stream-type deck: distinct Shopper (3D Stage, Lookbook Carousel, Quick-Buy, Slide-Out Bag, Linked Q&A)
+// Stream-type deck: distinct Shopper (Current product, Products catalogue, Quick-Buy, Slide-Out Bag, Linked Q&A)
 // and Gamer (Telemetry Scoreboard, Action Bar, 3-Card Command Deck, Odds Predictions, Queue) experiences.
 export function createStreamDeck(app) {
   const {
@@ -13,10 +13,7 @@ export function createStreamDeck(app) {
     gamer: { icon: 'i-gamepad-2', title: 'Play along' },
   };
 
-  let themeListenerBound = false;
-  let qaSubBound = false;
   let bagUiBound = false;
-  let lookbookUiBound = false;
   let gamerUiBound = false;
 
   const AV_COLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#60a5fa'];
@@ -75,7 +72,7 @@ export function createStreamDeck(app) {
   function setBag(b) {
     store.set(bagKey(), b);
     renderShopDrop(W.info, true);
-    renderLookbook(W.info, true);
+    renderCatalogue(W.info, true);
     renderBagDrawer();
   }
 
@@ -85,7 +82,7 @@ export function createStreamDeck(app) {
     const s = getSaved();
     if (s.has(itemId)) s.delete(itemId); else s.add(itemId);
     store.set(savedKey(), [...s]);
-    renderLookbook(W.info, true);
+    renderCatalogue(W.info, true);
   }
 
   function addToBag(p, openDrawer = false) {
@@ -96,7 +93,7 @@ export function createStreamDeck(app) {
       if (W.addedId === p.id) {
         W.addedId = null;
         renderShopDrop(W.info, true);
-        renderLookbook(W.info, true);
+        renderCatalogue(W.info, true);
       }
     }, 1400);
     setBag(b);
@@ -127,302 +124,56 @@ export function createStreamDeck(app) {
   function activeShopItem(info) {
     const sh = info?.shop || {}, items = sh.items || [];
     if (!items.length) return null;
-    if (W.dropId && items.some((p) => p.id === W.dropId)) return items.find((p) => p.id === W.dropId);
-    return items.find((p) => p.id === sh.pinned) || items.find((p) => p.id === sh.sale?.id) || items[0];
+    return items.find((p) => p.id === sh.pinned) || (sh.sale?.until > Date.now() ? items.find((p) => p.id === sh.sale.id) : null) || (info?.streamType === 'shopping' ? items[0] : null);
   }
 
   function syncBagButtons(info) {
     const items = info?.shop?.items || [];
     const bag = getBag().filter((x) => items.some((p) => p.id === x.id));
     const count = bag.reduce((n, x) => n + x.qty, 0);
-    const hasShop = W.modeType === 'shopping' && items.length > 0;
-    if ($('#wBagBtn')) { $('#wBagBtn').hidden = !items.length; $('#wBagBtnTxt').textContent = `Bag (${count})`; }
+    const hasShop = items.length > 0;
+    if ($('#wBagBtn')) $('#wBagBtn').hidden = true;
     if ($('#wTopBagBtn')) { $('#wTopBagBtn').hidden = !hasShop; $('#wTopBagTxt').textContent = `Bag (${count})`; }
-    if ($('#wLookbookBagTxt')) $('#wLookbookBagTxt').textContent = `Bag (${count})`;
-    if ($('#wLookbookBagBtn')) $('#wLookbookBagBtn').hidden = !hasShop;
   }
 
-  // ---------------------------------------------------------------- Live 3D Product Sync & Stage Lifecycle
-  function build3dSyncPayload(info, drop) {
-    const sc = info?.showcase3d && typeof info.showcase3d === 'object' ? info.showcase3d : {};
-    const dropKind = typeof drop?.model3d === 'object' ? drop.model3d?.preset : drop?.model3d;
-    const modelKind = (dropKind && dropKind !== 'auto')
-      ? dropKind
-      : (sc.itemId && drop?.id === sc.itemId && sc.preset)
-        ? sc.preset
-        : (drop ? null : sc.preset);
-    return {
-      model: modelKind || undefined,
-      title: drop?.title || '',
-      finish: sc.finish || info?.showcase3dFinish || 'obsidian',
-      camPreset: sc.camPreset || '3/4',
-      exploded: !!sc.exploded,
-      autoSpin: sc.autoSpin !== false,
-      highlightPart: sc.highlightPart || '',
-    };
-  }
-
-  function handle3dCtrl(msg) {
-    if (!msg || typeof msg !== 'object') return;
-    W.host3dState = { ...(W.host3dState || {}), ...msg };
-    if (W.shop3d) {
-      W.shop3d.applySync(msg);
-    } else if (msg.active && W.modeType === 'shopping') {
-      W.show3d = true;
-      renderShopDrop(W.info, true);
-    }
-  }
-
-  function dispose3dStage() {
-    if (W.shop3d) { try { W.shop3d.dispose(); } catch {} W.shop3d = null; }
-    if (W.shop3dEl?.parentNode) W.shop3dEl.remove();
-    W.shop3dEl = null;
-    W.shop3dDropId = null;
-  }
-
-  function ensure3dStageHost(drop, info) {
-    if (!themeListenerBound) {
-      themeListenerBound = true;
-      window.addEventListener('gather:theme', (ev) => {
-        W.shop3d?.setTheme?.(ev.detail || document.documentElement.getAttribute('data-theme'));
-      });
-    }
-    const payload = build3dSyncPayload(info, drop);
-    W.host3dState = { ...(W.host3dState || {}), ...payload };
-
-    if (W.shop3dEl && W.shop3d && W.shop3dDropId === drop.id) {
-      W.shop3d.applySync(payload);
-      return W.shop3dEl;
-    }
-
-    dispose3dStage();
-    const stage3d = document.createElement('div');
-    stage3d.className = 'wv-3d-stage';
-    stage3d.id = 'wShop3dWrap';
-    W.shop3dEl = stage3d;
-    W.shop3dDropId = drop.id;
-    W.viewerOrbited = false;
-
-    queueMicrotask(async () => {
-      if (!stage3d.isConnected || W.shop3dEl !== stage3d) return;
-      try {
-        const mod = await import('./shop3d.js');
-        if (!stage3d.isConnected || W.shop3dEl !== stage3d) return;
-        const kind = payload.model || mod.guessModelKind(drop.title);
-        W.shop3d = mod.createProductStage(stage3d, {
-          model: kind,
-          title: drop.title,
-          finish: payload.finish,
-          onViewerOrbit(orbited) {
-            W.viewerOrbited = !!orbited;
-            const sb = $('#w3dSyncHost');
-            if (sb) sb.hidden = !W.viewerOrbited;
-          },
-          onPartSelect(part) {
-            const lbl = $('#w3dLblTxt');
-            if (lbl) lbl.textContent = part?.name ? `Inspecting · ${part.name}` : 'Live 3D Stage';
-          },
-        });
-        W.shop3d?.setTheme?.(document.documentElement.getAttribute('data-theme') || 'dark');
-        W.shop3d?.applySync?.({ ...payload, model: kind });
-      } catch {}
-    });
-
-    return stage3d;
-  }
-
-  // ---------------------------------------------------------------- Shopper: Featured Drop + 3D Stage (Above Chat)
+  // Only the host's current product belongs in Chat. All catalogue actions live in Products.
   function renderShopDrop(info, force) {
-    if (W.modeType !== 'shopping') return;
-    const sh = info?.shop || {}, items = sh.items || [];
-    const sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
-    syncBagButtons(info);
-
-    const drop = activeShopItem(info);
+    const sh = info?.shop || {}, drop = activeShopItem(info), box = $('#wCurrentProduct');
+    if (!box) return;
     W.activeItem = drop;
-    if ($('#wModeSub')) $('#wModeSub').textContent = items.length ? `Live on ${sh.store || 'the seller’s store'}` : 'Products appear here as the host adds them';
-
-    const body = $('#wModeBody');
-    const tabs = $('#wModeTabs');
-    if (tabs) tabs.hidden = true; // Lookbook Carousel & Product Q&A tab live cleanly in dedicated areas without shrinking chat
-
-    if (!items.length || !drop) {
-      dispose3dStage();
-      replaceKids(body, Object.assign(document.createElement('p'), { className: 'wv-mode-empty', textContent: 'Nothing in the drop yet. Featured products and live 3D inspection appear right here.' }));
-      return;
-    }
-
-    if (typeof W.show3d !== 'boolean') {
-      W.show3d = !!(info?.showcase3d?.active || sh.showcase3d !== false);
-    }
-
-    const stockLeft = typeof drop.stock === 'number' && drop.stock > 0 ? Math.max(0, drop.stock - (drop.sold || 0)) : null;
-    const stockPct = stockLeft !== null && drop.stock > 0 ? Math.max(4, Math.min(100, Math.round((stockLeft / drop.stock) * 100))) : 0;
-    const dropUntil = (sale?.id === drop.id ? sale.until : 0) || (sh.dropUntil > Date.now() ? sh.dropUntil : 0);
-
-    const key = JSON.stringify([drop.id, sh.pinned, sale, sh.dropUntil, items.map((x) => [x.id, x.stock, x.sold]), W.show3d, W.addedId === drop.id, info?.showcase3d]);
-    if (!force && body.dataset.k === key) return;
-    body.dataset.k = key;
-
-    // Detach live 3D element safely before replaceKids so WebGL context stays intact!
-    if (W.shop3dEl?.parentElement === body || body.contains(W.shop3dEl)) {
-      W.shop3dEl.remove();
-    }
-    if (!W.show3d) dispose3dStage();
-
-    const out = [];
-
-    // Flash sale / Live drop countdown banner
-    if ((sale && sale.id === drop.id) || dropUntil > Date.now()) {
-      const bar = document.createElement('div'); bar.className = 'wv-drop-sale';
-      const lbl = sale && sale.id === drop.id
-        ? `⚡ Flash sale${sale.pct ? ' · ' + sale.pct + '% off' : ''}`
-        : '⏱ Limited Drop Window';
-      bar.append(Object.assign(document.createElement('span'), { textContent: lbl }));
-      if (dropUntil > Date.now()) {
-        const cd = document.createElement('span'); cd.className = 'num'; cd.dataset.until = dropUntil;
-        bar.append(cd);
-      }
-      out.push(bar);
-    }
-
-    // Featured drop summary card
-    const row = document.createElement('div'); row.className = 'wv-drop';
-    const t = document.createElement('div'); t.className = 'wv-drop-t';
-    t.append(
-      Object.assign(document.createElement('h3'), { textContent: drop.title }),
-      Object.assign(document.createElement('p'), { textContent: drop.id === sh.pinned ? 'Featured live right now' : `From ${sh.store || 'the seller’s store'}` }),
-      priceEl(drop, sale, 'wv-drop-price')
-    );
-    if (stockLeft !== null) {
-      t.append(Object.assign(document.createElement('span'), {
-        className: 'wv-stock-pill' + (stockLeft <= 5 ? ' low' : ''),
-        textContent: stockLeft === 0 ? 'Sold out' : `${stockLeft} left!`,
-      }));
-    }
-    row.append(skuThumb(drop), t);
-    out.push(row);
-
-    // Stock remaining progress meter
-    if (stockLeft !== null) {
-      const sBar = document.createElement('div'); sBar.className = 'wv-drop-stock';
-      sBar.innerHTML = `<span class="wv-drop-stock-bar"><i style="width:${stockPct}%"></i></span><b>${stockLeft} / ${drop.stock} in stock</b>`;
-      out.push(sBar);
-    }
-
-    if (sale?.id === drop.id && sale.code) {
-      const c = document.createElement('button'); c.type = 'button'; c.className = 'wv-sku-code';
-      c.innerHTML = 'Use code <code></code> at checkout · tap to copy';
-      c.querySelector('code').textContent = sale.code;
-      c.onclick = buyWithCode(sale);
-      out.push(c);
-    }
-
-    // Live 3D Showcase Bar + Connected Three.js Viewport
-    const wrap3d = document.createElement('div'); wrap3d.className = 'wv-3d-wrap';
-    const bar3d = document.createElement('div'); bar3d.className = 'wv-3d-bar';
-    const lbl3d = document.createElement('span'); lbl3d.className = 'wv-3d-lbl'; lbl3d.id = 'w3dLblTxt';
-    lbl3d.textContent = 'Live 3D Stage';
-
-    const r3d = document.createElement('div'); r3d.style.display = 'inline-flex'; r3d.style.gap = '6px'; r3d.style.alignItems = 'center';
-    const syncBtn = document.createElement('button');
-    syncBtn.type = 'button'; syncBtn.className = 'wv-3d-sync'; syncBtn.id = 'w3dSyncHost';
-    syncBtn.hidden = !(W.show3d && W.viewerOrbited);
-    syncBtn.textContent = 'Sync with Host';
-    syncBtn.onclick = () => {
-      W.viewerOrbited = false;
-      syncBtn.hidden = true;
-      W.shop3d?.applySync?.({ ...(W.host3dState || {}), forceSync: true });
-    };
-
-    const toggle3d = document.createElement('button');
-    toggle3d.type = 'button'; toggle3d.className = 'btn sm wv-3d-toggle' + (W.show3d ? ' on' : ''); toggle3d.id = 'wShop3dBtn';
-    toggle3d.setAttribute('aria-pressed', String(!!W.show3d));
-    toggle3d.innerHTML = '<svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-box"/></svg><span></span>';
-    toggle3d.querySelector('span').textContent = W.show3d ? 'Hide 3D' : 'Inspect 3D';
-    toggle3d.onclick = () => {
-      W.show3d = !W.show3d;
-      if (!W.show3d) dispose3dStage();
-      renderShopDrop(W.info, true);
-    };
-
-    r3d.append(syncBtn, toggle3d);
-    bar3d.append(lbl3d, r3d);
-    wrap3d.append(bar3d);
-    if (W.show3d) wrap3d.append(ensure3dStageHost(drop, info));
-    out.push(wrap3d);
-
-    // Quick-buy CTA + Add to bag
-    const acts = document.createElement('div'); acts.className = 'wv-drop-acts';
-    const buyBtn = document.createElement('button');
-    buyBtn.type = 'button'; buyBtn.className = 'btn primary wv-drop-buy';
-    buyBtn.disabled = stockLeft === 0;
-    buyBtn.textContent = stockLeft === 0 ? 'Sold out' : `Quick Buy · ${salePriceOf(drop, sale) || money(drop.price)}`;
-    buyBtn.onclick = () => buyProductInline(drop, sale?.id === drop.id ? sale : null);
-
-    const add = document.createElement('button');
-    add.type = 'button'; add.className = 'btn wv-drop-add';
-    add.textContent = W.addedId === drop.id ? 'Added ✓' : 'Add to bag';
-    add.onclick = () => addToBag(drop, false);
-    acts.append(buyBtn, add);
-    out.push(acts);
-
-    // Quick SKU switcher chips
-    if (items.length > 1) {
-      const sw = document.createElement('div'); sw.className = 'wv-drop-switch';
-      replaceKids(sw, ...items.slice(0, 4).map((p) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'wv-drop-chip' + (p.id === drop.id ? ' on' : '');
-        b.setAttribute('aria-pressed', String(p.id === drop.id)); b.setAttribute('aria-label', `Show ${p.title}`);
-        const tx = document.createElement('span');
-        tx.append(Object.assign(document.createElement('b'), { textContent: p.title }), Object.assign(document.createElement('small'), { className: 'num', textContent: salePriceOf(p, sale) || money(p.price) }));
-        b.append(skuThumb(p), tx);
-        b.onclick = () => {
-          W.dropId = p.id;
-          renderShopDrop(W.info, true);
-          renderLookbook(W.info, true);
-          renderShopQa(W.info, true);
-        };
-        return b;
-      }));
-      if (items.length > 4) {
-        const more = document.createElement('button'); more.type = 'button'; more.className = 'wv-drop-more';
-        more.textContent = `Browse all ${items.length} in Lookbook below`;
-        more.onclick = () => $('#wShopLookbookShelf')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        sw.append(more);
-      }
-      out.push(sw);
-    }
-
-    replaceKids(body, ...out);
-  }
-
-  // ---------------------------------------------------------------- Shopper: Horizontal Product Lookbook Carousel
-  function bindLookbookUi() {
-    if (lookbookUiBound) return;
-    lookbookUiBound = true;
-    $('#wLookbookPrev')?.addEventListener('click', () => $('#wLookbookTrack')?.scrollBy({ left: -270, behavior: 'smooth' }));
-    $('#wLookbookNext')?.addEventListener('click', () => $('#wLookbookTrack')?.scrollBy({ left: 270, behavior: 'smooth' }));
-    $('#wLookbookBagBtn')?.addEventListener('click', () => openBagDrawer(true));
-  }
-
-  function renderLookbook(info, force) {
-    bindLookbookUi();
-    const shelf = $('#wShopLookbookShelf'), track = $('#wLookbookTrack');
-    if (!shelf || !track) return;
-    const sh = info?.shop || {}, items = sh.items || [];
-    const show = W.modeType === 'shopping' && items.length > 0;
-    shelf.hidden = !show;
-    if (!show) return;
-
-    const sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
-    const saved = getSaved();
-    const active = activeShopItem(info);
     syncBagButtons(info);
-    if ($('#wLookbookCount')) $('#wLookbookCount').textContent = `${items.length} item${items.length === 1 ? '' : 's'}`;
+    box.hidden = !drop;
+    if (!drop) { box.dataset.k = ''; replaceKids(box); return; }
+    const sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
+    const left = typeof drop.stock === 'number' && drop.stock > 0 ? Math.max(0, drop.stock - (drop.sold || 0)) : null;
+    const key = JSON.stringify([info?.streamType, drop, sh.pinned, sale, W.addedId === drop.id]);
+    if (!force && box.dataset.k === key) return;
+    box.dataset.k = key;
+    const row = document.createElement('div'); row.className = 'wv-current-row';
+    const detail = document.createElement('div'); detail.className = 'wv-current-detail';
+    detail.append(Object.assign(document.createElement('small'), { textContent: drop.id === sh.pinned ? 'Featured live' : sale?.id === drop.id ? 'Live offer' : 'Available product' }),
+      Object.assign(document.createElement('b'), { textContent: drop.title }),
+      priceEl(drop, sale, 'wv-current-price'));
+    if (left !== null) detail.append(Object.assign(document.createElement('small'), { textContent: left === 0 ? 'Sold out' : left + ' left' }));
+    const acts = document.createElement('div'); acts.className = 'wv-current-actions';
+    const buy = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm primary', textContent: left === 0 ? 'Sold out' : 'Buy', disabled: left === 0 });
+    buy.onclick = () => buyProductInline(drop, sale?.id === drop.id ? sale : null);
+    if (info?.streamType !== 'shopping' && drop.url && left !== 0) acts.append(buyLink(drop, sale, 'Buy', 'btn sm primary')); else acts.append(buy);
+    row.append(skuThumb(drop), detail, acts);
+    replaceKids(box, row);
+  }
 
-    const key = JSON.stringify([items, sh.pinned, sale, active?.id, [...saved], W.addedId]);
+  // Full product catalogue, using the existing bag, wishlist, and checkout.
+  function renderCatalogue(info, force) {
+    const track = $('#wProducts'); if (!track) return;
+    const sh = info?.shop || {}, items = sh.items || [];
+    const sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
+    const saved = getSaved(), active = activeShopItem(info);
+    syncBagButtons(info);
+    const key = JSON.stringify([info?.streamType, items, sh.pinned, sale, [...saved], W.addedId]);
     if (!force && track.dataset.k === key) return;
     track.dataset.k = key;
+    if (!items.length) { replaceKids(track, Object.assign(document.createElement('li'), { className: 'wv-mode-empty', textContent: 'No products yet.' })); return; }
 
     replaceKids(track, ...items.map((p) => {
       const isSale = sale?.id === p.id;
@@ -437,7 +188,7 @@ export function createStreamDeck(app) {
       if (isSale || isPinned) {
         media.append(Object.assign(document.createElement('span'), {
           className: 'wv-lb-badge',
-          textContent: isSale ? `-${sale.pct || 10}% Flash` : 'Featured',
+          textContent: isSale ? (Number(sale.pct)>0 ? `-${sale.pct}% Flash` : 'Live offer') : 'Featured',
         }));
       }
       const saveBtn = document.createElement('button');
@@ -456,6 +207,7 @@ export function createStreamDeck(app) {
       priceRow.append(Object.assign(document.createElement('strong'), { textContent: now || money(p.price) || '—' }));
       if (now) priceRow.append(Object.assign(document.createElement('s'), { textContent: money(p.price) }));
       inf.append(priceRow);
+      if (isSale && sale.code) { const coupon = Object.assign(document.createElement('button'), {type:'button',className:'btn sm ghost',textContent:'Copy code '+sale.code}); coupon.onclick=buyWithCode(sale); inf.append(coupon); }
       if (left !== null) {
         inf.append(Object.assign(document.createElement('span'), {
           className: 'wv-lb-stock' + (left <= 5 ? ' low' : ''),
@@ -464,23 +216,15 @@ export function createStreamDeck(app) {
       }
 
       const btns = document.createElement('div'); btns.className = 'wv-lb-btns';
-      const inspect = document.createElement('button'); inspect.type = 'button'; inspect.className = 'btn sm';
-      inspect.textContent = 'Inspect 3D';
-      inspect.onclick = () => {
-        W.dropId = p.id; W.show3d = true;
-        renderShopDrop(W.info, true);
-        renderLookbook(W.info, true);
-        renderShopQa(W.info, true);
-        $('#wShop3dWrap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      };
       const add = document.createElement('button'); add.type = 'button'; add.className = 'btn sm';
       add.textContent = W.addedId === p.id ? 'Added ✓' : '+ Bag';
+      add.disabled = left === 0;
       add.onclick = () => addToBag(p, false);
       const buy = document.createElement('button'); buy.type = 'button'; buy.className = 'btn sm primary wv-lb-buy';
       buy.disabled = left === 0;
       buy.textContent = left === 0 ? 'Sold out' : 'Quick Buy';
       buy.onclick = () => buyProductInline(p, isSale ? sale : null);
-      btns.append(inspect, add, buy);
+      btns.append(add, info?.streamType !== 'shopping' && p.url && left !== 0 ? buyLink(p, sale, 'Buy', 'btn sm primary') : buy);
 
       li.append(media, inf, btns);
       return li;
@@ -495,6 +239,11 @@ export function createStreamDeck(app) {
     $('#wBagBtn')?.addEventListener('click', () => openBagDrawer(true));
     $('#wBagClose')?.addEventListener('click', () => openBagDrawer(false));
     $('#wBagBack')?.addEventListener('click', () => openBagDrawer(false));
+    $('#wBagDrawer')?.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const el = [...$('#wBagDrawer').querySelectorAll('button:not([disabled]),a[href],input,select')].filter(x=>x.offsetWidth&&x.offsetHeight);
+      if (el.length && ((e.shiftKey&&document.activeElement===el[0])||(!e.shiftKey&&document.activeElement===el[el.length-1]))) { e.preventDefault(); el[e.shiftKey?el.length-1:0].focus(); }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && $('#wBagDrawer') && !$('#wBagDrawer').hidden) openBagDrawer(false);
     });
@@ -504,11 +253,12 @@ export function createStreamDeck(app) {
     bindBagUi();
     const wrap = $('#wBagDrawer');
     if (!wrap) return;
+    const wasOpen = !wrap.hidden;
     wrap.hidden = !open;
     if (open) {
       renderBagDrawer();
       $('#wBagClose')?.focus();
-    }
+    } else if (wasOpen) $('#wTopBagBtn')?.focus();
   }
 
   function renderBagDrawer() {
@@ -523,7 +273,9 @@ export function createStreamDeck(app) {
     syncBagButtons(info);
 
     if (!bag.length) {
-      replaceKids(body, Object.assign(document.createElement('p'), { className: 'wv-mode-empty', textContent: 'Your bag is empty. Add items from the featured drop or Lookbook below to check out.' }));
+      const browse = Object.assign(document.createElement('button'), { type:'button', className:'btn primary', textContent:'Browse products' });
+      browse.onclick = () => { openBagDrawer(false); $('#wTabShop')?.click(); $('#wTabShop')?.focus(); };
+      replaceKids(body, Object.assign(document.createElement('p'), { className: 'wv-mode-empty', textContent: 'Your bag is empty.' }), browse);
       return;
     }
 
@@ -741,25 +493,6 @@ export function createStreamDeck(app) {
   }
 
   // ---------------------------------------------------------------- Shopper: Linked Product Q&A Tab
-  function setShopChatSub(sub) {
-    W.shopChatSub = sub === 'qa' ? 'qa' : 'chat';
-    const isQa = W.modeType === 'shopping' && W.shopChatSub === 'qa' && W.tab === 'chat';
-    $('#wSubTabChat')?.classList.toggle('is-on', !isQa);
-    $('#wSubTabQa')?.classList.toggle('is-on', isQa);
-    $('#wSubTabChat')?.setAttribute('aria-selected', String(!isQa));
-    $('#wSubTabQa')?.setAttribute('aria-selected', String(isQa));
-    if ($('#wMsgs')) $('#wMsgs').hidden = isQa;
-    if ($('#wShopQaPane')) $('#wShopQaPane').hidden = !isQa;
-    if (isQa) renderShopQa(W.info, true);
-  }
-
-  function bindShopQaSub() {
-    if (qaSubBound) return;
-    qaSubBound = true;
-    $('#wSubTabChat')?.addEventListener('click', () => setShopChatSub('chat'));
-    $('#wSubTabQa')?.addEventListener('click', () => setShopChatSub('qa'));
-  }
-
   function findHostAnswer(q, msgs) {
     const qIdx = msgs.findIndex((m) => m.id === q.id);
     if (qIdx < 0) return null;
@@ -775,23 +508,16 @@ export function createStreamDeck(app) {
   }
 
   function renderShopQa(info, force) {
-    bindShopQaSub();
-    const subWrap = $('#wShopChatSub');
     const pane = $('#wShopQaPane');
-    const isShop = W.modeType === 'shopping';
-    if (subWrap) subWrap.hidden = !isShop;
-    if (!isShop) {
-      if (pane) pane.hidden = true;
-      if ($('#wMsgs')) $('#wMsgs').hidden = false;
-      return;
-    }
+    const isShop = info?.streamType === 'shopping';
+    if ($('#wProductQuestions')) $('#wProductQuestions').hidden = !isShop;
+    if (!isShop || !pane) return;
 
     const msgs = W.recentChat || [];
     const qsAll = msgs.filter((m) => m.q && m.text).map((q) => ({ q, ans: findHostAnswer(q, msgs) }));
     const cnt = $('#wQaSubCnt');
     if (cnt) { cnt.hidden = !qsAll.length; cnt.textContent = String(qsAll.length); }
 
-    if (!pane || pane.hidden) return;
     const drop = activeShopItem(info);
     const filter = W.qaFilter || 'all';
     const filtered = qsAll.filter((x) => (filter === 'open' ? !x.ans : filter === 'answered' ? !!x.ans : true))
@@ -1160,7 +886,7 @@ export function createStreamDeck(app) {
 
   return {
     MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf,
-    renderShopDrop, renderLookbook, renderShopQa, openBagDrawer, renderBagDrawer, handle3dCtrl, dispose3dStage,
+    renderShopDrop, renderCatalogue, renderShopQa, openBagDrawer, renderBagDrawer,
     awardXp, placeWager, wagerRow, settleWagers, renderArena, renderGamerDeck
   };
 }

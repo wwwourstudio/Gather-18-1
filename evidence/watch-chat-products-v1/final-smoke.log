@@ -1,0 +1,35 @@
+{"fixed":true,"width":320,"height":640,"three":0,"m":{"mode":"shopping","viewport":640,"scroll":640,"docW":320,"video":{"x":0,"y":93,"w":320,"h":180,"b":273,"sw":320,"sh":180,"cw":320,"ch":180,"display":"grid"},"chat":{"x":0,"y":273,"w":320,"h":367,"b":640,"sw":320,"sh":365,"cw":320,"ch":365,"display":"flex"},"msgs":{"x":0,"y":383.5,"w":320,"h":93.5,"b":477,"sw":320,"sh":2211,"cw":320,"ch":94,"display":"flex"},"compose":{"x":0,"y":510,"w":320,"h":129,"b":639,"sw":320,"sh":128,"cw":320,"ch":128,"display":"grid"},"current":{"x":0,"y":274,"w":320,"h":72.5,"b":346.5,"sw":320,"sh":72,"cw":320,"ch":72,"display":"block"},"top":{"x":215.484375,"y":27,"w":65.515625,"h":32,"b":59,"sw":66,"sh":32,"cw":66,"ch":32,"display":"flex"},"products":{"x":52.8125,"y":346.5,"w":72.015625,"h":37,"b":383.5,"sw":72,"sh":35,"cw":72,"ch":35,"display":"flex"},"text":{"x":19,"y":533,"w":282,"h":36,"b":569,"sw":282,"sh":36,"cw":282,"ch":36,"display":"block"},"title":"Synthetic watch show","errors":"Waiting for the show to start."},"errors":[],"requests":[["GET","wfeed"],["POST","wping"],["POST","config"],["GET",null],["GET","wfeed"],["GET",null],["GET","wfeed"]]}
+PASS geometry 320
+PASS catalogue keyboard bag local persistence 320
+PASS host pin and legacy 3D ignored 320
+PASS host details close 320
+PASS expanded restore 320
+PASS standard chat 320 {"msgs":133,"compose":129,"video":180}
+{"fixed":true,"width":390,"height":844,"three":0,"m":{"mode":"shopping","viewport":844,"scroll":844,"docW":390,"video":{"x":0,"y":93,"w":390,"h":219.375,"b":312.375,"sw":390,"sh":219,"cw":390,"ch":219,"display":"grid"},"chat":{"x":0,"y":312.375,"w":390,"h":531.625,"b":844,"sw":390,"sh":530,"cw":390,"ch":530,"display":"flex"},"msgs":{"x":0,"y":422.875,"w":390,"h":258.125,"b":681,"sw":390,"sh":2211,"cw":390,"ch":258,"display":"flex"},"compose":{"x":0,"y":714,"w":390,"h":129,"b":843,"sw":390,"sh":128,"cw":390,"ch":128,"display":"grid"},"current":{"x":0,"y":313.375,"w":390,"h":72.5,"b":385.875,"sw":390,"sh":72,"cw":390,"ch":72,"display":"block"},"top":{"x":285.484375,"y":27,"w":65.515625,"h":32,"b":59,"sw":66,"sh":32,"cw":66,"ch":32,"display":"flex"},"products":{"x":52.8125,"y":385.875,"w":72.015625,"h":37,"b":422.875,"sw":72,"sh":35,"cw":72,"ch":35,"display":"flex"},"text":{"x":19,"y":737,"w":352,"h":36,"b":773,"sw":352,"sh":36,"cw":352,"ch":36,"display":"block"},"title":"Synthetic watch show","errors":"Waiting for the show to start."},"errors":[],"requests":[["GET","wfeed"],["POST","wping"],["POST","config"],["GET",null],["GET","wfeed"],["GET",null],["GET","wfeed"]]}
+PASS geometry 390
+PASS catalogue keyboard bag local persistence 390
+PASS host pin and legacy 3D ignored 390
+PASS host details close 390
+PASS expanded restore 390
+PASS standard chat 390 {"msgs":297.625,"compose":129,"video":219.375}
+{"fixed":true,"width":768,"height":1024,"three":0,"m":{"mode":"shopping","viewport":1024,"scroll":1024,"docW":768,"video":{"x":0,"y":93,"w":768,"h":327.671875,"b":420.671875,"sw":768,"sh":328,"cw":768,"ch":328,"display":"grid"},"chat":{"x":0,"y":420.671875,"w":768,"h":603.328125,"b":1024,"sw":768,"sh":601,"cw":768,"ch":601,"display":"flex"},"msgs":{"x":0,"y":534.171875,"w":768,"h":326.828125,"b":861,"sw":768,"sh":2184,"cw":768,"ch":327,"display":"flex"},"compose":{"x":0,"y":894,"w":768,"h":129,"b":1023,"sw":768,"sh":128,"cw":768,"ch":128,"display":"grid"},"current":{"x":0,"y":421.671875,"w":768,"h":75.5,"b":497.171875,"sw":768,"sh":75,"cw":768,"ch":75,"display":"block"},"top":{"x":651.984375,"y":27,"w":74.015625,"h":32,"b":59,"sw":74,"sh":32,"cw":74,"ch":32,"display":"flex"},"products":{"x":56.8125,"y":497.171875,"w":76.015625,"h":37,"b":534.171875,"sw":76,"sh":35,"cw":76,"ch":35,"display":"flex"},"text":{"x":19,"y":917,"w":730,"h":36,"b":953,"sw":730,"sh":36,"cw":730,"ch":36,"display":"block"},"title":"Synthetic watch show","errors":"Waiting for the show to start."},"errors":[],"requests":[["GET","wfeed"],["POST","wping"],["POST","config"],["GET",null],["GET","wfeed"],["GET",null],["GET","wfeed"]]}
+PASS geometry 768
+PASS catalogue keyboard bag local persistence 768
+PASS host pin and legacy 3D ignored 768
+PASS host details close 768
+PASS expanded restore 768
+PASS standard chat 768 {"msgs":369.328125,"compose":129,"video":327.671875}
+{"fixed":true,"width":1280,"height":800,"three":0,"m":{"mode":"shopping","viewport":800,"scroll":800,"docW":1280,"video":{"x":0,"y":87,"w":921.609375,"h":713,"b":800,"sw":922,"sh":713,"cw":922,"ch":713,"display":"grid"},"chat":{"x":921.609375,"y":87,"w":358.390625,"h":713,"b":800,"sw":357,"sh":713,"cw":357,"ch":713,"display":"flex"},"msgs":{"x":922.609375,"y":210.5,"w":357.390625,"h":435.5,"b":646,"sw":357,"sh":1645,"cw":357,"ch":436,"display":"flex"},"compose":{"x":922.609375,"y":685,"w":357.390625,"h":115,"b":800,"sw":357,"sh":114,"cw":357,"ch":114,"display":"grid"},"current":{"x":922.609375,"y":87,"w":357.390625,"h":77.5,"b":164.5,"sw":357,"sh":77,"cw":357,"ch":77,"display":"block"},"top":{"x":1042.34375,"y":9.5,"w":86.015625,"h":32,"b":41.5,"sw":86,"sh":32,"cw":86,"ch":32,"display":"flex"},"products":{"x":984.234375,"y":164.5,"w":73.78125,"h":45,"b":209.5,"sw":74,"sh":43,"cw":74,"ch":43,"display":"flex"},"text":{"x":941.609375,"y":708,"w":319.390625,"h":36,"b":744,"sw":319,"sh":36,"cw":319,"ch":36,"display":"block"},"title":"Synthetic watch show","errors":"Waiting for the show to start."},"errors":[],"requests":[["GET","wfeed"],["POST","wping"],["POST","config"],["GET",null],["GET","wfeed"],["GET",null],["GET","wfeed"]]}
+PASS geometry 1280
+PASS catalogue keyboard bag local persistence 1280
+PASS host pin and legacy 3D ignored 1280
+PASS host details close 1280
+PASS expanded restore 1280
+PASS standard chat 1280 {"msgs":480,"compose":115,"video":713}
+{"fixed":true,"width":1920,"height":1080,"three":0,"m":{"mode":"shopping","viewport":1080,"scroll":1080,"docW":1920,"video":{"x":0,"y":87,"w":1490,"h":993,"b":1080,"sw":1490,"sh":993,"cw":1490,"ch":993,"display":"grid"},"chat":{"x":1490,"y":87,"w":430,"h":993,"b":1080,"sw":429,"sh":993,"cw":429,"ch":993,"display":"flex"},"msgs":{"x":1491,"y":210.5,"w":429,"h":715.5,"b":926,"sw":429,"sh":1645,"cw":429,"ch":716,"display":"flex"},"compose":{"x":1491,"y":965,"w":429,"h":115,"b":1080,"sw":429,"sh":114,"cw":429,"ch":114,"display":"grid"},"current":{"x":1491,"y":87,"w":429,"h":77.5,"b":164.5,"sw":429,"sh":77,"cw":429,"ch":77,"display":"block"},"top":{"x":1682.34375,"y":9.5,"w":86.015625,"h":32,"b":41.5,"sw":86,"sh":32,"cw":86,"ch":32,"display":"flex"},"products":{"x":1552.625,"y":164.5,"w":73.78125,"h":45,"b":209.5,"sw":74,"sh":43,"cw":74,"ch":43,"display":"flex"},"text":{"x":1510,"y":988,"w":391,"h":36,"b":1024,"sw":391,"sh":36,"cw":391,"ch":36,"display":"block"},"title":"Synthetic watch show","errors":"Waiting for the show to start."},"errors":[],"requests":[["GET","wfeed"],["POST","wping"],["POST","config"],["GET",null],["GET","wfeed"],["GET",null],["GET","wfeed"]]}
+PASS geometry 1920
+PASS catalogue keyboard bag local persistence 1920
+PASS host pin and legacy 3D ignored 1920
+PASS host details close 1920
+PASS expanded restore 1920
+PASS standard chat 1920 {"msgs":760,"compose":115,"video":993}

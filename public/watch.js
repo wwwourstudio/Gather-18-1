@@ -276,7 +276,7 @@ function startRealtime() {
     },
     onEvent(ev) {
       if (!ev || !ev.type) return;
-      if (ev.type === 'ctrl') handle3dCtrl(ev.payload || ev);
+      // Viewer no longer renders a 3D product stage.
       if ((ev.type === 'feed' || ev.type === 'wchat') && (Array.isArray(ev.items) || ev.item)) {
         const incoming = Array.isArray(ev.items) ? ev.items : [ev.item];
         const unseen = incoming.filter((m) => m && m.id && !W.shown.has(m.id + ':' + (m.status || '')));
@@ -445,6 +445,7 @@ function render(info) {
   $('#wLiveText').textContent = live ? 'Live · ' + clockText(info.live.since) : 'On air';
   $('#wViewers').hidden = !info.found;
   $('#wViewers').textContent = info.viewers ? `${info.viewers} watching` : '';
+  if ($('#wViewerCountMini')) $('#wViewerCountMini').textContent = info.viewers ? String(info.viewers) : '';
 
   const w = info.watch || {};
   // The green $ in the chat box is the one way to tip. It shows whenever chat is on, greyed out when tips aren't
@@ -827,8 +828,8 @@ async function startDirect() {
       let d = null;
       try { d = JSON.parse(m.data); } catch { return; }
       if (!d || typeof d !== 'object') return;
-      if (d.type === '3d') handle3dCtrl(d);
-      else if (d.type === 'react' && d.emoji) floatOne(d.emoji);
+      // Ignore legacy product 3D sync in the watch viewer.
+      if (d.type === 'react' && d.emoji) floatOne(d.emoji);
       else if (d.type === 'scene' || d.type === 'banner' || d.type === 'poll') pollSoon(50);
     };
   };
@@ -849,7 +850,7 @@ async function startDirect() {
     if (gen !== D.gen) return;
     let msgs = [];
     try { ({ msgs } = await api('wrtcPoll', creds())); } catch (e) { if (e.status === 401) { stopDirect(); await renew().catch(() => {}); return setTimeout(startDirect, 2000); } }
-    for (const m of msgs) {
+    for (const m of Array.isArray(msgs) ? msgs : []) {
       const d = m.data || {};
       try {
         if (d.sdp) {
@@ -887,6 +888,7 @@ function setTheater(on, remember = false) {
   const next = typeof on === 'boolean' ? on : !$('#wv').classList.contains('theater');
   $('#wv').classList.toggle('theater', next);
   $('#wTheaterBtn')?.setAttribute('aria-pressed', String(next));
+  $('#wExitTheater').hidden = !next;
   if (remember) store.set('wTheater', next);
 }
 if ($('#wTheaterBtn')) $('#wTheaterBtn').onclick = () => setTheater(null, true);
@@ -900,27 +902,36 @@ function applyModeTheater(type) {
   if (store.get('wTheater', null) === true) setTheater(true);
 }
 
-$('#wFull').onclick = () => {
-  if (document.fullscreenElement) return document.exitFullscreen();
-  setTheater(true);
-  const go = $('#wv').requestFullscreen?.(); if (!go) return;
-  go.catch(() => {});
-};
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setTheater(false); if (document.fullscreenElement && innerHeight > innerWidth) setFill(true); });
-function toggleKeysPop(force) {
-  const pop = $('#wKeysPop'), btn = $('#wKeysBtn');
-  if (!pop || !btn) return;
-  const next = typeof force === 'boolean' ? force : pop.hidden;
-  pop.hidden = !next;
-  btn.setAttribute('aria-expanded', String(next));
+let beforeExpanded = null;
+function restoreExpanded() {
+  const previous = beforeExpanded; beforeExpanded = null;
+  setTheater(previous?.theater || false);
+  if (previous) setFill(previous.fill);
+  if (!previous?.theater) $('#wTheaterBtn')?.focus();
 }
-if ($('#wKeysBtn')) $('#wKeysBtn').onclick = (e) => { e.stopPropagation(); toggleKeysPop(); };
-if ($('#wKeysClose')) $('#wKeysClose').onclick = () => toggleKeysPop(false);
-
+async function exitExpanded() {
+  if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch {} }
+  if (!document.fullscreenElement) {
+    if (beforeExpanded) restoreExpanded();
+    else { setTheater(false, true); $('#wTheaterBtn')?.focus(); }
+  }
+}
+$('#wExitTheater').onclick = exitExpanded;
+$('#wFull').onclick = async () => {
+  if (document.fullscreenElement) return exitExpanded();
+  beforeExpanded = { theater: $('#wv').classList.contains('theater'), fill: $('#wPlayerWrap').classList.contains('fill') };
+  setTheater(true);
+  if (!$('#wv').requestFullscreen) { beforeExpanded = null; return; }
+  try { await $('#wv').requestFullscreen(); } catch { beforeExpanded = null; }
+};
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) setTheater(true);
+  else if (beforeExpanded) restoreExpanded();
+});
+function toggleKeysPop() {} // removed redundant keyboard-help popover; shortcuts remain.
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!$('#wStatsPop').hidden) toggleStatsPop(false);
-    if ($('#wKeysPop') && !$('#wKeysPop').hidden) toggleKeysPop(false);
     if (!$('#wDrawerWrap').hidden) openHostDrawer(false);
     if ($('#wv').classList.contains('theater') && !document.fullscreenElement) setTheater(false, true);
   }
@@ -963,7 +974,6 @@ addEventListener('keydown', (e) => {
   else if (k === 'i') { e.preventDefault(); openHostDrawer($('#wDrawerWrap').hidden); }
   else if (k === 't') { e.preventDefault(); setTheater(); }
   else if (k === 'h') { e.preventDefault(); sendReact('❤️'); }
-  else if (e.key === '?') { e.preventDefault(); toggleKeysPop(); }
 });
 
 // ---------------------------------------------------------------- Stream Stats HUD (Bitrate, Resolution/FPS, Latency, Loss, Uptime) → ./watch-stats.js
@@ -1057,6 +1067,14 @@ function renderMe() {
       me.classList.toggle('signed', !!(ACCT?.user || sess?.named));
     }
   }
+  const canChat = !!(ACCT?.user || sess?.named || STUDIO_CHAT);
+  $('.wv-composer').hidden = false;
+  $('.wv-composer').classList.toggle('needs-sign-in', !canChat);
+  $('#wSamBtn').hidden = true;
+  $('#wText').readOnly = !canChat;
+  if (!canChat) $('#wText').placeholder = 'Sign in to chat';
+  else if ($('#wText').placeholder === 'Sign in to chat') $('#wText').placeholder = 'Say something…';
+  $('#wSend').disabled = false;
   renderWatchAccount();
 }
 function renderWatchAccount() {
@@ -1112,8 +1130,11 @@ $('#wName')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); submitGuestBar(); }
   else if (e.key === 'Escape') { e.preventDefault(); $('#wGuestCancel')?.click(); }
 });
+$('#wText').addEventListener('pointerdown', e => { if ($('#wText').readOnly) { e.preventDefault(); $('#wAcctBtn').click(); } });
+$('#wText').addEventListener('keydown', e => { if ($('#wText').readOnly && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); $('#wAcctBtn').click(); } });
 $('#wCompose').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if ($('#wText').readOnly) { $('#wAcctBtn').click(); return; }
   const text = $('#wText').value.trim();
   if (!text) return;
   showErr('#wErr', '');
@@ -1134,7 +1155,7 @@ $('#wCompose').addEventListener('submit', async (e) => {
     if (ACCT.user && !sess?.signed) await joinSigned();
     if (naming) await naming.catch(() => {});
     await ensureSession(); renderMe();
-    if (/^@sam\b/i.test(text)) return askSam(text);
+    if (/^@sam\b/i.test(text)) return showErr('#wErr', 'Dojo is not connected. Ask the host in regular chat.');
     if (W.reward) return spendReward(text);
     const asking = $('#wAsk').getAttribute('aria-pressed') === 'true';
     const re = W.reply ? { n: W.reply.name, t: String(W.reply.text || '').slice(0, 80) } : undefined;
@@ -1349,22 +1370,13 @@ function renderWelcome(info) {
   let wrap = box.querySelector('li[data-id="pin-welcome"]');
   if (!on) { wrap?.remove(); box.querySelector('li[data-id="pin-sam"]')?.remove(); box.querySelector('li.starters')?.remove(); return; }
   const host = info.host?.name || 'The host';
-  const text = (info.watch?.about || '').trim() || `Welcome to ${info.title || 'the show'}! 👋 I’m live right now. Say hi and tell me where you’re watching from.`;
+  const text = (info.watch?.about || '').trim();
   const key = host + '|' + text;
   if (wrap?.dataset.k === key) return;
   wrap?.remove(); box.querySelector('li[data-id="pin-sam"]')?.remove(); box.querySelector('li.starters')?.remove();
-  wrap = msgEl({ id: 'pin-welcome', name: host, text, ts: Date.now(), host: true, av: info.host?.av || '' });
-  wrap.classList.add('welcome'); wrap.dataset.k = key;
-  const sam = info.watch?.sam === false ? null : msgEl({ id: 'pin-sam', name: 'Sam', ai: true, text: 'Dojo is not connected yet. Ask the host in regular chat.', ts: Date.now() });
-  sam?.classList.add('welcome', 'w2');
-  const starters = document.createElement('li'); starters.className = 'starters';
-  const chip = (label, fill, send) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'wv-starter'; b.textContent = label;
-    b.onclick = () => { $('#wText').value = fill; $('#wText').focus(); if (send) $('#wCompose').requestSubmit(); };
-    return b;
-  };
-  starters.append(chip('👋 Say hi', 'Hi! 👋', true), chip('🔥 Let’s go!', 'Let’s go! 🔥', true));
-  box.prepend(...[wrap, sam, starters].filter(Boolean));
+  wrap = text ? msgEl({ id: 'pin-welcome', name: host, text, ts: Date.now(), host: true, av: info.host?.av || '' }) : null;
+  if (wrap) { wrap.classList.add('welcome'); wrap.dataset.k = key; }
+  if (wrap) box.prepend(wrap);
 }
 
 // ---------------------------------------------------------------- super chats (single unified inline tray) → ./watch-superchat.js
@@ -1423,6 +1435,15 @@ function openHostDrawer(on) {
 $('#wInfoBtn').onclick = () => openHostDrawer($('#wDrawerWrap').hidden);
 $('#wDrawerClose').onclick = () => openHostDrawer(false);
 $('#wDrawerBack').onclick = () => openHostDrawer(false);
+$('#wHostDrawer').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const focusable = [...$('#wHostDrawer').querySelectorAll('button:not([disabled]),a[href],input,select,[tabindex="0"]')].filter(el => el.offsetWidth && el.offsetHeight);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length-1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
 
 function syncRailStrip() {
   const info = W.info || {};
@@ -1462,15 +1483,28 @@ function setTab(tab) {
   $('#wStagePanel').hidden = tab !== 'stage';
   if ($('#wPulsePanel')) $('#wPulsePanel').hidden = tab !== 'pulse';
   for (const [id, t] of [['#wTabChat', 'chat'], ['#wTabStage', 'stage'], ['#wTabPulse', 'pulse'], ['#wTabShop', 'shop'], ['#wTabAbout', 'about']]) {
-    $(id)?.setAttribute('aria-selected', String(tab === t));
+    const btn = $(id); if (btn) { if (btn.getAttribute('role') === 'tab') { btn.setAttribute('aria-selected', String(tab === t)); btn.tabIndex = tab === t || (t === 'chat' && !['chat','shop'].includes(tab)) ? 0 : -1; } else btn.setAttribute('aria-pressed', String(tab === t)); }
   }
   if (tab === 'stage') $('#wStageAlert').hidden = true;
   syncRailStrip();
+}
+// Existing show data and actions remain accessible via the secondary Show tools panel.
+const moreShow = $('#wMoreShowContent');
+for (const id of ['wGameStrip','wGamerBar','wTimeline','wGamerDeck','wBelowHub','wDealsBar','wReplayPanel','wSchedulePanel','wActs','wSponsorSlot']) {
+  const el = $('#'+id); if (el) moreShow.append(el);
 }
 $('#wTabChat').onclick = () => setTab('chat');
 $('#wTabStage').onclick = () => setTab('stage');
 if ($('#wTabPulse')) $('#wTabPulse').onclick = () => setTab('pulse');
 $('#wTabShop').onclick = () => setTab('shop');
+$('.wv-tabs')?.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const tabs = [...document.querySelectorAll('.wv-tabs [role="tab"]')].filter(b => !b.hidden && b.offsetWidth);
+  const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  e.preventDefault();
+  const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+  next.focus(); next.click();
+});
 $('#wTabAbout').onclick = () => setTab('about');
 $('#wAboutShare').onclick = () => $('#wShare').click();
 $('#wStageAlertGo').onclick = () => setTab('stage');
@@ -1484,6 +1518,8 @@ function updateStageStatus(info) {
   badge.hidden = cards === 0;
   badge.textContent = String(cards);
   const sale = info?.shop?.sale && info.shop.sale.until > Date.now() ? info.shop.sale : null;
+  badge.hidden = cards === 0 && !sale && !W.called;
+  badge.textContent = cards ? String(cards) : (sale || W.called ? '!' : '');
   badge.classList.toggle('hot', !!(sale || W.called));
 
   // Surface a slim one-line banner in Chat when something active is happening on Stage
@@ -1493,7 +1529,7 @@ function updateStageStatus(info) {
   else if (info?.poll && info.poll.until > Date.now()) { msg = `📊 ${info.poll.q}`; alertKey = 'poll:' + info.poll.id; }
   else if (info?.queue?.open) { msg = `🎮 Play-with-me queue is open (${info.queue.size})`; alertKey = 'queue:open'; }
 
-  if (W.modeType && alertKey !== 'called') msg = ''; // the shop / play-along panel already shows it
+  if (W.modeType === 'gamer' && alertKey !== 'called') msg = ''; // the play-along panel already shows it
   const alert = $('#wStageAlert');
   if (msg && W.tab === 'chat' && W.dismissedAlertKey !== alertKey) {
     alert.dataset.key = alertKey;
@@ -1548,7 +1584,7 @@ function setQuality(q) {
   const label = q === 'auto' ? 'Quality · Auto' : `Quality · ${q}p`;
   $('#wQual').textContent = label;
   $('#wQual').setAttribute('aria-label', `${label} — switch video quality`);
-  if (sess && W.direct.state === 'live') api('wrtcSignal', { ...creds(), data: { quality: q === 'auto' ? '720' : q } }).catch(() => {});
+  if (sess && W.direct.state === 'live') api('wrtcSignal', { ...creds(), data: { quality: q } }).catch(() => {});
 }
 $('#wQual').onclick = () => setQuality(QUALS[(QUALS.indexOf(W.q) + 1) % QUALS.length]);
 setQuality(W.q);
@@ -1733,40 +1769,16 @@ $('#wText').addEventListener('input', () => {
 
 // ---------------------------------------------------------------- Stage cards: Shop drop, Polls, Queue
 function money(p) { return p || ''; }
-function productCard(p, sale) {
-  const card = document.createElement('div'); card.className = 'wv-card' + (sale ? ' sale' : '');
-  const k = document.createElement('div'); k.className = 'k';
-  const l = document.createElement('span'); l.textContent = sale ? `⚡ Flash sale${sale.pct ? ' · ' + sale.pct + '% off' : ''}` : '🛍 Featured now';
-  const r = document.createElement('span'); r.className = 'wv-cd'; if (sale) r.dataset.until = sale.until;
-  k.append(l, r);
-  const row = document.createElement('div'); row.className = 'wv-prod';
-  const im = document.createElement(p.img ? 'img' : 'div'); if (p.img) { im.src = p.img; im.alt = ''; im.loading = 'lazy'; } else { im.className = 'ph'; im.textContent = '🛍'; }
-  const txt = document.createElement('div'); const b = document.createElement('b'); b.textContent = p.title; const sm = document.createElement('small'); sm.textContent = money(p.price); txt.append(b, sm);
-  const buy = document.createElement('a'); buy.className = 'btn wv-buy'; buy.href = p.url; buy.target = '_blank'; buy.rel = 'noopener'; buy.textContent = 'Buy';
-  buy.onclick = () => { if (sale?.code) navigator.clipboard?.writeText(sale.code).then(() => toast(`Code ${sale.code} copied. Paste it at checkout.`)).catch(() => {}); };
-  row.append(im, txt, buy); card.append(k, row);
-  if (sale?.code) { const c = document.createElement('div'); c.className = 'wv-code'; c.append('Use code ', Object.assign(document.createElement('code'), { textContent: sale.code }), ' at checkout'); card.append(c); }
-  return card;
-}
-
 function renderShopUI(info) {
-  const sh = info.shop, items = sh?.items || [];
-  $('#wTabShop').hidden = !items.length;
-  if (!items.length && W.tab === 'shop') setTab('chat');
-  const sale = sh?.sale && sh.sale.until > Date.now() ? sh.sale : null;
-  const key = JSON.stringify([sh?.pinned, sale, items.map((x) => x.id)]);
-  if (W.shopKey !== key) {
-    W.shopKey = key;
-    $('#wShopNote').textContent = items.length ? `Checkout happens on ${sh.store || 'the seller’s store'}.` : '';
-    replaceKids($('#wProducts'), ...items.map((p) => {
-      const li = document.createElement('li'); const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; if (sale?.id === p.id) li.className = 'on-sale';
-      const im = document.createElement(p.img ? 'img' : 'div'); if (p.img) { im.src = p.img; im.alt = ''; im.loading = 'lazy'; } else { im.className = 'ph'; im.textContent = '🛍'; }
-      const b = document.createElement('b'); b.textContent = p.title; const sm = document.createElement('small'); sm.textContent = sale?.id === p.id ? `${p.price} · ${sale.pct ? sale.pct + '% off with ' : 'code '}${sale.code}` : p.price; a.append(im, b, sm); li.append(a); return li;
-    }));
-    $('#wCards').querySelector('[data-card="shop"]')?.remove();
-    const p = items.find((x) => x.id === sh?.pinned);
-    if (p) { const c = productCard(p, sale?.id === p.id ? sale : null); c.dataset.card = 'shop'; $('#wCards').prepend(c); if (W.booted && sale?.id === p.id) toast(`⚡ Flash sale: ${p.title}`); }
-  }
+  const sh = info.shop || {}, items = sh.items || [];
+  const show = info.streamType === 'shopping' || items.length > 0 || !$('#wShopCheckout').hidden;
+  $('#wTabShop').textContent = (!items.length && info.streamType !== 'shopping' && !$('#wShopCheckout').hidden) ? 'Checkout' : 'Products';
+  $('#wTabShop').hidden = !show;
+  if (!show && W.tab === 'shop') setTab('chat');
+  $('#wShopNote').textContent = items.length ? items.length + ' products · ' + (sh.store || 'Seller catalogue') : 'Products appear here as the host adds them.';
+  renderShopDrop(info);
+  renderCatalogue(info);
+  renderShopQa(info);
 }
 
 function renderDealsBar(info) {
@@ -2208,11 +2220,9 @@ function scrollToMode(...args) { return deck?.scrollToMode?.(...args); }
 function skuThumb(...args) { return deck?.skuThumb?.(...args); }
 function salePriceOf(...args) { return deck?.salePriceOf?.(...args); }
 function renderShopDrop(...args) { return deck?.renderShopDrop?.(...args); }
-function renderLookbook(...args) { return deck?.renderLookbook?.(...args); }
+function renderCatalogue(...args) { return deck?.renderCatalogue?.(...args); }
 function renderShopQa(...args) { return deck?.renderShopQa?.(...args); }
 function renderGamerDeck(...args) { return deck?.renderGamerDeck?.(...args); }
-function handle3dCtrl(...args) { return deck?.handle3dCtrl?.(...args); }
-function dispose3dStage(...args) { return deck?.dispose3dStage?.(...args); }
 function awardXp(...args) { return deck?.awardXp?.(...args); }
 function placeWager(...args) { return deck?.placeWager?.(...args); }
 function wagerRow(...args) { return deck?.wagerRow?.(...args); }
@@ -2222,7 +2232,7 @@ function renderArena(...args) { return deck?.renderArena?.(...args); }
 party = createWatchParty({
   $, $$, code, ACCT, W, store, get sess() { return sess; }, api, creds, toast, updateStageStatus, money,
   MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf, renderShopDrop,
-  renderLookbook, renderShopQa, renderGamerDeck, dispose3dStage, awardXp,
+  renderCatalogue, renderShopQa, renderGamerDeck, awardXp,
   settleWagers, renderArena, sendReact, handleSubClick, applyModeTheater
 });
 function renderPartyMe(...args) { return party?.renderPartyMe?.(...args); }
@@ -2752,7 +2762,7 @@ function syncActCard(act) {
   if (!card) {
     card = document.createElement('div'); card.className = 'wv-card wv-act-card'; card.dataset.card = 'act';
     card.innerHTML = '<div class="k"><span></span><span class="wv-act-live">Live</span></div><b class="wv-act-t"></b><small class="wv-act-s"></small><button type="button" class="wv-act-go"></button>';
-    card.querySelector('.wv-act-go').onclick = () => { setTab('chat'); $('#wActs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    card.querySelector('.wv-act-go').onclick = () => { setTab('stage'); $('#wMoreShow').open = true; $('#wActs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     cards.prepend(card);
   }
   card.querySelector('.k span').textContent = act.kind === 'auction' ? '🔨 Auction' : '🎁 Giveaway';
@@ -3267,6 +3277,7 @@ $('#wLiveActClip')?.addEventListener('click', () => {
   else toast('30s clips unlock once the live stream video is running.');
 });
 $('#wLiveActRoom')?.addEventListener('click', () => {
+  setTab('stage'); $('#wMoreShow').open = true;
   $('[data-sc-tab="room"]')?.click();
   $('#wPaneRoom')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
@@ -3280,6 +3291,7 @@ $('#wPeopleInviteBtn')?.addEventListener('click', () => {
     .catch(() => { if ($('#wShareTop')) $('#wShareTop').click(); });
 });
 $('#wPeopleRoomBtn')?.addEventListener('click', () => {
+  setTab('stage'); $('#wMoreShow').open = true;
   $('[data-sc-tab="room"]')?.click();
   $('#wPaneRoom')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
@@ -3357,6 +3369,7 @@ function renderEmptyExtras(info) {
 // ============================================================================
 
 let shopCheckoutMount = null;
+let shopCheckoutEpoch = 0;
 
 /**
  * Open Stripe's embedded checkout in the page.
@@ -3373,22 +3386,37 @@ let shopCheckoutMount = null;
 async function openCheckout({ clientSecret, pk, account, label, onPaid }) {
   const host = $('#wShopCheckout');
   if (!host || !clientSecret || !pk) return false;
-  const close = () => { try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null; host.hidden = true; replaceKids(host); };
+  const epoch = ++shopCheckoutEpoch;
+  try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null;
+  const current = () => epoch === shopCheckoutEpoch && !host.hidden;
+  const close = () => {
+    if (epoch !== shopCheckoutEpoch) return;
+    shopCheckoutEpoch++;
+    try { shopCheckoutMount?.destroy(); } catch {} shopCheckoutMount = null;
+    host.hidden = true; replaceKids(host);
+  };
   host.hidden = false;
   host.innerHTML = '<div class="wv-co-bar"><b>Opening secure checkout…</b><button type="button" class="btn sm ghost" id="wCoCancel">Cancel</button></div><div id="wCoMount"></div>';
   $('#wCoCancel').onclick = close;
-  if ($('#wMode')) $('#wMode').hidden = false;
-  const stripe = (await loadStripe())(pk, account ? { stripeAccount: account } : undefined);
-  try { shopCheckoutMount?.destroy(); } catch {}
-  shopCheckoutMount = await stripe.initEmbeddedCheckout({
+  $('#wTabShop').hidden = false;
+  if (!(W.info?.shop?.items || []).length && W.info?.streamType !== 'shopping') $('#wTabShop').textContent = 'Checkout';
+  setTab('shop');
+  let pending;
+  try {
+    const stripe = (await loadStripe())(pk, account ? { stripeAccount: account } : undefined);
+    if (!current()) return false;
+    pending = await stripe.initEmbeddedCheckout({
     fetchClientSecret: async () => clientSecret,
     onComplete: async () => {
-      const bar = host.querySelector('.wv-co-bar b');
+      const bar = current() ? host.querySelector('.wv-co-bar b') : null;
       if (bar) bar.textContent = 'Confirming payment with Stripe…';
       try { await onPaid?.(); } finally { close(); poll(); }
     },
-  });
-  const mount = $('#wCoMount'); if (mount) shopCheckoutMount.mount(mount);
+    });
+  } catch (error) { if (!current()) return false; throw error; }
+  if (!current()) { try { pending?.destroy(); } catch {} return false; }
+  shopCheckoutMount = pending;
+  const mount = $('#wCoMount'); if (mount) pending.mount(mount);
   const bar = host.querySelector('.wv-co-bar b'); if (bar && label) bar.textContent = label;
   host.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return true;
