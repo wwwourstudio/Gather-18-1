@@ -6686,3 +6686,12 @@ html.chat-only .wv:not(.theater) .wv-chat {grid-row:1!important;grid-column:1!im
 .wv[data-mode="shopping"] .wv-rail-meta:has(#wStageAlert:not([hidden])) .wv-rail-strip,.wv[data-mode="shopping"] .wv-rail-meta:has(#wStageAlert:not([hidden])) .wv-sctick {display:none!important;}
 .wv[data-mode="shopping"] .wv-stage-alert:not([hidden]) {margin:0!important;padding:2px 8px!important;min-height:30px!important;}
 .wv[data-mode="shopping"] .wv-stage-alert .btn,.wv[data-mode="shopping"] .wv-stage-alert .icon-btn {height:25px!important;min-height:25px!important;}
+
+/* Keep a lone pinned poll compact inside Chat's existing scrollable area. */
+#wCards:has(> [data-card="poll"]:only-child) { padding:4px; }
+#wCards:has(> [data-card="poll"]:only-child) > [data-card="poll"]:not(.wv-pred) { padding:8px; gap:4px; }
+#wCards:has(> [data-card="poll"]:only-child) > [data-card="poll"]:not(.wv-pred) .wv-vote { gap:4px; }
+@media(max-width:420px) { .wv-chat .wv-lang-sel:disabled { max-width:84px; width:84px; } }
+
+/* Do not reserve a full rail row when both existing summary controls are hidden. */
+#wRailStrip:has(> #wPinMiniBtn[hidden]):has(> #wHereMiniBtn[hidden]) { display:none; }
