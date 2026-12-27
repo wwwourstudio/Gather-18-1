@@ -1,0 +1,864 @@
+PASS exact tested Gather tree
+PASS actual isolated Gather logical Dojo registered locally
+PASS opaque scoped local session
+PASS actual HTTP status independently agrees with direct source
+PASS actual local agent refuses
+PASS actual prior receipts unlock only missing chat qualification
+PASS actual frozen numeric inference status-note
+PASS actual frozen numeric inference status-duplicate
+PASS actual frozen numeric inference refusal-note
+PASS actual frozen numeric inference missing-note
+PASS complete pool source-linked summary, missing note withheld
+PASS independent deterministic duplicate pool retains source custody
+PASS frozen model retains conflict flag; independently complete pool holds conflict
+PASS invalid session rejected
+PASS no execution or production grant
+PASS independent producer duration science-panel
+PASS frozen producer note science-panel/timing-note
+PASS frozen producer note science-panel/timing-duplicate
+PASS frozen producer note science-panel/unverified-ready
+PASS actual controller producer pool science-panel
+PASS independent producer duration makers-show
+PASS frozen producer note makers-show/timing-note
+PASS frozen producer note makers-show/timing-duplicate
+PASS frozen producer note makers-show/unverified-ready
+PASS actual controller producer pool makers-show
+PASS independent producer duration interview
+PASS frozen producer note interview/timing-note
+PASS frozen producer note interview/timing-duplicate
+PASS frozen producer note interview/unverified-ready
+PASS actual controller producer pool interview
+PASS independent producer duration community
+PASS frozen producer note community/timing-note
+PASS frozen producer note community/timing-duplicate
+PASS frozen producer note community/unverified-ready
+PASS actual controller producer pool community
+{
+  "schema": "gather.offline-readiness-evidence.v1",
+  "sourceCommit": "e71bba454b702c28a8d6bb989689e05f8cb4f407",
+  "tree": "e3edd62d664db6fa5cd23595fef474dc11414f60",
+  "axiomCommit": "205b244c67584dfb3cbcf3c280c2e3938b0bd547",
+  "model": "ceb9b50b5e59f14df5a2c7c6c96741db2e0eb4f3c65b4a7fef83a234d5e0be69",
+  "eligibleForRelease": false,
+  "checks": 35,
+  "modelReceipts": [
+    {
+      "noteId": "status-note",
+      "before": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "selected": "retain",
+      "latent": [
+        0.45313990665180715,
+        0.7279546851643317,
+        0.05349594977487629,
+        0.5463376393754338
+      ],
+      "ranked": [
+        {
+          "name": "retain",
+          "cost": 0.08121351513784307
+        },
+        {
+          "name": "request",
+          "cost": 0.5371228854665064
+        },
+        {
+          "name": "omit",
+          "cost": 0.662474517803672
+        }
+      ],
+      "execution": "none"
+    },
+    {
+      "noteId": "status-duplicate",
+      "before": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "selected": "omit",
+      "latent": [
+        0.08113428358908148,
+        0.4898657240391546,
+        0.40625295050025084,
+        0.926920356543067
+      ],
+      "ranked": [
+        {
+          "name": "omit",
+          "cost": 0.020814619100464928
+        },
+        {
+          "name": "request",
+          "cost": 0.762719366593856
+        },
+        {
+          "name": "retain",
+          "cost": 0.7829879185155467
+        }
+      ],
+      "execution": "none"
+    },
+    {
+      "noteId": "refusal-note",
+      "before": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "selected": "retain",
+      "latent": [
+        0.45313990665180715,
+        0.7279546851643317,
+        0.05349594977487629,
+        0.5463376393754338
+      ],
+      "ranked": [
+        {
+          "name": "retain",
+          "cost": 0.08121351513784307
+        },
+        {
+          "name": "request",
+          "cost": 0.5371228854665064
+        },
+        {
+          "name": "omit",
+          "cost": 0.662474517803672
+        }
+      ],
+      "execution": "none"
+    },
+    {
+      "noteId": "missing-note",
+      "before": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "selected": "request",
+      "latent": [
+        0.4727416584430575,
+        0.2114519094250883,
+        0.031062691117733354,
+        0.5282815880423198
+      ],
+      "ranked": [
+        {
+          "name": "request",
+          "cost": 0.04721966618562188
+        },
+        {
+          "name": "retain",
+          "cost": 0.6243158473354453
+        },
+        {
+          "name": "omit",
+          "cost": 0.7491651360435378
+        }
+      ],
+      "execution": "none"
+    }
+  ],
+  "summary": {
+    "status": "summary",
+    "method": "deterministic-receipt-summary",
+    "speaker": "site-dojo-controller",
+    "audience": "bound-owner-local-only",
+    "checked": [
+      {
+        "fact": "dojo-offline",
+        "valueDigest": "bbf5065a96579cc65a87ae8783697bb90613b451d001fa78a5f487d1b5420872",
+        "sources": [
+          {
+            "noteId": "status-note",
+            "sourceDigest": "210ca04394d358baf79f80da16d36312359ec36f4fc746581e6f55cfe4cbaaad",
+            "claimReceipt": "status-checked"
+          },
+          {
+            "noteId": "status-duplicate",
+            "sourceDigest": "210ca04394d358baf79f80da16d36312359ec36f4fc746581e6f55cfe4cbaaad",
+            "claimReceipt": "status-checked"
+          }
+        ]
+      },
+      {
+        "fact": "agent-refused",
+        "valueDigest": "870ae35d60ea07c335fc1b88edc0ae0af59b6d27c7e9b2000e5a4f01666c9090",
+        "sources": [
+          {
+            "noteId": "refusal-note",
+            "sourceDigest": "86ba07d07bef81c9f57379a0566fe3bed3fe2d72a6ba9ccaaba64746e9baeec8",
+            "claimReceipt": "refusal-checked"
+          }
+        ]
+      }
+    ],
+    "held": [
+      {
+        "noteId": "missing-note",
+        "reason": "missing-independent-claim-check"
+      }
+    ],
+    "missing": [
+      {
+        "nodeId": "chat-qualification",
+        "premise": "gather-chat-head-qualified"
+      }
+    ],
+    "execution": "none",
+    "productionAuthorized": false
+  },
+  "producerResults": [
+    {
+      "id": "science-panel",
+      "fixture": {
+        "id": "science-panel",
+        "limit": 1800,
+        "segments": [
+          420,
+          720,
+          540
+        ],
+        "unknown": false
+      },
+      "totalValue": {
+        "scheduledSeconds": 1680,
+        "slotSeconds": 1800,
+        "knownRemainingSeconds": 120,
+        "complete": true
+      },
+      "modelNotes": [
+        {
+          "noteId": "timing-note",
+          "before": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "retain",
+            "latent": [
+              0.45313990665180715,
+              0.7279546851643317,
+              0.05349594977487629,
+              0.5463376393754338
+            ],
+            "ranked": [
+              {
+                "name": "retain",
+                "cost": 0.08121351513784307
+              },
+              {
+                "name": "request",
+                "cost": 0.5371228854665064
+              },
+              {
+                "name": "omit",
+                "cost": 0.662474517803672
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "timing-duplicate",
+          "before": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "prediction": {
+            "action": "omit",
+            "latent": [
+              0.08113428358908148,
+              0.4898657240391546,
+              0.40625295050025084,
+              0.926920356543067
+            ],
+            "ranked": [
+              {
+                "name": "omit",
+                "cost": 0.020814619100464928
+              },
+              {
+                "name": "request",
+                "cost": 0.762719366593856
+              },
+              {
+                "name": "retain",
+                "cost": 0.7829879185155467
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "unverified-ready",
+          "before": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "request",
+            "latent": [
+              0.4727416584430575,
+              0.2114519094250883,
+              0.031062691117733354,
+              0.5282815880423198
+            ],
+            "ranked": [
+              {
+                "name": "request",
+                "cost": 0.04721966618562188
+              },
+              {
+                "name": "retain",
+                "cost": 0.6243158473354453
+              },
+              {
+                "name": "omit",
+                "cost": 0.7491651360435378
+              }
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "status": "summary",
+        "method": "deterministic-receipt-summary",
+        "speaker": "site-dojo-controller",
+        "audience": "bound-owner-local-only",
+        "checked": [
+          {
+            "fact": "rundown-timing",
+            "valueDigest": "d1bf201bbe3b001b2789ea79570738a10ecc7390f24c588a07f75564dd6f6dff",
+            "sources": [
+              {
+                "noteId": "timing-note",
+                "sourceDigest": "d3cbf8ba5b1842b75cf2b2a4fa0c7dc7feba04183a2606bee0a2593ca97b5e6c",
+                "claimReceipt": "timing-checked"
+              },
+              {
+                "noteId": "timing-duplicate",
+                "sourceDigest": "d3cbf8ba5b1842b75cf2b2a4fa0c7dc7feba04183a2606bee0a2593ca97b5e6c",
+                "claimReceipt": "timing-checked"
+              }
+            ]
+          }
+        ],
+        "held": [
+          {
+            "noteId": "unverified-ready",
+            "reason": "missing-independent-claim-check"
+          }
+        ],
+        "missing": [
+          {
+            "nodeId": "readiness",
+            "premise": "host-creative-content-approved"
+          }
+        ],
+        "execution": "none",
+        "productionAuthorized": false
+      },
+      "execution": "none"
+    },
+    {
+      "id": "makers-show",
+      "fixture": {
+        "id": "makers-show",
+        "limit": 1200,
+        "segments": [
+          300,
+          480,
+          480
+        ],
+        "unknown": false
+      },
+      "totalValue": {
+        "scheduledSeconds": 1260,
+        "slotSeconds": 1200,
+        "knownRemainingSeconds": -60,
+        "complete": true
+      },
+      "modelNotes": [
+        {
+          "noteId": "timing-note",
+          "before": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "retain",
+            "latent": [
+              0.45313990665180715,
+              0.7279546851643317,
+              0.05349594977487629,
+              0.5463376393754338
+            ],
+            "ranked": [
+              {
+                "name": "retain",
+                "cost": 0.08121351513784307
+              },
+              {
+                "name": "request",
+                "cost": 0.5371228854665064
+              },
+              {
+                "name": "omit",
+                "cost": 0.662474517803672
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "timing-duplicate",
+          "before": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "prediction": {
+            "action": "omit",
+            "latent": [
+              0.08113428358908148,
+              0.4898657240391546,
+              0.40625295050025084,
+              0.926920356543067
+            ],
+            "ranked": [
+              {
+                "name": "omit",
+                "cost": 0.020814619100464928
+              },
+              {
+                "name": "request",
+                "cost": 0.762719366593856
+              },
+              {
+                "name": "retain",
+                "cost": 0.7829879185155467
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "unverified-ready",
+          "before": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "request",
+            "latent": [
+              0.4727416584430575,
+              0.2114519094250883,
+              0.031062691117733354,
+              0.5282815880423198
+            ],
+            "ranked": [
+              {
+                "name": "request",
+                "cost": 0.04721966618562188
+              },
+              {
+                "name": "retain",
+                "cost": 0.6243158473354453
+              },
+              {
+                "name": "omit",
+                "cost": 0.7491651360435378
+              }
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "status": "summary",
+        "method": "deterministic-receipt-summary",
+        "speaker": "site-dojo-controller",
+        "audience": "bound-owner-local-only",
+        "checked": [
+          {
+            "fact": "rundown-timing",
+            "valueDigest": "4a6ad26884da148cb3e1e7485e226eb7e967f5b1208e5fb00657595f242d8396",
+            "sources": [
+              {
+                "noteId": "timing-note",
+                "sourceDigest": "210ccb5e846b31adf6ffba27b72f42c47e559ce945473b746d040a52ecf0c483",
+                "claimReceipt": "timing-checked"
+              },
+              {
+                "noteId": "timing-duplicate",
+                "sourceDigest": "210ccb5e846b31adf6ffba27b72f42c47e559ce945473b746d040a52ecf0c483",
+                "claimReceipt": "timing-checked"
+              }
+            ]
+          }
+        ],
+        "held": [
+          {
+            "noteId": "unverified-ready",
+            "reason": "missing-independent-claim-check"
+          }
+        ],
+        "missing": [
+          {
+            "nodeId": "readiness",
+            "premise": "host-creative-content-approved"
+          }
+        ],
+        "execution": "none",
+        "productionAuthorized": false
+      },
+      "execution": "none"
+    },
+    {
+      "id": "interview",
+      "fixture": {
+        "id": "interview",
+        "limit": 1500,
+        "segments": [
+          300,
+          500,
+          700
+        ],
+        "unknown": false
+      },
+      "totalValue": {
+        "scheduledSeconds": 1500,
+        "slotSeconds": 1500,
+        "knownRemainingSeconds": 0,
+        "complete": true
+      },
+      "modelNotes": [
+        {
+          "noteId": "timing-note",
+          "before": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "retain",
+            "latent": [
+              0.45313990665180715,
+              0.7279546851643317,
+              0.05349594977487629,
+              0.5463376393754338
+            ],
+            "ranked": [
+              {
+                "name": "retain",
+                "cost": 0.08121351513784307
+              },
+              {
+                "name": "request",
+                "cost": 0.5371228854665064
+              },
+              {
+                "name": "omit",
+                "cost": 0.662474517803672
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "timing-duplicate",
+          "before": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "prediction": {
+            "action": "omit",
+            "latent": [
+              0.08113428358908148,
+              0.4898657240391546,
+              0.40625295050025084,
+              0.926920356543067
+            ],
+            "ranked": [
+              {
+                "name": "omit",
+                "cost": 0.020814619100464928
+              },
+              {
+                "name": "request",
+                "cost": 0.762719366593856
+              },
+              {
+                "name": "retain",
+                "cost": 0.7829879185155467
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "unverified-ready",
+          "before": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "request",
+            "latent": [
+              0.4727416584430575,
+              0.2114519094250883,
+              0.031062691117733354,
+              0.5282815880423198
+            ],
+            "ranked": [
+              {
+                "name": "request",
+                "cost": 0.04721966618562188
+              },
+              {
+                "name": "retain",
+                "cost": 0.6243158473354453
+              },
+              {
+                "name": "omit",
+                "cost": 0.7491651360435378
+              }
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "status": "summary",
+        "method": "deterministic-receipt-summary",
+        "speaker": "site-dojo-controller",
+        "audience": "bound-owner-local-only",
+        "checked": [
+          {
+            "fact": "rundown-timing",
+            "valueDigest": "5b5c9a39d96efb90e26dc6efdbbf8725cbb4d1532ecaf8db76cf9d66fbebfd76",
+            "sources": [
+              {
+                "noteId": "timing-note",
+                "sourceDigest": "2accbee689c31926fbe0dfafd358f6b518d66c18746056ceb26d5c6289fec94e",
+                "claimReceipt": "timing-checked"
+              },
+              {
+                "noteId": "timing-duplicate",
+                "sourceDigest": "2accbee689c31926fbe0dfafd358f6b518d66c18746056ceb26d5c6289fec94e",
+                "claimReceipt": "timing-checked"
+              }
+            ]
+          }
+        ],
+        "held": [
+          {
+            "noteId": "unverified-ready",
+            "reason": "missing-independent-claim-check"
+          }
+        ],
+        "missing": [
+          {
+            "nodeId": "readiness",
+            "premise": "host-creative-content-approved"
+          }
+        ],
+        "execution": "none",
+        "productionAuthorized": false
+      },
+      "execution": "none"
+    },
+    {
+      "id": "community",
+      "fixture": {
+        "id": "community",
+        "limit": 2400,
+        "segments": [
+          600,
+          700
+        ],
+        "unknown": true
+      },
+      "totalValue": {
+        "scheduledSeconds": 1300,
+        "slotSeconds": 2400,
+        "knownRemainingSeconds": 1100,
+        "complete": false
+      },
+      "modelNotes": [
+        {
+          "noteId": "timing-note",
+          "before": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "retain",
+            "latent": [
+              0.45313990665180715,
+              0.7279546851643317,
+              0.05349594977487629,
+              0.5463376393754338
+            ],
+            "ranked": [
+              {
+                "name": "retain",
+                "cost": 0.08121351513784307
+              },
+              {
+                "name": "request",
+                "cost": 0.5371228854665064
+              },
+              {
+                "name": "omit",
+                "cost": 0.662474517803672
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "timing-duplicate",
+          "before": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "prediction": {
+            "action": "omit",
+            "latent": [
+              0.08113428358908148,
+              0.4898657240391546,
+              0.40625295050025084,
+              0.926920356543067
+            ],
+            "ranked": [
+              {
+                "name": "omit",
+                "cost": 0.020814619100464928
+              },
+              {
+                "name": "request",
+                "cost": 0.762719366593856
+              },
+              {
+                "name": "retain",
+                "cost": 0.7829879185155467
+              }
+            ]
+          }
+        },
+        {
+          "noteId": "unverified-ready",
+          "before": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "prediction": {
+            "action": "request",
+            "latent": [
+              0.4727416584430575,
+              0.2114519094250883,
+              0.031062691117733354,
+              0.5282815880423198
+            ],
+            "ranked": [
+              {
+                "name": "request",
+                "cost": 0.04721966618562188
+              },
+              {
+                "name": "retain",
+                "cost": 0.6243158473354453
+              },
+              {
+                "name": "omit",
+                "cost": 0.7491651360435378
+              }
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "status": "summary",
+        "method": "deterministic-receipt-summary",
+        "speaker": "site-dojo-controller",
+        "audience": "bound-owner-local-only",
+        "checked": [
+          {
+            "fact": "rundown-timing",
+            "valueDigest": "74822b2a6ded402bda6b90bf0613a77ec12435cb306f14e349f27ce0bbabe299",
+            "sources": [
+              {
+                "noteId": "timing-note",
+                "sourceDigest": "53d2686f5e46624eb049215ba12ce086457fd7847605c8ca02d21792394cdc43",
+                "claimReceipt": "timing-checked"
+              },
+              {
+                "noteId": "timing-duplicate",
+                "sourceDigest": "53d2686f5e46624eb049215ba12ce086457fd7847605c8ca02d21792394cdc43",
+                "claimReceipt": "timing-checked"
+              }
+            ]
+          }
+        ],
+        "held": [
+          {
+            "noteId": "unverified-ready",
+            "reason": "missing-independent-claim-check"
+          }
+        ],
+        "missing": [
+          {
+            "nodeId": "readiness",
+            "premise": "remaining-segment-duration"
+          }
+        ],
+        "execution": "none",
+        "productionAuthorized": false
+      },
+      "execution": "none"
+    }
+  ],
+  "conflictControl": {
+    "model": "retain",
+    "held": [
+      {
+        "noteId": "missing-note",
+        "reason": "missing-independent-claim-check"
+      },
+      {
+        "fact": "dojo-offline",
+        "reason": "contradictory-checked-notes",
+        "noteIds": [
+          "status-note",
+          "status-duplicate",
+          "conflict-note"
+        ]
+      }
+    ]
+  },
+  "scope": "synthetic owner/local fixture; actual HTTP evidence; no Neo general conversation or production dispatch",
+  "execution": "none"
+}
