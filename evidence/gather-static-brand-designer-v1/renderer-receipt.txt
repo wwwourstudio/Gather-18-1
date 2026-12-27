@@ -1,0 +1,4 @@
+Actual Node 24.24 result:
+PASS 12 original deterministic SVG contracts, no script/network/unsupported style
+
+Independent of browser, 9 styles produce distinct outputs (4 logo, 5 overlay), repeated exact input reproduces bytes, no script or external URL; three invalid target/style/colour inputs rejected. Node printed MODULE_TYPELESS_PACKAGE_JSON informational warning on browser ESM source parsed directly by Node; no browser or source syntax error. No media, provider or real input.

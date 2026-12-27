@@ -1,0 +1,18 @@
+PASS actual account signup response 200
+VISIBILITY {"value":"public","options":[["public",false,"Public — anyone with the link"],["unlisted",true,"Unlisted — not available yet"],["invite",true,"Invite-only — not available yet"]],"note":"Only public link access is supported. Private and unlisted access are not enforced."}
+PASS restricted visibility choices unavailable and explicit public link label
+PASS actual local metadata and static cover explicit review
+PASS Logo local explicit honest controls
+PASS Logo all 4 distinct bounded PNG styles, visible nonempty logo
+PASS Overlay local explicit honest controls
+PASS Overlay all 5 distinct bounded PNG styles, visible nonempty camera-safe center
+PASS explicit wizard apply changed both draft previews
+actual created stream public fields {"status":"ready","privacy":"public","hasThumb":true}
+PASS actual joined host with streamCreate and no broadcast
+PASS actual wizard assets entered host room and exact storage readback
+PASS actual studio asset failure retains original selection
+PASS actual retry stores and applies new static logo
+PASS closing designer during actual delayed asset upload preserves stage overlay
+PASS actual overlay successfully applied and exact storage readback
+PASS no page errors
+COMPLETE 15 errors []

@@ -5447,12 +5447,18 @@ function acctBoot(...args) { return account.acctBoot(...args); }
 function savedBrandImgs() { return store.get('brandImgs', {}); }
 async function uploadBrandAssets(brand) {
   if (!brand || S.host !== S.id) return;
-  const patch = {};
+  const scope=captureBrandScope();
   for (const k of ['bgImage', 'overlay', 'logo']) {
-    const id = brand[k];
-    if (typeof id === 'string' && id.startsWith('local-')) { const data = S.assets.get(id)?.data || savedBrandImgs()[k]; if (data) patch[k] = await storeAsset(data).catch(() => ''); }
+    if (!brandScopeCurrent(scope)) return;
+    const id=brand[k];
+    if (typeof id !== 'string' || !id.startsWith('local-')) continue;
+    const data=S.assets.get(id)?.data || scope.priorImages[k];
+    if (!data) continue;
+    // Reuse the same captured owner/room, decoded image and precommit checks
+    // as a manual studio edit. Failed uploads leave the local draft available.
+    try { await brandDataUrl(k,data,scope); }
+    catch (err) { if (brandScopeCurrent(scope)) toast('A brand image could not be applied to this studio. Your local draft was kept; retry in Stage → Brand.',{err:true}); }
   }
-  if (Object.keys(patch).length) setStage({ brand: patch });
 }
 const brandSyncSubs = [];
 const stateSyncSubs = [];
@@ -5479,14 +5485,15 @@ function captureBrandScope() {
 function brandScopeCurrent(scope) {
   return scope.studio === S.studio && scope.id === S.id && scope.tok === S.tok && scope.accountId === (acct.user?.id || '') && scope.accountToken === acct.token && scope.accountEpoch === brandAccountEpoch && canProduce();
 }
-async function brandDataUrl(kind, data, scope = captureBrandScope()) {
+async function brandDataUrl(kind, data, scope = captureBrandScope(), verifyDesigner) {
+  verifyDesigner?.();
   if (!['bgImage', 'overlay', 'logo'].includes(kind) || !brandScopeCurrent(scope)) throw new Error('The studio or account changed. Reopen the brand editor and try again.');
   const priorAsset = scope.priorBrand[kind], priorData = scope.priorImages[kind];
   if (S.state.brand?.[kind] !== priorAsset || savedBrandImgs()[kind] !== priorData) throw new Error('The brand image changed. Reopen the editor and try again.');
   const epoch = (brandApplyEpoch.get(kind) || 0) + 1;
   brandApplyEpoch.set(kind, epoch);
   const current = () => brandScopeCurrent(scope) && brandApplyEpoch.get(kind) === epoch && S.state.brand?.[kind] === priorAsset && savedBrandImgs()[kind] === priorData;
-  const verifyCurrent = () => { if (!current()) throw new Error('The studio, account or brand image changed. Reopen the editor and try again.'); };
+  const verifyCurrent = () => { if (!current()) throw new Error('The studio, account or brand image changed. Reopen the editor and try again.'); verifyDesigner?.(); };
   // Never replace the currently referenced image surface until the new image is decoded.
   let id;
   if (scope.studio) {
@@ -9782,7 +9789,7 @@ const LOOK_KIND = { backdrop: 'bgImage', logo: 'logo', overlay: 'overlay' };
 const lookDesigner = (target) => {
   if (!isHost()) return toast('Only the host can change the brand.', { err: true });
   const scope = captureBrandScope();
-  openDesigner({ target, targets: ['backdrop', 'logo', 'overlay'], onUse: (t, data) => brandDataUrl(LOOK_KIND[t], data, scope) });
+  openDesigner({ target, targets: ['backdrop', 'logo', 'overlay'], onUse: (t, data, verify) => brandDataUrl(LOOK_KIND[t], data, scope, verify) });
 };
 $('#bgImgAiBtn')?.addEventListener('click', () => lookDesigner('backdrop'));
 $('#logoAiBtnLook')?.addEventListener('click', () => lookDesigner('logo'));
@@ -9808,9 +9815,9 @@ initPanels({
     if (!canProduce()) return toast('Only the host or producer can use the AI designer.', { err: true });
     const target = t === 'thumb' ? 'cover' : t;
     const scope = captureBrandScope();
-    openDesigner({ target, targets: ['cover', 'backdrop', 'logo', 'overlay'], onUse: (k, data) => {
+    openDesigner({ target, targets: ['cover', 'backdrop', 'logo', 'overlay'], onUse: (k, data, verify) => {
       if (k === 'cover') { const a = document.createElement('a'); a.href = data; a.download = (S.state.title || 'thumbnail').replace(/[^a-z0-9]+/gi, '-') + '.png'; a.click(); return toast('Thumbnail saved to your downloads.'); }
-      return brandDataUrl(LOOK_KIND[k], data, scope);
+      return brandDataUrl(LOOK_KIND[k], data, scope, verify);
     } });
   },
   ask: (prompt) => {
