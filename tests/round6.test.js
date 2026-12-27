@@ -9,10 +9,11 @@ const SP = process.argv[2];
   await a.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/'); await a.click('#enterStage'); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.fill('#enterName', 'Host'); await a.click('#enterGo');
   await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); const code = await a.evaluate(() => window.__gather.studio); await a.keyboard.press('Escape');
   await b.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/s/' + code); await b.waitForSelector('#enterDlg[open]'); await b.fill('#enterName', 'Guest'); await b.click('#enterGo');
-  await b.waitForFunction(() => !!window.__gather.studio, null, { timeout: 12000 });
+  await b.waitForFunction((studio) => window.__gather?.studio === studio, code, { timeout: 12000 });
   // presets: no unintended overlaps, on the grid, inside action-safe
   const audit = await G(a, async () => { const L = await import('/layout.js'); return L.PRESETS.map((p) => ({ n: p.name, c: L.collisions(L.materialize(p.els, () => Math.random().toString(36).slice(2))).length })); });
   console.log('1 presets', audit.map((x) => `${x.n}:${x.c}`).join(' '));
+  await a.locator('#deckTabScenes').click();
   await a.click('#sceneStrip .scene:has-text("Interview panel")');
   await b.waitForFunction(() => window.__gather.state.scene === 'p-interview', null, { timeout: 5000 });
   console.log('  guest sees layers:', await G(b, () => window.__gather.state.elements.map((e) => e.type).sort().join(',')));
@@ -71,7 +72,9 @@ const SP = process.argv[2];
   // 8 per-scene memory: switch away and back, then reload
   const remembered = (await el('slot', 0)).x;
   await a.click('#editToggle');
+  await a.locator('#deckTabScenes').click();
   await a.click('#sceneStrip .scene:has-text("Newsroom")'); await a.waitForTimeout(300);
+  await a.locator('#deckTabScenes').click();
   await a.click('#sceneStrip .scene:has-text("Interview panel")'); await a.waitForTimeout(400);
   console.log('8 arrangement restored after switching scenes:', Math.abs((await el('slot', 0)).x - remembered) < 1e-9);
   await a.waitForTimeout(600);

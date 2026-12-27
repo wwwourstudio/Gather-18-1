@@ -1,0 +1,13 @@
+1 presets Cinematic solo:0 Interview panel:0 Game + facecam:0 Slides + speaker:0 AI arena:0 Chat-led show:0 Newsroom:0 Live drop showcase:0 Shop + product cam:0
+  guest sees layers: ads,banner,captions,featured,logo,slot,slot,ticker
+2 drag into camera 2 blocked: true | red highlight on the blocker: true | moved from 0.037 to 0.062
+3 position on 8px grid: true
+4 Alt-drag logo onto camera → stacked: true | overlaps: true
+5 locked lower third did not move: true
+6 hide synced to guest: true
+  reset logo home: true
+7 ArrowLeft nudge = 8px: 8
+8 arrangement restored after switching scenes: true
+  after reload: scene p-interview | camera 1 where it was left: true
+9 overlaps in the edited scene: none
+errors A [] B [] A2 undefined

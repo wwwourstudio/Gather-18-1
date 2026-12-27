@@ -52,8 +52,17 @@ const SP = process.argv[2];
   // 5 remove the caller
   await a.waitForFunction(() => window.__gather.peers.size === 2, null, { timeout: 10000 });
   const cid = await c.evaluate(() => window.__gather.id);
-  await a.evaluate((id) => { const btn = document.querySelector(`#card-${id} .ct-kick`); btn.click(); btn.click(); }, cid);
-  await c.waitForFunction(() => !window.__gather.studio, null, { timeout: 10000 });
+  await a.locator('#deckTabPeople').click();
+  const callerCard = a.locator(`#card-${cid}`);
+  await callerCard.waitFor({ state: 'visible' });
+  await callerCard.hover();
+  const kick = callerCard.locator('.ct-kick');
+  await kick.click();
+  await a.waitForFunction((id) => document.querySelector(`#card-${id} .ct-kick`)?.getAttribute('aria-label') === 'Click again to remove', cid);
+  await kick.click();
+  // Removal deliberately reloads the landing screen; absent app state in transit is not proof of removal.
+  await c.waitForFunction(() => !!window.__gather && !window.__gather.studio && location.pathname === '/', null, { timeout: 10000 });
+  await c.locator('#enterStage').waitFor({ state: 'visible' });
   console.log('5 removed caller is out:', true, '| host peers:', await a.evaluate(() => window.__gather.peers.size));
   // the same browser can't walk back in through the link
   const back = await c.evaluate(async (code) => { const r = await fetch('/api/studio?action=join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studio: code, name: 'Caller again', dev: JSON.parse(localStorage.getItem('gather:dev')) }) }); return r.status; }, await a.evaluate(() => window.__gather.studio));

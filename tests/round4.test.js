@@ -47,10 +47,10 @@ const fakeSR = () => {
   // 3 a guest arrives first at a scheduled studio; the owner takes the host seat on arrival
   const b = await mk();
   await b.goto((process.env.GATHER_URL || 'http://localhost:8080') + '/s/' + code); await b.waitForSelector('#enterDlg[open]'); await b.fill('#enterName', 'Jordan Lee'); await b.click('#enterGo');
-  await b.waitForFunction(() => window.__gather.studio, null, { timeout: 8000 });
+  await b.waitForFunction((scheduledCode) => window.__gather?.studio === scheduledCode, code, { timeout: 8000 });
   console.log('3 early guest is host?', await b.evaluate(() => window.__gather.host === window.__gather.id), '| sees host-only tabs?', await b.isVisible('#liveTop'));
   await a.click('#upList .up-item .btn.primary'); await a.waitForSelector('#enterDlg[open]'); await a.click('#enterGo');
-  await a.waitForFunction(() => window.__gather.studio && window.__gather.host === window.__gather.id, null, { timeout: 10000 });
+  await a.waitForFunction((scheduledCode) => window.__gather?.studio === scheduledCode && window.__gather.host === window.__gather.id, code, { timeout: 10000 });
   await b.waitForFunction((id) => window.__gather.host === id, await a.evaluate(() => window.__gather.id), { timeout: 8000 });
   console.log('  owner joined as host; guest sees new host; title:', await b.evaluate(() => window.__gather.state.title));
   await b.waitForFunction(() => [...window.__gather.peers.values()].some((p) => p.conn === 'connected'), null, { timeout: 15000 });

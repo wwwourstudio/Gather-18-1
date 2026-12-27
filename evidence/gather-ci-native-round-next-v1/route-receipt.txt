@@ -1,0 +1,21 @@
+Scheduled owner scope
+PASS actual scheduled show created locally
+PASS genuine separately joined guest
+PASS early guest is not host
+PASS scheduled actual owner hydrated and guest observes same authoritative host
+PASS no live broadcast or runtime errors
+Caller removal scope
+PASS 1280 actual signed-in host, no live broadcast
+PASS actual waiting caller admitted
+PASS native first removal click requests confirmation
+PASS caller is truly out via hydrated landing, not transient undefined
+PASS no runtime errors after caller removal
+Scene deck scope
+PASS 1600 actual signed-in host, no live broadcast
+PASS genuine separately joined guest
+PASS Interview tile is inert while actual Run of show deck active
+PASS native Scenes clears inactive layer inert state
+PASS same Interview preset selected and guest synced
+PASS native Scenes also permits Newsroom after leaving edit mode
+PASS native Scenes returns to same Interview preset
+PASS no runtime errors
