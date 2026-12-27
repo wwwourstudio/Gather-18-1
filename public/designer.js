@@ -1,4 +1,5 @@
 import { busy, replaceKids } from './ui.js';
+import { openShowMetadataInterview } from './dojo-show-metadata.js';
 import { staticCoverBackground, COVER_STYLES } from './static-cover.js';
 import { googleConfigured, setYouTubeThumbnail } from './google.js';
 
@@ -44,7 +45,6 @@ export function createDesigner(app) {
   const sameCover=c=>$('#aidDlg').open&&localCover(AID.target)&&Object.entries(coverContext()).every(([k,v])=>v===c[k]);
   const checkCover=c=>{if(!sameCover(c))throw new Error('Cover draft or account changed. Create a new static preview.');};
   function aiImageSource() { return null; }
-  function activeWizAi() { return { prov: 'dojo', key: '', house: false }; }
   const imgToDataUrl = (src, max = 768) => new Promise((resolve) => {
     const go = (im) => { const w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(w0, h0)); const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); resolve(c.toDataURL('image/jpeg', 0.84)); };
     if (typeof src === 'string') loadImg(src).then(go).catch(() => resolve('')); else go(src);
@@ -241,37 +241,25 @@ export function createDesigner(app) {
   $('#wLogoAiBtn')?.addEventListener('click', () => wizDesigner('logo'));
   $('#wOverlayAiBtn')?.addEventListener('click', () => wizDesigner('overlay'));
 
-  async function generateWizKit(withVisuals) {
-    const { prov, key, house } = activeWizAi();
-    if (!key && !house) return toast('Dojo is not connected yet. Write the title and description manually.', { err: true });
-    const btn = withVisuals ? $('#wAiKitBtn') : $('#wAiCopyBtn');
-    busy(btn);
-    try {
-      const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'kit', provider: prov, apiKey: key, model: key ? store.get('aiModel:' + prov, '') : '', topic: $('#wTitle').value.trim() || $('#wDesc').value.trim(), streamType: wiz.streamType }) });
-      const raw = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(raw.error || `AI request failed (${res.status}).`);
-      const kit = raw.kit || raw; // the server sends { kit: { title, description, hashtags, headline, accentColor, …Prompt } }
-      kit.color = kit.color || kit.accentColor;
-      if (kit.title) $('#wTitle').value = kit.title;
-      if (kit.description) $('#wDesc').value = kit.description;
-      if (Array.isArray(kit.hashtags) && kit.hashtags.length) $('#wTags').value = kit.hashtags.join(', ');
-      if (kit.headline) { $('#wHeadline').value = kit.headline; $('#wHeadline').dataset.touched = '1'; }
-      if (normalizeHex(kit.color)) setStage({ brand: { color: normalizeHex(kit.color) } });
-      if (withVisuals) {
-        const jobs = [['cover', kit.thumbPrompt], ['logo', kit.logoPrompt], ['overlay', kit.overlayPrompt]];
-        const got = aiImageSource() ? await Promise.allSettled(jobs.map(([t, pr]) => designImage(t, pr || aidPromptFor(t)))) : [];
-        for (let i = 0; i < jobs.length; i++) {
-          const t = jobs[i][0], data = got[i]?.status === 'fulfilled' ? got[i].value : t === 'cover' ? null : await templateImage(t);
-          if (data) { AID.results[t] = [data, ...AID.results[t]].slice(0, 6); AID.pick[t] = data; await wizApply(t, data); }
-        }
-      }
-      drawThumb();
-      toast(withVisuals ? 'Your stream kit is ready: title, tags, cover, logo and overlay.' : 'Title, description and hashtags written.');
-    } catch (err) { toast(err.message || 'AI kit generation failed.', { err: true }); }
-    finally { busy(btn, false); syncWizAiBar(); }
+  // Use the local deterministic interview, never the retired model kit route.
+  function generateWizKit(withVisuals) {
+    const anchor = withVisuals ? $('#wAiKitBtn')?.closest('.wiz-ai-kit-card') : $('#wTitle')?.closest('.wiz-title-fld');
+    openShowMetadataInterview({
+      anchor, getFormat: () => wiz.streamType || 'live', wholeKit: withVisuals,
+      onApplied: () => { drawThumb(); thumbState(); syncWizAiBar(); toast('Local metadata applied after your review.'); },
+      onVisualReview: () => wizDesigner('cover'),
+    });
   }
-  $('#wAiCopyBtn')?.addEventListener('click', () => generateWizKit(false));
-  $('#wAiKitBtn')?.addEventListener('click', () => generateWizKit(true));
+  const copyButton = $('#wAiCopyBtn'), kitButton = $('#wAiKitBtn');
+  if (copyButton?.lastChild?.nodeType === Node.TEXT_NODE) copyButton.lastChild.textContent = 'Prepare copy';
+  if (kitButton?.lastChild?.nodeType === Node.TEXT_NODE) kitButton.lastChild.textContent = 'Prepare show kit';
+  const kitCard = kitButton?.closest('.wiz-ai-kit-card');
+  const kitTitle = kitCard?.querySelector('.wiz-ak-copy b'), kitHelp = kitCard?.querySelector('.wiz-ak-copy small');
+  if (kitTitle) kitTitle.textContent = 'Show kit · local preparation';
+  if (kitHelp) kitHelp.textContent = 'Review locally formatted title, tags and description, then review visual assets separately.';
+  copyButton?.addEventListener('click', () => generateWizKit(false));
+  kitButton?.addEventListener('click', () => generateWizKit(true));
+  $('#wizDlg')?.addEventListener('close', () => $('#dojo-local-show-interview')?.remove());
   $('#wLogoPick')?.addEventListener('click', () => $('#wLogoFile').click());
   $('#wLogoFile')?.addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
