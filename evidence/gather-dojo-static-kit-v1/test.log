@@ -1,0 +1,273 @@
+PASS interview requests layout
+PASS interview requests palette
+PASS interview requests channel
+PASS interview requests tone
+PASS interview requests typeface
+PASS interview requests format
+PASS interview requests webcamSafe
+PASS interview requests captionSafe
+PASS interview requests transparency
+PASS interview requests items
+PASS interview requests alertText
+PASS confirmed brief from explicit answers
+PASS unsupported video requests clarification
+PASS unsupported custom palette requests exact supported choice
+PASS invalid webcam rectangle rejected for correction
+PASS untrusted free-form field blocked
+PASS missing alert text requests clarification
+PASS unsafe bottom caption collision produces no kit preview
+PASS preview has no permission or side effect
+PASS missing explicit approval refuses
+PASS correct exact approval returns asset hashes only
+PASS changed title invalidates approval
+PASS changed revision invalidates approval
+PASS literal title XML escaped
+PASS control chars rejected
+PASS actual manual transparent baseline intentionally empty
+PASS actual manual backdrop opaque
+PASS complete matching kit field-notes-1280x720
+PASS actual raster dimensions field-notes-1280x720/overlay
+PASS actual alpha field-notes-1280x720/overlay
+PASS actual Gather-format data URL budget field-notes-1280x720/overlay
+PASS actual encoded alpha field-notes-1280x720/overlay
+PASS actual headline fits checked plaque field-notes-1280x720/overlay
+PASS actual raster dimensions field-notes-1280x720/backdrop
+PASS actual alpha field-notes-1280x720/backdrop
+PASS actual Gather-format data URL budget field-notes-1280x720/backdrop
+PASS actual encoded alpha field-notes-1280x720/backdrop
+PASS actual quiet central backdrop field-notes-1280x720
+PASS actual raster dimensions field-notes-1280x720/logo
+PASS actual alpha field-notes-1280x720/logo
+PASS actual Gather-format data URL budget field-notes-1280x720/logo
+PASS actual encoded alpha field-notes-1280x720/logo
+PASS actual logo monogram bbox and contrast field-notes-1280x720
+PASS actual raster dimensions field-notes-1280x720/alert
+PASS actual alpha field-notes-1280x720/alert
+PASS actual Gather-format data URL budget field-notes-1280x720/alert
+PASS actual encoded alpha field-notes-1280x720/alert
+PASS actual headline fits checked plaque field-notes-1280x720/alert
+PASS frozen note selection field-notes-1280x720/layout-draft
+PASS frozen note selection field-notes-1280x720/theme-draft
+PASS frozen note selection field-notes-1280x720/title-draft
+PASS frozen note selection field-notes-1280x720/safe-area-draft
+PASS frozen note selection field-notes-1280x720/unused-publish
+PASS complete scoped Dojo summary field-notes-1280x720
+PASS complete matching kit field-notes-1920x1080
+PASS actual raster dimensions field-notes-1920x1080/overlay
+PASS actual alpha field-notes-1920x1080/overlay
+PASS actual Gather-format data URL budget field-notes-1920x1080/overlay
+PASS actual encoded alpha field-notes-1920x1080/overlay
+PASS actual headline fits checked plaque field-notes-1920x1080/overlay
+PASS actual raster dimensions field-notes-1920x1080/backdrop
+PASS actual alpha field-notes-1920x1080/backdrop
+PASS actual Gather-format data URL budget field-notes-1920x1080/backdrop
+PASS actual encoded alpha field-notes-1920x1080/backdrop
+PASS actual quiet central backdrop field-notes-1920x1080
+PASS actual raster dimensions field-notes-1920x1080/logo
+PASS actual alpha field-notes-1920x1080/logo
+PASS actual Gather-format data URL budget field-notes-1920x1080/logo
+PASS actual encoded alpha field-notes-1920x1080/logo
+PASS actual logo monogram bbox and contrast field-notes-1920x1080
+PASS actual raster dimensions field-notes-1920x1080/alert
+PASS actual alpha field-notes-1920x1080/alert
+PASS actual Gather-format data URL budget field-notes-1920x1080/alert
+PASS actual encoded alpha field-notes-1920x1080/alert
+PASS actual headline fits checked plaque field-notes-1920x1080/alert
+PASS frozen note selection field-notes-1920x1080/layout-draft
+PASS frozen note selection field-notes-1920x1080/theme-draft
+PASS frozen note selection field-notes-1920x1080/title-draft
+PASS frozen note selection field-notes-1920x1080/safe-area-draft
+PASS frozen note selection field-notes-1920x1080/unused-publish
+PASS complete scoped Dojo summary field-notes-1920x1080
+PASS complete matching kit field-notes-720x1280
+PASS actual raster dimensions field-notes-720x1280/overlay
+PASS actual alpha field-notes-720x1280/overlay
+PASS actual Gather-format data URL budget field-notes-720x1280/overlay
+PASS actual encoded alpha field-notes-720x1280/overlay
+PASS actual headline fits checked plaque field-notes-720x1280/overlay
+PASS actual raster dimensions field-notes-720x1280/backdrop
+PASS actual alpha field-notes-720x1280/backdrop
+PASS actual Gather-format data URL budget field-notes-720x1280/backdrop
+PASS actual encoded alpha field-notes-720x1280/backdrop
+PASS actual quiet central backdrop field-notes-720x1280
+PASS actual raster dimensions field-notes-720x1280/logo
+PASS actual alpha field-notes-720x1280/logo
+PASS actual Gather-format data URL budget field-notes-720x1280/logo
+PASS actual encoded alpha field-notes-720x1280/logo
+PASS actual logo monogram bbox and contrast field-notes-720x1280
+PASS actual raster dimensions field-notes-720x1280/alert
+PASS actual alpha field-notes-720x1280/alert
+PASS actual Gather-format data URL budget field-notes-720x1280/alert
+PASS actual encoded alpha field-notes-720x1280/alert
+PASS actual headline fits checked plaque field-notes-720x1280/alert
+PASS frozen note selection field-notes-720x1280/layout-draft
+PASS frozen note selection field-notes-720x1280/theme-draft
+PASS frozen note selection field-notes-720x1280/title-draft
+PASS frozen note selection field-notes-720x1280/safe-area-draft
+PASS frozen note selection field-notes-720x1280/unused-publish
+PASS complete scoped Dojo summary field-notes-720x1280
+PASS complete matching kit maker-session-1280x720
+PASS actual raster dimensions maker-session-1280x720/overlay
+PASS actual alpha maker-session-1280x720/overlay
+PASS actual Gather-format data URL budget maker-session-1280x720/overlay
+PASS actual encoded alpha maker-session-1280x720/overlay
+PASS actual headline fits checked plaque maker-session-1280x720/overlay
+PASS actual raster dimensions maker-session-1280x720/backdrop
+PASS actual alpha maker-session-1280x720/backdrop
+PASS actual Gather-format data URL budget maker-session-1280x720/backdrop
+PASS actual encoded alpha maker-session-1280x720/backdrop
+PASS actual quiet central backdrop maker-session-1280x720
+PASS actual raster dimensions maker-session-1280x720/logo
+PASS actual alpha maker-session-1280x720/logo
+PASS actual Gather-format data URL budget maker-session-1280x720/logo
+PASS actual encoded alpha maker-session-1280x720/logo
+PASS actual logo monogram bbox and contrast maker-session-1280x720
+PASS actual raster dimensions maker-session-1280x720/alert
+PASS actual alpha maker-session-1280x720/alert
+PASS actual Gather-format data URL budget maker-session-1280x720/alert
+PASS actual encoded alpha maker-session-1280x720/alert
+PASS actual headline fits checked plaque maker-session-1280x720/alert
+PASS frozen note selection maker-session-1280x720/layout-draft
+PASS frozen note selection maker-session-1280x720/theme-draft
+PASS frozen note selection maker-session-1280x720/title-draft
+PASS frozen note selection maker-session-1280x720/safe-area-draft
+PASS frozen note selection maker-session-1280x720/unused-publish
+PASS complete scoped Dojo summary maker-session-1280x720
+PASS complete matching kit maker-session-1920x1080
+PASS actual raster dimensions maker-session-1920x1080/overlay
+PASS actual alpha maker-session-1920x1080/overlay
+PASS actual Gather-format data URL budget maker-session-1920x1080/overlay
+PASS actual encoded alpha maker-session-1920x1080/overlay
+PASS actual headline fits checked plaque maker-session-1920x1080/overlay
+PASS actual raster dimensions maker-session-1920x1080/backdrop
+PASS actual alpha maker-session-1920x1080/backdrop
+PASS actual Gather-format data URL budget maker-session-1920x1080/backdrop
+PASS actual encoded alpha maker-session-1920x1080/backdrop
+PASS actual quiet central backdrop maker-session-1920x1080
+PASS actual raster dimensions maker-session-1920x1080/logo
+PASS actual alpha maker-session-1920x1080/logo
+PASS actual Gather-format data URL budget maker-session-1920x1080/logo
+PASS actual encoded alpha maker-session-1920x1080/logo
+PASS actual logo monogram bbox and contrast maker-session-1920x1080
+PASS actual raster dimensions maker-session-1920x1080/alert
+PASS actual alpha maker-session-1920x1080/alert
+PASS actual Gather-format data URL budget maker-session-1920x1080/alert
+PASS actual encoded alpha maker-session-1920x1080/alert
+PASS actual headline fits checked plaque maker-session-1920x1080/alert
+PASS frozen note selection maker-session-1920x1080/layout-draft
+PASS frozen note selection maker-session-1920x1080/theme-draft
+PASS frozen note selection maker-session-1920x1080/title-draft
+PASS frozen note selection maker-session-1920x1080/safe-area-draft
+PASS frozen note selection maker-session-1920x1080/unused-publish
+PASS complete scoped Dojo summary maker-session-1920x1080
+PASS complete matching kit maker-session-720x1280
+PASS actual raster dimensions maker-session-720x1280/overlay
+PASS actual alpha maker-session-720x1280/overlay
+PASS actual Gather-format data URL budget maker-session-720x1280/overlay
+PASS actual encoded alpha maker-session-720x1280/overlay
+PASS actual headline fits checked plaque maker-session-720x1280/overlay
+PASS actual raster dimensions maker-session-720x1280/backdrop
+PASS actual alpha maker-session-720x1280/backdrop
+PASS actual Gather-format data URL budget maker-session-720x1280/backdrop
+PASS actual encoded alpha maker-session-720x1280/backdrop
+PASS actual quiet central backdrop maker-session-720x1280
+PASS actual raster dimensions maker-session-720x1280/logo
+PASS actual alpha maker-session-720x1280/logo
+PASS actual Gather-format data URL budget maker-session-720x1280/logo
+PASS actual encoded alpha maker-session-720x1280/logo
+PASS actual logo monogram bbox and contrast maker-session-720x1280
+PASS actual raster dimensions maker-session-720x1280/alert
+PASS actual alpha maker-session-720x1280/alert
+PASS actual Gather-format data URL budget maker-session-720x1280/alert
+PASS actual encoded alpha maker-session-720x1280/alert
+PASS actual headline fits checked plaque maker-session-720x1280/alert
+PASS frozen note selection maker-session-720x1280/layout-draft
+PASS frozen note selection maker-session-720x1280/theme-draft
+PASS frozen note selection maker-session-720x1280/title-draft
+PASS frozen note selection maker-session-720x1280/safe-area-draft
+PASS frozen note selection maker-session-720x1280/unused-publish
+PASS complete scoped Dojo summary maker-session-720x1280
+PASS complete matching kit open-table-1280x720
+PASS actual raster dimensions open-table-1280x720/overlay
+PASS actual alpha open-table-1280x720/overlay
+PASS actual Gather-format data URL budget open-table-1280x720/overlay
+PASS actual encoded alpha open-table-1280x720/overlay
+PASS actual headline fits checked plaque open-table-1280x720/overlay
+PASS actual raster dimensions open-table-1280x720/backdrop
+PASS actual alpha open-table-1280x720/backdrop
+PASS actual Gather-format data URL budget open-table-1280x720/backdrop
+PASS actual encoded alpha open-table-1280x720/backdrop
+PASS actual quiet central backdrop open-table-1280x720
+PASS actual raster dimensions open-table-1280x720/logo
+PASS actual alpha open-table-1280x720/logo
+PASS actual Gather-format data URL budget open-table-1280x720/logo
+PASS actual encoded alpha open-table-1280x720/logo
+PASS actual logo monogram bbox and contrast open-table-1280x720
+PASS actual raster dimensions open-table-1280x720/alert
+PASS actual alpha open-table-1280x720/alert
+PASS actual Gather-format data URL budget open-table-1280x720/alert
+PASS actual encoded alpha open-table-1280x720/alert
+PASS actual headline fits checked plaque open-table-1280x720/alert
+PASS frozen note selection open-table-1280x720/layout-draft
+PASS frozen note selection open-table-1280x720/theme-draft
+PASS frozen note selection open-table-1280x720/title-draft
+PASS frozen note selection open-table-1280x720/safe-area-draft
+PASS frozen note selection open-table-1280x720/unused-publish
+PASS complete scoped Dojo summary open-table-1280x720
+PASS complete matching kit open-table-1920x1080
+PASS actual raster dimensions open-table-1920x1080/overlay
+PASS actual alpha open-table-1920x1080/overlay
+PASS actual Gather-format data URL budget open-table-1920x1080/overlay
+PASS actual encoded alpha open-table-1920x1080/overlay
+PASS actual headline fits checked plaque open-table-1920x1080/overlay
+PASS actual raster dimensions open-table-1920x1080/backdrop
+PASS actual alpha open-table-1920x1080/backdrop
+PASS actual Gather-format data URL budget open-table-1920x1080/backdrop
+PASS actual encoded alpha open-table-1920x1080/backdrop
+PASS actual quiet central backdrop open-table-1920x1080
+PASS actual raster dimensions open-table-1920x1080/logo
+PASS actual alpha open-table-1920x1080/logo
+PASS actual Gather-format data URL budget open-table-1920x1080/logo
+PASS actual encoded alpha open-table-1920x1080/logo
+PASS actual logo monogram bbox and contrast open-table-1920x1080
+PASS actual raster dimensions open-table-1920x1080/alert
+PASS actual alpha open-table-1920x1080/alert
+PASS actual Gather-format data URL budget open-table-1920x1080/alert
+PASS actual encoded alpha open-table-1920x1080/alert
+PASS actual headline fits checked plaque open-table-1920x1080/alert
+PASS frozen note selection open-table-1920x1080/layout-draft
+PASS frozen note selection open-table-1920x1080/theme-draft
+PASS frozen note selection open-table-1920x1080/title-draft
+PASS frozen note selection open-table-1920x1080/safe-area-draft
+PASS frozen note selection open-table-1920x1080/unused-publish
+PASS complete scoped Dojo summary open-table-1920x1080
+PASS complete matching kit open-table-720x1280
+PASS actual raster dimensions open-table-720x1280/overlay
+PASS actual alpha open-table-720x1280/overlay
+PASS actual Gather-format data URL budget open-table-720x1280/overlay
+PASS actual encoded alpha open-table-720x1280/overlay
+PASS actual headline fits checked plaque open-table-720x1280/overlay
+PASS actual raster dimensions open-table-720x1280/backdrop
+PASS actual alpha open-table-720x1280/backdrop
+PASS actual Gather-format data URL budget open-table-720x1280/backdrop
+PASS actual encoded alpha open-table-720x1280/backdrop
+PASS actual quiet central backdrop open-table-720x1280
+PASS actual raster dimensions open-table-720x1280/logo
+PASS actual alpha open-table-720x1280/logo
+PASS actual Gather-format data URL budget open-table-720x1280/logo
+PASS actual encoded alpha open-table-720x1280/logo
+PASS actual logo monogram bbox and contrast open-table-720x1280
+PASS actual raster dimensions open-table-720x1280/alert
+PASS actual alpha open-table-720x1280/alert
+PASS actual Gather-format data URL budget open-table-720x1280/alert
+PASS actual encoded alpha open-table-720x1280/alert
+PASS actual headline fits checked plaque open-table-720x1280/alert
+PASS frozen note selection open-table-720x1280/layout-draft
+PASS frozen note selection open-table-720x1280/theme-draft
+PASS frozen note selection open-table-720x1280/title-draft
+PASS frozen note selection open-table-720x1280/safe-area-draft
+PASS frozen note selection open-table-720x1280/unused-publish
+PASS complete scoped Dojo summary open-table-720x1280
+PASS no site worker instance or production grant
+PASS no network or page errors during actual render
+PASS total 272 actual checks, 9 matching kits, 36 actual PNG renders
