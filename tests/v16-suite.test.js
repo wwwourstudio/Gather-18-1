@@ -4,6 +4,7 @@
 // 3. Viewer Retention & Commerce: Unified XP Balance + Host-Configurable Custom XP Rewards
 // 4. Cross-App Polish: Instant SSE Chat Fallback + Light Mode Contrast Audit on Studio & Watch
 const { chromium } = require('playwright');
+const { grantProducerThroughCrew } = require('./studio-producer-fixture.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -42,7 +43,9 @@ async function testApiContracts() {
 
   const prodJoin = await api('join', { studio: code, dev: 'b'.repeat(24), name: 'Producer Pat', producer: true });
   assert.equal(prodJoin.status, 200);
-  check('producer join sets producer flag & role', prodJoin.body.producer === true && prodJoin.body.state?.roles?.[prodJoin.body.id] === 'producer', JSON.stringify(prodJoin.body));
+  check('self-request does not grant producer role', prodJoin.body.producer !== true && prodJoin.body.state?.roles?.[prodJoin.body.id] !== 'producer');
+  const grant=await api('send',{...hostCreds,ops:[{type:'state',state:{roles:{[prodJoin.body.id]:'producer'}}}]});
+  check('host grant sets requested producer role',grant.status===200&&grant.body?.results?.some(x=>x.type==='state'&&x.state?.roles?.[prodJoin.body.id]==='producer'));
 
   // Producer stays off-camera by default
   const st0 = await api('send', { ...hostCreds, ops: [{ type: 'state', state: { stage: [hostJoin.body.id] } }] });
@@ -273,6 +276,7 @@ async function testBrowserE2E() {
     await prodPage.check('#enterProducerChk');
     await prodPage.click('#enterGo');
     await prodPage.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 });
+    await grantProducerThroughCrew(hostPage,prodPage);
     await prodPage.waitForTimeout(800);
 
     const prodState = await prodPage.evaluate(() => ({
@@ -292,7 +296,7 @@ async function testBrowserE2E() {
     await prodCtx.close();
 
     // 5. Custom XP Rewards Config in Studio -> Watch Page + SSE Chat Fallback + Light Mode
-    await hostPage.click('[data-tab="show"]');
+    await hostPage.locator('#studioMoreViews').selectOption('audience');
     await hostPage.click('#audSeg [data-aud="viewers"]');
     await hostPage.fill('#wpRewIcon', '🌟');
     await hostPage.fill('#wpRewLabel', 'Gold Shoutout');

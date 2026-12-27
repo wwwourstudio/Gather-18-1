@@ -6,6 +6,7 @@
 // - E2E: Watch Bag coupon entry & auto-best-deal preview (clicking #wDealsBar chip applies coupon, manual code overrides if better)
 // - E2E: Light mode + mobile 390px sanity on new V18 elements
 const { chromium } = require('playwright');
+const { grantProducerThroughCrew } = require('./studio-producer-fixture.cjs');
 const fs = require('node:fs');
 
 const BASE = process.env.GATHER_URL || 'http://localhost:8090';
@@ -41,6 +42,9 @@ async function api(action, body = {}) {
     const guestCreds = { studio: code, id: guest.json.id, tok: guest.json.tok };
     const prod = await api('join', { studio: code, dev: '3'.repeat(24), name: 'V18 Producer', producer: true });
     const prodCreds = { studio: code, id: prod.json.id, tok: prod.json.tok };
+    check('self-request does not grant producer role',prod.json.producer!==true&&prod.json.state?.roles?.[prod.json.id]!=='producer');
+    const grant=await api('send',{...hostCreds,ops:[{type:'state',state:{roles:{[prod.json.id]:'producer'}}}]});
+    check('host grant sets requested producer role',grant.ok&&grant.json.results?.some(x=>x.type==='state'&&x.state?.roles?.[prod.json.id]==='producer'));
 
     const gAn = await api('showAnalytics', guestCreds);
     const hAn = await api('showAnalytics', hostCreds);
@@ -112,6 +116,7 @@ async function api(action, body = {}) {
     await prodPage.check('#enterProducerChk');
     await prodPage.click('#enterGo');
     await prodPage.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 });
+    await grantProducerThroughCrew(hostPage,prodPage);
     if (await prodPage.getAttribute('#deckToggle', 'aria-expanded') === 'false') {
       await prodPage.click('#deckToggle');
       await prodPage.waitForTimeout(200);

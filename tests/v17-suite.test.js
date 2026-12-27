@@ -7,6 +7,7 @@
 // - E2E: Watch #wLangSel includes Chinese (中文) and persists language selection
 // - E2E: Light mode & mobile viewport (390x844) sanity on Studio & Watch
 const { chromium } = require('playwright');
+const { grantProducerThroughCrew } = require('./studio-producer-fixture.cjs');
 const fs = require('node:fs');
 
 const BASE = process.env.GATHER_URL || 'http://localhost:8090';
@@ -49,6 +50,9 @@ async function setState(creds, statePatch) {
     const guestCreds = { studio: code, id: guest.json.id, tok: guest.json.tok };
     const prod = await api('join', { studio: code, name: 'V17 Producer', dev: '3'.repeat(24), producer: true });
     const prodCreds = { studio: code, id: prod.json.id, tok: prod.json.tok };
+    check('self-request does not grant producer role',prod.json.producer!==true&&prod.json.state?.roles?.[prod.json.id]!=='producer');
+    const grant=await api('send',{...hostCreds,ops:[{type:'state',state:{roles:{[prod.json.id]:'producer'}}}]});
+    check('host grant sets requested producer role',grant.ok&&grant.json.results?.some(x=>x.type==='state'&&x.state?.roles?.[prod.json.id]==='producer'));
 
     // 1. shopSales authorization
     const guestSales = await api('shopSales', guestCreds);
@@ -186,6 +190,7 @@ async function setState(creds, statePatch) {
     await prodPage.check('#enterProducerChk');
     await prodPage.click('#enterGo');
     await prodPage.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 });
+    await grantProducerThroughCrew(hostPage,prodPage);
     if (await prodPage.getAttribute('#deckToggle', 'aria-expanded') === 'false') {
       await prodPage.click('#deckToggle');
       await prodPage.waitForTimeout(200);
