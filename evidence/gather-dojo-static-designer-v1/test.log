@@ -1,0 +1,68 @@
+PASS baseline disabled AI and manual available
+PASS baseline manual original SVG raster appears
+PASS 320: existing controls and explicit fixed brief
+PASS 320: preview not applied; prompt unchanged
+PASS 320: actual overlay raster alpha and budget
+PASS 320: explicit approval exactly one local apply
+PASS 320: actual backdrop JPEG budget
+PASS 320: changed revision refuses before local apply
+PASS 320: changed prompt refuses stale preview
+PASS 320: explicit backdrop approval exactly one local apply
+PASS 320: changed owner rejects old approved pick
+PASS 320: in-flight target switch does not apply or replace other target
+PASS 320: unsupported logo remains disabled/manual
+PASS 320: host receives only typed target/approval no prompt
+PASS 320: no external requests or JS errors
+PASS 390: existing controls and explicit fixed brief
+PASS 390: preview not applied; prompt unchanged
+PASS 390: actual overlay raster alpha and budget
+PASS 390: explicit approval exactly one local apply
+PASS 390: actual backdrop JPEG budget
+PASS 390: changed revision refuses before local apply
+PASS 390: changed prompt refuses stale preview
+PASS 390: explicit backdrop approval exactly one local apply
+PASS 390: changed owner rejects old approved pick
+PASS 390: in-flight target switch does not apply or replace other target
+PASS 390: unsupported logo remains disabled/manual
+PASS 390: host receives only typed target/approval no prompt
+PASS 390: no external requests or JS errors
+PASS 768: existing controls and explicit fixed brief
+PASS 768: preview not applied; prompt unchanged
+PASS 768: actual overlay raster alpha and budget
+PASS 768: explicit approval exactly one local apply
+PASS 768: actual backdrop JPEG budget
+PASS 768: changed revision refuses before local apply
+PASS 768: changed prompt refuses stale preview
+PASS 768: explicit backdrop approval exactly one local apply
+PASS 768: changed owner rejects old approved pick
+PASS 768: in-flight target switch does not apply or replace other target
+PASS 768: unsupported logo remains disabled/manual
+PASS 768: host receives only typed target/approval no prompt
+PASS 768: no external requests or JS errors
+PASS 1280: existing controls and explicit fixed brief
+PASS 1280: preview not applied; prompt unchanged
+PASS 1280: actual overlay raster alpha and budget
+PASS 1280: explicit approval exactly one local apply
+PASS 1280: actual backdrop JPEG budget
+PASS 1280: changed revision refuses before local apply
+PASS 1280: changed prompt refuses stale preview
+PASS 1280: explicit backdrop approval exactly one local apply
+PASS 1280: changed owner rejects old approved pick
+PASS 1280: in-flight target switch does not apply or replace other target
+PASS 1280: unsupported logo remains disabled/manual
+PASS 1280: host receives only typed target/approval no prompt
+PASS 1280: no external requests or JS errors
+PASS 1920: existing controls and explicit fixed brief
+PASS 1920: preview not applied; prompt unchanged
+PASS 1920: actual overlay raster alpha and budget
+PASS 1920: explicit approval exactly one local apply
+PASS 1920: actual backdrop JPEG budget
+PASS 1920: changed revision refuses before local apply
+PASS 1920: changed prompt refuses stale preview
+PASS 1920: explicit backdrop approval exactly one local apply
+PASS 1920: changed owner rejects old approved pick
+PASS 1920: in-flight target switch does not apply or replace other target
+PASS 1920: unsupported logo remains disabled/manual
+PASS 1920: host receives only typed target/approval no prompt
+PASS 1920: no external requests or JS errors
+{"checks":67,"baseSha":"f94ab6a99983aa904b001c6d5155368c516d1480e0e9251b95ccbae3746863fb","candidateSha":"819ee1df88fc2a357e16246878c1fb0e21ab3c2e7695cb0dff59d566e27a4e5f","productionAuthorized":false}
