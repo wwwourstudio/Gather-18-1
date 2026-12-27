@@ -1,4 +1,5 @@
 import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
+import { isViewerQuality, viewerVideoProfile, applyViewerQuality } from './viewer-quality.mjs';
 
 // The audience side of the studio: the public watch page settings, bounties, card payments (Stripe Connect),
 // the live shop, polls and predictions, the play-with-me queue, custom emotes, voice questions and where
@@ -38,18 +39,8 @@ export function createAudience(app) {
    * captured and sent at 60 fps and frames win over resolution; a camera-only show stays at 30 and sharp.
    * `q` is the quality a viewer picked on their player (720 / 480 / 360).
    */
-  function videoProfile(q) {
-    const game = gameSourceActive();
-    const scale = { 720: 1, 480: 1.5, 360: 2 }[q] || 1;
-    return {
-      game,
-      captureFps: game ? 60 : 30,
-      contentHint: game ? 'motion' : 'detail',
-      maxFramerate: game ? 60 : 30,
-      maxBitrate: Math.round((game ? 4_000_000 : 2_500_000) / scale / scale),
-      scaleResolutionDownBy: scale,
-      degradationPreference: game ? 'maintain-framerate' : 'maintain-resolution',
-    };
+  function videoProfile(q = 'auto') {
+    return viewerVideoProfile({ game: gameSourceActive(), sourceHeight: canvas.height, quality: typeof q === 'number' ? String(q) : q });
   }
   window.__gatherVideoProfile = videoProfile; // the tests read the same answer the senders are given
   function programTracks() {
@@ -128,30 +119,27 @@ export function createAudience(app) {
     const v = VIEW.get(vid);
     if (!v || !d) return;
     // A viewer picked a quality on their player: scale only their stream.
-    if (d.quality) { v.q = d.quality; for (const s of v.pc.getSenders()) if (s.track?.kind === 'video') tuneViewerSender(s, v.q); return; }
-    try { if (d.sdp) await v.pc.setRemoteDescription(d.sdp.type === 'answer' ? { type: 'answer', sdp: fastStart(d.sdp.sdp) } : d.sdp); else if (d.candidate) await v.pc.addIceCandidate(d.candidate).catch(() => {}); }
+    if (Object.hasOwn(d, 'quality')) {
+      if (!isViewerQuality(d.quality)) return;
+      v.q = d.quality;
+      for (const sender of v.pc.getSenders()) if (sender.track?.kind === 'video') tuneViewerSender(sender, v.q);
+      return;
+    }
+    try {
+      if (d.sdp) {
+        await v.pc.setRemoteDescription(d.sdp.type === 'answer' ? { type: 'answer', sdp: fastStart(d.sdp.sdp) } : d.sdp);
+        // A sender may not expose encodings until negotiation completes.
+        if (d.sdp.type === 'answer') for (const sender of v.pc.getSenders()) if (sender.track?.kind === 'video') tuneViewerSender(sender, v.q);
+      } else if (d.candidate) await v.pc.addIceCandidate(d.candidate).catch(() => {});
+    }
     catch (e) { console.warn('viewer signal', e); }
   }
   /**
    * Viewer encoding: 2.5 Mbps at 30 fps; with a game source 60 fps (4 Mbps), keeping motion smooth over sharpness.
    * A game source is a shared game window, a capture card or a cloud-gaming tab (app.js gameSourceActive).
    */
-  function tuneViewerSender(sender, q) {
-    const prof = videoProfile(q);
-    try {
-      const p = sender.getParameters();
-      if (Array.isArray(p.encodings) && p.encodings.length > 1) {
-        p.encodings = p.encodings.map((enc) => {
-          if (enc.rid === 'l') return { ...enc, maxBitrate: 250_000, scaleResolutionDownBy: 4, active: !q || q === '360' || q === 'auto' };
-          if (enc.rid === 'm') return { ...enc, maxBitrate: 900_000, scaleResolutionDownBy: 2, active: !q || q === '720' || q === 'auto' };
-          return { ...enc, maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy, active: !q || q === '1080' || q === 'auto' };
-        });
-      } else {
-        p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: prof.maxBitrate, maxFramerate: prof.maxFramerate, scaleResolutionDownBy: prof.scaleResolutionDownBy }];
-      }
-      p.degradationPreference = prof.degradationPreference; // short of bandwidth: drop frames, never blur
-      sender.setParameters(p).catch(() => {});
-    } catch {}
+  function tuneViewerSender(sender, q = 'auto') {
+    return applyViewerQuality(sender, { game: gameSourceActive(), sourceHeight: canvas.height, quality: q });
   }
   // Game mode on or off: hand every direct viewer the program at the new frame rate.
   setInterval(() => {
