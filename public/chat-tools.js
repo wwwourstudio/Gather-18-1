@@ -135,9 +135,15 @@ export function initChatTools({ navigate, canProduce }) {
       const g=++generation; origin=$('.rail-btn[data-tab="chat"]');
       navigate('show:watch');
       const target=panelFor('show'); if(g!==generation||!canProduce()||!target||target.hidden)return;
-      addBack(target); const qrControl=$('#wpCard',target);
-      const details=qrControl?.closest('details'); if(details)details.open=true;
-      focus(qrControl&&!qrControl.disabled?qrControl:$('.panel-head h2',target));
+      addBack(target);
+      // First-visit disclosure focus runs when the Audience panel becomes visible.
+      // Wait until that pass settles, then focus the requested existing QR tool.
+      requestAnimationFrame(()=>{
+        if(g!==generation||!canProduce()||target.hidden)return;
+        const qrControl=$('#wpCard',target), details=qrControl?.closest('details');
+        if(details&&!details.hidden)details.open=true;
+        focus(qrControl&&!qrControl.disabled?qrControl:$('.panel-head h2',target));
+      });
     });
     links.append(qr);
     nav.append(links); shopBody.prepend(nav);

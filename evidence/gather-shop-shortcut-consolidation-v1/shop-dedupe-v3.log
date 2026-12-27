@@ -1,0 +1,63 @@
+PASS 390 actual fixture account signup
+PASS 390 real fixture owner joined, no broadcast
+PASS 390 one canonical section selector visible
+PASS 390 duplicate shop-items hidden only with canonical target
+PASS 390 canonical shop-items opens original details
+PASS 390 duplicate shop-sales hidden only with canonical target
+PASS 390 canonical shop-sales opens original details
+PASS 390 duplicate shop-orders hidden only with canonical target
+PASS 390 canonical shop-orders opens original details
+PASS 390 duplicate shop-promos hidden only with canonical target
+PASS 390 canonical shop-promos opens original details
+PASS 390 duplicate shop-shopify hidden only with canonical target
+PASS 390 canonical shop-shopify opens original details
+PASS 390 search hides replacement and restores older shortcuts
+PASS 390 old fallback clears only finder, opens catalogue
+PASS 390 unsaved product draft preserved
+PASS 390 distinct Watch link / QR still visible
+QR-STATE {
+  disabled: false,
+  visible: 1,
+  detail: true,
+  hidden: undefined,
+  selected: 'true',
+  url: '/s/gather-bae4edb396df'
+}
+PASS 390 distinct QR opens actual Audience watch panel, not external URL
+PASS 390 Shop still navigable after QR
+MEASURE 390 host shop {"bodyHeight":284,"scroll":1508,"overflow":0,"clipped":0,"visible":32,"cards":10,"sections":10}
+PASS 390 real fixture guest has chat only
+MEASURE 390 guest chat {"bodyHeight":189,"scroll":189,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 390 no page exceptions or blocked media/payment/AI requests
+PASS 1280 actual fixture account signup
+PASS 1280 real fixture owner joined, no broadcast
+PASS 1280 one canonical section selector visible
+PASS 1280 duplicate shop-items hidden only with canonical target
+PASS 1280 canonical shop-items opens original details
+PASS 1280 duplicate shop-sales hidden only with canonical target
+PASS 1280 canonical shop-sales opens original details
+PASS 1280 duplicate shop-orders hidden only with canonical target
+PASS 1280 canonical shop-orders opens original details
+PASS 1280 duplicate shop-promos hidden only with canonical target
+PASS 1280 canonical shop-promos opens original details
+PASS 1280 duplicate shop-shopify hidden only with canonical target
+PASS 1280 canonical shop-shopify opens original details
+PASS 1280 search hides replacement and restores older shortcuts
+PASS 1280 old fallback clears only finder, opens catalogue
+PASS 1280 unsaved product draft preserved
+PASS 1280 distinct Watch link / QR still visible
+QR-STATE {
+  disabled: false,
+  visible: 1,
+  detail: true,
+  hidden: undefined,
+  selected: 'true',
+  url: '/s/gather-a3df3c119184'
+}
+PASS 1280 distinct QR opens actual Audience watch panel, not external URL
+PASS 1280 Shop still navigable after QR
+MEASURE 1280 host shop {"bodyHeight":630,"scroll":1496,"overflow":0,"clipped":0,"visible":32,"cards":10,"sections":10}
+PASS 1280 real fixture guest has chat only
+MEASURE 1280 guest chat {"bodyHeight":540,"scroll":540,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 1280 no page exceptions or blocked media/payment/AI requests
+TOTAL 42 candidate

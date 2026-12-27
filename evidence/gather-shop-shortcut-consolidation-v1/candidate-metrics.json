@@ -1,0 +1,548 @@
+[
+  {
+    "width": 390,
+    "role": "host",
+    "id": "shop",
+    "glass": {
+      "side": "rgba(12, 13, 17, 0.56)",
+      "blur": "blur(32px) saturate(1.45)",
+      "header": "rgba(0, 0, 0, 0)"
+    },
+    "scroll": 1508,
+    "bodyHeight": 284,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 53,
+    "all": 128,
+    "rendered": 32,
+    "disabled": 0,
+    "controlIds": [
+      "auButtons",
+      "auBuyNow",
+      "auBuyPct",
+      "auCancel",
+      "auCap",
+      "auClear",
+      "auEnd",
+      "auFlashCode",
+      "auFlashMins",
+      "auFlashPrice",
+      "auFormat",
+      "auGo",
+      "auInc",
+      "auItem",
+      "auReserve",
+      "auSec",
+      "auSoft",
+      "auStart",
+      "auTitle",
+      "clearDropTimer",
+      "drClear",
+      "drClose",
+      "drGo",
+      "drIn",
+      "drItem",
+      "drPer",
+      "drPrice",
+      "drRelease",
+      "drStock",
+      "drTitle",
+      "gbCancel",
+      "gbClear",
+      "gbClose",
+      "gbGo",
+      "gbItem",
+      "gbMin",
+      "gbMins",
+      "gbP1",
+      "gbP2",
+      "gbP3",
+      "gbQ2",
+      "gbQ3",
+      "gbTitle",
+      "gwCancel",
+      "gwClear",
+      "gwDraw",
+      "gwGo",
+      "gwPrize",
+      "gwSec",
+      "ordCsv",
+      "ordRefresh",
+      "pgActual",
+      "pgClear",
+      "pgClose",
+      "pgGo",
+      "pgItem",
+      "pgPct",
+      "pgSecs",
+      "pgTitle",
+      "salesCsv",
+      "salesRefresh",
+      "shop3dCam",
+      "shop3dExploded",
+      "shop3dFinish",
+      "shop3dSpin",
+      "shopAdd",
+      "shopAnalyticsBtn",
+      "shopBundleLabel",
+      "shopBundleOn",
+      "shopBundlePct",
+      "shopBundleQty",
+      "shopCouponAdd",
+      "shopCouponCode",
+      "shopCouponMin",
+      "shopCouponPct",
+      "shopDomain",
+      "shopImg",
+      "shopLoad",
+      "shopModel3d",
+      "shopPrice",
+      "shopShowcase3d",
+      "shopStock",
+      "shopTitle",
+      "shopToken",
+      "shopUrl",
+      "ssRefresh",
+      "startDrop15"
+    ],
+    "visibleSection": [
+      {
+        "id": "shop-sales",
+        "title": "Sales this show",
+        "open": false
+      },
+      {
+        "id": "shop-orders",
+        "title": "Orders",
+        "open": false
+      },
+      {
+        "id": "shop-items",
+        "title": "Live catalogue",
+        "open": true
+      },
+      {
+        "id": "shop-promos",
+        "title": "Coupons & bundle deals",
+        "open": false
+      },
+      {
+        "id": "shop-auction",
+        "title": "Live auction",
+        "open": false
+      },
+      {
+        "id": "shop-giveaway",
+        "title": "Giveaway",
+        "open": false
+      },
+      {
+        "id": "shop-groupbuy",
+        "title": "Group buy",
+        "open": false
+      },
+      {
+        "id": "shop-drop",
+        "title": "Drop",
+        "open": false
+      },
+      {
+        "id": "shop-pricegame",
+        "title": "Price is live",
+        "open": false
+      },
+      {
+        "id": "shop-shopify",
+        "title": "Connect Shopify",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "shop-sales",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-orders",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-items",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 810
+      },
+      {
+        "id": "shop-promos",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-auction",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-giveaway",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-groupbuy",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-drop",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-pricegame",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-shopify",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "guest",
+    "id": "chat",
+    "glass": {
+      "side": "rgba(12, 13, 17, 0.56)",
+      "blur": "blur(32px) saturate(1.45)",
+      "header": "rgba(0, 0, 0, 0)"
+    },
+    "scroll": 189,
+    "bodyHeight": 189,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 63,
+    "all": 52,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "shop",
+    "glass": {
+      "side": "rgba(12, 13, 17, 0.56)",
+      "blur": "blur(32px) saturate(1.45)",
+      "header": "rgba(0, 0, 0, 0)"
+    },
+    "scroll": 1496,
+    "bodyHeight": 630,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 53,
+    "all": 128,
+    "rendered": 32,
+    "disabled": 0,
+    "controlIds": [
+      "auButtons",
+      "auBuyNow",
+      "auBuyPct",
+      "auCancel",
+      "auCap",
+      "auClear",
+      "auEnd",
+      "auFlashCode",
+      "auFlashMins",
+      "auFlashPrice",
+      "auFormat",
+      "auGo",
+      "auInc",
+      "auItem",
+      "auReserve",
+      "auSec",
+      "auSoft",
+      "auStart",
+      "auTitle",
+      "clearDropTimer",
+      "drClear",
+      "drClose",
+      "drGo",
+      "drIn",
+      "drItem",
+      "drPer",
+      "drPrice",
+      "drRelease",
+      "drStock",
+      "drTitle",
+      "gbCancel",
+      "gbClear",
+      "gbClose",
+      "gbGo",
+      "gbItem",
+      "gbMin",
+      "gbMins",
+      "gbP1",
+      "gbP2",
+      "gbP3",
+      "gbQ2",
+      "gbQ3",
+      "gbTitle",
+      "gwCancel",
+      "gwClear",
+      "gwDraw",
+      "gwGo",
+      "gwPrize",
+      "gwSec",
+      "ordCsv",
+      "ordRefresh",
+      "pgActual",
+      "pgClear",
+      "pgClose",
+      "pgGo",
+      "pgItem",
+      "pgPct",
+      "pgSecs",
+      "pgTitle",
+      "salesCsv",
+      "salesRefresh",
+      "shop3dCam",
+      "shop3dExploded",
+      "shop3dFinish",
+      "shop3dSpin",
+      "shopAdd",
+      "shopAnalyticsBtn",
+      "shopBundleLabel",
+      "shopBundleOn",
+      "shopBundlePct",
+      "shopBundleQty",
+      "shopCouponAdd",
+      "shopCouponCode",
+      "shopCouponMin",
+      "shopCouponPct",
+      "shopDomain",
+      "shopImg",
+      "shopLoad",
+      "shopModel3d",
+      "shopPrice",
+      "shopShowcase3d",
+      "shopStock",
+      "shopTitle",
+      "shopToken",
+      "shopUrl",
+      "ssRefresh",
+      "startDrop15"
+    ],
+    "visibleSection": [
+      {
+        "id": "shop-sales",
+        "title": "Sales this show",
+        "open": false
+      },
+      {
+        "id": "shop-orders",
+        "title": "Orders",
+        "open": false
+      },
+      {
+        "id": "shop-items",
+        "title": "Live catalogue",
+        "open": true
+      },
+      {
+        "id": "shop-promos",
+        "title": "Coupons & bundle deals",
+        "open": false
+      },
+      {
+        "id": "shop-auction",
+        "title": "Live auction",
+        "open": false
+      },
+      {
+        "id": "shop-giveaway",
+        "title": "Giveaway",
+        "open": false
+      },
+      {
+        "id": "shop-groupbuy",
+        "title": "Group buy",
+        "open": false
+      },
+      {
+        "id": "shop-drop",
+        "title": "Drop",
+        "open": false
+      },
+      {
+        "id": "shop-pricegame",
+        "title": "Price is live",
+        "open": false
+      },
+      {
+        "id": "shop-shopify",
+        "title": "Connect Shopify",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "shop-sales",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-orders",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-items",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 776
+      },
+      {
+        "id": "shop-promos",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-auction",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-giveaway",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-groupbuy",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-drop",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-pricegame",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      },
+      {
+        "id": "shop-shopify",
+        "bg": "color(srgb 0.0627451 0.0705882 0.0941177 / 0.487059)",
+        "border": "rgba(255, 255, 255, 0.11)",
+        "h": 54
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "guest",
+    "id": "chat",
+    "glass": {
+      "side": "rgba(12, 13, 17, 0.56)",
+      "blur": "blur(32px) saturate(1.45)",
+      "header": "rgba(0, 0, 0, 0)"
+    },
+    "scroll": 540,
+    "bodyHeight": 540,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 53,
+    "all": 52,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  }
+]

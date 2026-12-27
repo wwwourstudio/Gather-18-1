@@ -81,3 +81,15 @@
 /* Flex-column Producer sections must retain their actual expanded height;
    compressing details with overflow:hidden clips pointer targets. */
 #side .panel[data-panel=ai]>.panel-body>*{flex-shrink:0!important;}
+/* Consolidate five synonymous Shop section links only while their existing
+   canonical section selector is present and visible. Search hides the selector,
+   so the older shortcuts remain available to clear a filtered-out target.
+   The separate Watch link / QR cross-panel route is always retained. */
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec="shop-items"]) #shopWorkspaceNav [data-shop-jump="shop-items"]{display:none!important;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec="shop-sales"]) #shopWorkspaceNav [data-shop-jump="shop-sales"]{display:none!important;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec="shop-orders"]) #shopWorkspaceNav [data-shop-jump="shop-orders"]{display:none!important;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec="shop-promos"]) #shopWorkspaceNav [data-shop-jump="shop-promos"]{display:none!important;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec="shop-shopify"]) #shopWorkspaceNav [data-shop-jump="shop-shopify"]{display:none!important;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec=shop-items]):has(.ph-chip-source [data-sec=shop-sales]):has(.ph-chip-source [data-sec=shop-orders]):has(.ph-chip-source [data-sec=shop-promos]):has(.ph-chip-source [data-sec=shop-shopify]) #shopWorkspaceNav{padding:0;border:0;background:transparent;}
+#side .panel[data-panel=shop]:has(.ph-jump-select:not([hidden])):has(.ph-chip-source [data-sec=shop-items]):has(.ph-chip-source [data-sec=shop-sales]):has(.ph-chip-source [data-sec=shop-orders]):has(.ph-chip-source [data-sec=shop-promos]):has(.ph-chip-source [data-sec=shop-shopify]) #shopWorkspaceNav .shop-workspace-title{display:none;}
+
