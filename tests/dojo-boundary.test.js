@@ -91,8 +91,9 @@ function test(label, yes) { assert.ok(yes, label); checks++; console.log('ok', l
         await page.click('#enterGo');
         await page.waitForFunction(()=>!!window.__gather?.studio && !document.querySelector('#enterDlg')?.open,null,{timeout:15000}).catch(async e=>{throw new Error(e.message+'; page '+page.url()+'; enter feedback '+await page.locator('#enterErr').textContent()+'; errors '+errors.join('|'));});
         await page.keyboard.press('Escape');
-        await page.click('[data-tab="ai"]');
-        test('actual entered studio AI status explicitly unavailable',/Dojo.*not connected/i.test(await page.textContent('#aiSub')));
+        await page.locator('#studioMoreViews').selectOption('ai');
+        await page.locator('#side .panel[data-panel="ai"]').waitFor({state:'visible'});
+        test('actual entered studio AI status explicitly unavailable',await page.locator('#aiSub').isVisible()&&/Dojo.*general AI unavailable.*manual controls/i.test(await page.textContent('#aiSub')));
         // Inert invocation of retained creation control handlers. No files, media or model responses.
         let aiRequests=0;
         page.on('request', req=>{if(/\/api\/(ai|music|video|research|upload-doc)(\?|$)/.test(req.url())&&req.method()==='POST')aiRequests++;});

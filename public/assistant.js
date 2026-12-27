@@ -156,7 +156,7 @@ export function createAssistant(app) {
     $('#aiModel').disabled = true;
     $('#aiKeyLabel').textContent = 'External API keys disabled';
     $('#aiKeyHelp').textContent = 'General Dojo chat is not qualified. The confirmed host can request a scoped status or manual control preview.';
-    $('#aiSub').textContent = 'Producer · status and controls';
+    $('#aiSub').textContent = 'Dojo · general AI unavailable; manual controls';
     $('#aiHouseNote').hidden = true;
     $('#aiInput').disabled = !host;
     $('#aiAsk').disabled = !host || S.ai.busy;
