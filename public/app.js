@@ -15,6 +15,7 @@ import { createBroadcast } from './broadcast.js';
 import { createAccount } from './account.js';
 import { createAssistant } from './assistant.js';
 import { createSamChat } from './sam-chat.js';
+import { initChatTools } from './chat-tools.js';
 import { createAutoMoments } from './auto-moments.js';
 import { createLiveChat, classifyChatMessage } from './livechat.js';
 import { createViewerCount } from './viewers.js';
@@ -6840,7 +6841,7 @@ function openGamerPanelDefault() {
   if ((S.state?.streamType || 'live') !== 'gamer') return;
   if (S.tab !== 'chat' || $$('#msgs > li:not(.sys):not(.sam-note)').length) return;
   S.gamerPanelDone = true;
-  setTab('show:gaming');
+  // Keep Chat as the home surface; the Gaming widget and rail are manual navigation.
 }
 $$('.aud-seg [data-aud]').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.aud === 'gaming') return setTab('gaming');
@@ -9798,6 +9799,9 @@ initPanels({
     toast('Ready to send to ' + (store.get('aiName', '') || 'Sam') + ' — press Enter.');
   },
 });
+
+const syncChatTools = initChatTools({ navigate: (tab) => { S.tabChosen = true; setTab(tab); }, canProduce: () => S.phase === 'online' && !!S.studio && !!S.id && !!S.tok && S.host === S.id, getState: () => S.state });
+if (syncChatTools) stateSyncSubs.push(syncChatTools);
 
 // ---------------------------------------------------------------- upgraded audio workstation & studio tools
 const sharedToolsApi = {

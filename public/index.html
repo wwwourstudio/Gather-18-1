@@ -74,6 +74,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="/audience-panel.css?v=20261227b">
 <link rel="stylesheet" href="/panels.css?v=20261224a">
 <link rel="stylesheet" href="/gaming-panel.css?v=20261227b">
+<link rel="stylesheet" href="/chat-tools.css?v=1">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -308,7 +309,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <button class="btn sm live" id="presStop">Stop</button>
             </div>
             <div class="cmd-bar glass raised" id="cmdBar" hidden data-status="idle" role="dialog" aria-label="Ask your AI">
-              <div class="cmd-top"><i class="orb" aria-hidden="true"></i><b id="cmdName">Sam</b><span id="cmdState">Ready</span><kbd class="cmd-esc">Esc</kbd><button type="button" class="icon-btn sm" id="cmdClose" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
+              <div class="cmd-top"><i class="orb" aria-hidden="true"></i><b id="cmdName">Producer</b><span id="cmdState">Dojo unavailable</span><kbd class="cmd-esc">Esc</kbd><button type="button" class="icon-btn sm" id="cmdClose" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
               <p class="cmd-reply" id="cmdReply" aria-live="polite"></p>
               <ul class="act-chips" id="cmdActs"></ul>
               <button type="button" class="btn primary sm cmd-show" id="cmdShow" hidden>Open</button>
@@ -567,7 +568,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           <ol class="msgs" id="msgs" aria-live="polite"></ol>
         </div>
         <div class="chat-quick-bar host-only" id="chatQuickBar" role="group" aria-label="Quick stream actions" hidden></div>
-        <div class="sam-starters host-only" id="samStarters" role="group" aria-label="Ask Sam" hidden></div>
+        <div class="sam-starters host-only" id="samStarters" role="group" aria-label="Producer suggestions unavailable" hidden></div>
         <form class="composer" id="chatForm" autocomplete="off">
           <div class="chat-composer-top" id="chatComposerTop" hidden>
             <div class="seg sm chat-scope host-only" id="chatScopeSeg" role="radiogroup" aria-label="Message audience">
@@ -596,7 +597,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <button type="button" class="icon-btn sm comp-file" id="chatFileBtn" aria-label="Attach a file for the studio" data-tip="Attach studio file"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-paperclip"/></svg></button>
                 <input type="file" id="chatFileInput" accept="image/*,application/pdf,.txt,.csv,.json,.zip,audio/*" hidden>
                 <button type="button" class="icon-btn sm comp-react" id="chatReactBtn" aria-label="Send stage reaction" aria-expanded="false" aria-controls="chatReactPop" data-tip="Send stage reaction"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-smile"/></svg></button>
-                <button type="button" class="sam-btn host-only" id="samBtn" aria-label="Ask Sam" data-tip="Ask Sam"><i class="orb" aria-hidden="true"></i></button>
+                <button type="button" class="sam-btn host-only" id="samBtn" aria-label="Open Producer tools — Dojo not connected" data-tip="Producer · Dojo not connected" data-status="unavailable" hidden><i class="orb" aria-hidden="true"></i><span class="producer-sphere-label">Producer</span></button>
               </div>
               <button class="send-btn" id="chatSend" aria-label="Send message"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-arrow-up"/></svg></button>
             </div>
@@ -604,16 +605,16 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         </form>
         <form class="composer host-only" id="aiForm" autocomplete="off" hidden>
           <div class="composer-box composer-stacked">
-            <textarea id="aiInput" rows="2" maxlength="4000" placeholder="Message Sam…" aria-label="Ask your AI"></textarea>
+            <textarea id="aiInput" rows="2" maxlength="4000" placeholder="Dojo unavailable — keep your draft" aria-label="Producer draft"></textarea>
             <div class="composer-actions">
               <div class="composer-tools">
-                <button type="button" class="icon-btn sm comp-mic" id="aiMic" aria-label="Talk instead of typing" aria-pressed="false" data-tip="Speak to Sam"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-mic"/></svg></button>
-                <button type="button" class="icon-btn sm comp-vision" id="aiVisionBtn" aria-label="Ask Sam to inspect live stage" data-tip="Stage Vision (Dojo unavailable)"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-eye"/></svg></button>
+                <button type="button" class="icon-btn sm comp-mic" id="aiMic" aria-label="Talk instead of typing" aria-pressed="false" data-tip="Dojo voice unavailable"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-mic"/></svg></button>
+                <button type="button" class="icon-btn sm comp-vision" id="aiVisionBtn" aria-label="Inspect stage — Dojo unavailable" data-tip="Stage Vision (Dojo unavailable)"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-eye"/></svg></button>
               </div>
               <button class="send-btn" id="aiAsk" aria-label="Send"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-arrow-up"/></svg></button>
             </div>
           </div>
-          <p class="composer-hint"><span id="aiHint">Answers land in the chat with Google Search sources, ready for stage</span><button type="button" class="btn link quiet" id="aiClear">Clear conversation</button></p>
+          <p class="composer-hint"><span id="aiHint">Dojo is not connected. Manual studio chat remains available.</span><button type="button" class="btn link quiet" id="aiClear">Clear conversation</button></p>
         </form>
       </section>
 
@@ -622,7 +623,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel ai-panel host-only" data-panel="ai" hidden>
         <header class="panel-head ai-head" data-status="idle" id="aiHead">
           <i class="orb" aria-hidden="true"></i>
-          <div class="ai-title"><h2 id="aiTitle">Sam</h2><p id="aiSub">Dojo — not connected</p></div>
+          <div class="ai-title"><h2 id="aiTitle">Producer</h2><p id="aiSub">Dojo — not connected</p></div>
           <button type="button" class="icon-btn sm host-only" id="aiSetupBtn" aria-expanded="false" aria-controls="aiSetup" aria-label="AI settings" data-tip="AI settings"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-sliders-horizontal"/></svg></button>
         </header>
         <div class="panel-body ai-body">
@@ -691,7 +692,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <input type="file" id="docFileInput" accept=".txt,.md,.csv,.json,.pdf,application/pdf,text/*" hidden>
                 </div>
                 <ul class="lc-doc-list" id="docList"></ul>
-                <p class="hint empty-note" id="docEmpty">Upload show notes, briefs, or PDFs so Sam cites exact facts on air.</p>
+                <p class="hint empty-note" id="docEmpty">Dojo document analysis is unavailable.</p>
                 <hr>
                 <label class="fld"><span>Deep Research Brief</span><input class="input sm" id="researchPrompt" maxlength="240" placeholder="Research a topic or guest before going live…"></label>
                 <div class="row">
@@ -703,9 +704,9 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </details>
 
             <details class="psec" data-sec="ai-voice" open>
-              <summary><b>Sam assistant &amp; voice</b><span class="hint">name, voice &amp; notes</span></summary>
+              <summary><b>Producer settings &amp; voice</b><span class="hint">name, voice &amp; notes</span></summary>
               <div class="psec-body form">
-                <label class="fld"><span>Assistant name</span><input id="aiName" maxlength="20" placeholder="Sam"></label>
+                <label class="fld"><span>Legacy request alias</span><input id="aiName" maxlength="20" placeholder="Producer"></label>
                 <div class="fld"><span>Voice</span><div class="seg block" id="aiVoiceSeg"><button type="button" data-voice="off" disabled>Dojo voice unavailable</button></div></div>
                 <div class="row2" id="aiVoiceNameRow"><label class="fld"><span>Stream voice</span><select id="aiVoiceName"><option value="Zephyr">Zephyr · warm co-host</option><option value="Kore">Kore · crisp studio</option><option value="Puck">Puck · upbeat lively</option><option value="Charon">Charon · calm steady</option><option value="Fenrir">Fenrir · deep broadcast</option></select></label></div>
                 <div class="row" id="aiVoiceTestRow"><button type="button" class="btn sm" id="aiVoiceTest">Test voice</button><p class="hint" id="aiVoiceNote" style="margin:0"></p></div>
@@ -721,7 +722,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   <button type="button" role="tab" data-glmode="transcribe" aria-selected="false">Live Captions</button>
                 </div>
                 <label class="toggle-row" id="gemLiveVideoRow">
-                  <span><b>Share live stage video</b><small>Sends 1 FPS stage frames so Sam can see your show</small></span>
+                  <span><b>Share live stage video</b><small>Dojo stage vision is not connected.</small></span>
                   <input type="checkbox" class="toggle sm" id="gemLiveVideo" role="switch" checked>
                 </label>
                 <label class="fld" id="gemLiveLangRow" hidden>
@@ -754,8 +755,8 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <details class="psec" data-sec="ai-chat-opts" open>
               <summary><b>Co-host behaviour</b><span class="hint">chat notes &amp; wake word</span></summary>
               <div class="psec-body form">
-                <label class="toggle-row"><span><b>Notes in the chat</b><small>Sam flags viewer questions and suggests a next step as the show goes.</small></span><input type="checkbox" class="toggle" id="samNotes" role="switch" checked></label>
-                <label class="toggle-row"><span><b>Wake word</b><small id="aiWakeHint">Say “Hey Sam, …” and it acts. Chrome or Edge.</small></span><input type="checkbox" class="toggle" id="aiWake" role="switch"></label>
+                <label class="toggle-row"><span><b>Notes in the chat</b><small>Dojo automated chat notes are unavailable.</small></span><input type="checkbox" class="toggle" id="samNotes" role="switch" checked></label>
+                <label class="toggle-row"><span><b>Wake word</b><small id="aiWakeHint">Dojo wake word unavailable.</small></span><input type="checkbox" class="toggle" id="aiWake" role="switch"></label>
                 <button type="button" class="btn primary block" id="aiSetupDone">Talk to your AI in the chat</button>
               </div>
             </details>
@@ -2245,7 +2246,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <span class="dock-sep" aria-hidden="true"></span>
       <button class="icon-btn stacked guest-only hand-tool" id="handBtn" aria-pressed="false" disabled><svg class="i" aria-hidden="true"><use href="/icons.svg#i-hand"/></svg><span class="caption" id="handLabel">Raise hand</span></button>
       <button class="icon-btn stacked rec-tool host-only" id="recBtn"><svg class="i rec-ic" viewBox="0 0 24 24" aria-hidden="true"><circle class="rec-ring" cx="12" cy="12" r="9"/><circle class="rec-dot" cx="12" cy="12" r="5"/><rect class="rec-stop" x="7.5" y="7.5" width="9" height="9" rx="2"/></svg><span class="caption" id="recLabel">Record</span></button>
-      <button class="icon-btn stacked host-only ai-dock" id="aiDock" aria-expanded="false" aria-controls="cmdBar" data-status="idle" hidden><span class="orb-i" aria-hidden="true"></span><span class="caption" id="aiDockName">Sam</span></button>
+      <button class="icon-btn stacked host-only ai-dock" id="aiDock" aria-expanded="false" aria-controls="cmdBar" data-status="idle" hidden><span class="orb-i" aria-hidden="true"></span><span class="caption" id="aiDockName">Producer</span></button>
     </div>
     <div class="guide host-only" id="guide" hidden role="status" aria-label="Getting started">
       <span class="guide-dots" id="guideDots" aria-hidden="true"></span>

@@ -162,8 +162,8 @@ export function createAssistant(app) {
     $('#aiAsk').disabled = !host || S.ai.busy;
     if (S.ai.busy) $('#aiAsk').setAttribute('aria-busy', 'true'); else $('#aiAsk').removeAttribute('aria-busy');
     $('#aiHostNote').hidden = host;
-    $('#chatFilterAi').textContent = S.aiName;
-    $('#samBtn')?.setAttribute('aria-label', 'Ask ' + S.aiName); $('#samBtn')?.setAttribute('data-tip', 'Ask ' + S.aiName);
+    $('#chatFilterAi').textContent = 'Producer';
+    $('#samBtn')?.setAttribute('aria-label', 'Open Producer tools — Dojo not connected'); $('#samBtn')?.setAttribute('data-tip', 'Producer · Dojo not connected');
     $('#aiInput').placeholder = 'Dojo unavailable — keep your draft';
     const chatHintEl = $('#chatHint');
     if (chatHintEl) {
@@ -184,9 +184,9 @@ export function createAssistant(app) {
     if (focus) { setTab('ai'); $('#aiName').focus(); }
   }
   $('#aiSetupBtn').onclick = () => setTab('ai');
-  $('#aiSetupDone').onclick = () => { setTab('chat'); const t = $('#chatInput'); t.value = '@' + (S.aiName || 'Sam') + ' '; t.focus(); };
+  $('#aiSetupDone').onclick = () => { setTab('chat'); $('#chatInput').focus(); };
   const notesSw = $('#samNotes');
-  if (notesSw) { notesSw.checked = store.get('samNotes', true); notesSw.onchange = () => store.set('samNotes', notesSw.checked); }
+  if (notesSw) { notesSw.checked = store.get('samNotes', true); notesSw.disabled = true; notesSw.onchange = () => store.set('samNotes', notesSw.checked); }
   // Filters: everything, or questions, sentiment, viewers, super chats, or the AI.
   $$('#chatFilter [data-f]').forEach((b) => b.addEventListener('click', () => {
     if (window.__gatherSetChatTab) {

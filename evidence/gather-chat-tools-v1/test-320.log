@@ -1,0 +1,46 @@
+PASS actual new gamer studio starts in Chat without auto-navigation
+PASS 320 real Chat has nine widgets and exactly one composer
+compact 320 {"closed":true,"filterHidden":true,"startersHidden":true,"synergyHidden":true}
+PASS 320 concise launcher starts collapsed and hides redundant pills
+PASS 320 real compact filter options
+PASS 320 compact keyboard filter delegates to existing Questions tab
+PASS 320 small Producer sphere visible, honest idle and not animated
+PASS 320 Producer sphere opens actual disconnected panel
+PASS 320 Producer returns to sphere without replacing manual draft
+PASS 320 card grid fits Chat without horizontal clipping
+PASS 320 expanded Chat workspace has enough visible area for full widget
+PASS 320 keyboard collapse releases expanded layout
+PASS 320 Dojo card explicitly unavailable
+PASS 320 stage expands real layouts and focuses inside
+PASS 320 returns focus to stage
+PASS 320 brand expands real brand and focuses inside
+PASS 320 returns focus to brand
+PASS 320 clips expands real highlights and focuses inside
+PASS 320 returns focus to clips
+PASS 320 analytics expands real analytics and focuses inside
+PASS 320 returns focus to analytics
+PASS 320 gaming expands real gaming and focuses inside
+PASS 320 returns focus to gaming
+PASS 320 audience expands real show and focuses inside
+PASS 320 returns focus to audience
+PASS 320 shop expands real shop and focuses inside
+PASS 320 all five real Shop sections and QR route
+PASS 320 Shop keyboard jump shop-items
+PASS 320 Shop keyboard jump shop-sales
+PASS 320 Shop keyboard jump shop-orders
+PASS 320 Shop keyboard jump shop-promos
+PASS 320 Shop keyboard jump shop-shopify
+PASS 320 explicit Shop jump clears only hiding Shop finder
+PASS 320 complete order status filter fits
+PASS 320 QR route focuses existing manual stage QR control, no apply
+PASS 320 returns focus to shop
+PASS 320 ai expands real ai and focuses inside
+PASS 320 returns focus to ai
+PASS 320 control expands real controller and focuses inside
+PASS 320 returns focus to control
+PASS 320 unsent manual draft preserved
+PASS 320 no media or shop/stage mutation triggered
+PASS 320 guest cannot see host widgets
+PASS 320 no AI/payment endpoint POST or runtime exception
+WS after navigation 320 []
+320 source hashes are identical to remaining test run; subsequent first-pass guest fixture readiness was corrected before the retained 390–1920 run.

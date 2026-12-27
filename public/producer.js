@@ -24,10 +24,10 @@ export function createProducer(app) {
   }
   function renderProducerUI() {
     const host = isHost();
-    $('#cmdInput').placeholder = `Ask ${S.aiName}…`;
-    $('#aiInput').placeholder = `Message ${S.aiName}…`;
+    $('#cmdInput').placeholder = 'Dojo unavailable — keep your draft';
+    $('#aiInput').placeholder = 'Dojo unavailable — keep your draft';
     $('#aiWakeHint').textContent = 'Dojo wake word unavailable.';
-    for (const id of ['#cmdName', '#aiTitle', '#aiDockName']) $(id).textContent = S.aiName;
+    for (const id of ['#cmdName', '#aiTitle', '#aiDockName']) $(id).textContent = 'Producer';
     $('#aiDock').hidden = !host || !S.studio;
     if (!host || !S.studio) setCmd(false);
     if (document.activeElement !== $('#aiName')) $('#aiName').value = S.aiName;

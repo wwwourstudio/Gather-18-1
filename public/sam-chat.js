@@ -78,20 +78,11 @@ export function createSamChat(app) {
   function renderStarters() {
     const row = $('#samStarters'); if (!row) return;
     row.hidden = true;
-    row.replaceChildren(...STARTERS.map(([label, q, prefix]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'sam-chip';
-      b.textContent = label;
-      b.onclick = () => { row.hidden = true; q ? askProducer(q) : draft(prefix); };
-      return b;
-    }));
+    row.replaceChildren(); // Dojo is disconnected; do not advertise unavailable suggestions.
   }
   renderQuickBar();
   renderStarters();
-  $('#samBtn')?.addEventListener('click', () => {
-    const row = $('#samStarters');
-    if (row) row.hidden = !row.hidden;
-    if (!row || !row.hidden) draft();
-  });
+  // The real Producer sphere navigation is owned by initChatTools. No unsupported draft injection.
 
   // ---------------------------------------------------------------- moments Sam speaks up
   function seedAdminSuggestions() {

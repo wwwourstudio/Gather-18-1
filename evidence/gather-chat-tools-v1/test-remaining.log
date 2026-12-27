@@ -1,0 +1,176 @@
+PASS 390 real Chat has nine widgets and exactly one composer
+compact 390 {"closed":true,"filterHidden":true,"startersHidden":true,"synergyHidden":true}
+PASS 390 concise launcher starts collapsed and hides redundant pills
+PASS 390 real compact filter options
+PASS 390 compact keyboard filter delegates to existing Questions tab
+PASS 390 small Producer sphere visible, honest idle and not animated
+PASS 390 Producer sphere opens actual disconnected panel
+PASS 390 Producer returns to sphere without replacing manual draft
+PASS 390 card grid fits Chat without horizontal clipping
+PASS 390 expanded Chat workspace has enough visible area for full widget
+PASS 390 keyboard collapse releases expanded layout
+PASS 390 Dojo card explicitly unavailable
+PASS 390 stage expands real layouts and focuses inside
+PASS 390 returns focus to stage
+PASS 390 brand expands real brand and focuses inside
+PASS 390 returns focus to brand
+PASS 390 clips expands real highlights and focuses inside
+PASS 390 returns focus to clips
+PASS 390 analytics expands real analytics and focuses inside
+PASS 390 returns focus to analytics
+PASS 390 gaming expands real gaming and focuses inside
+PASS 390 returns focus to gaming
+PASS 390 audience expands real show and focuses inside
+PASS 390 returns focus to audience
+PASS 390 shop expands real shop and focuses inside
+PASS 390 all five real Shop sections and QR route
+PASS 390 Shop keyboard jump shop-items
+PASS 390 Shop keyboard jump shop-sales
+PASS 390 Shop keyboard jump shop-orders
+PASS 390 Shop keyboard jump shop-promos
+PASS 390 Shop keyboard jump shop-shopify
+PASS 390 explicit Shop jump clears only hiding Shop finder
+PASS 390 complete order status filter fits
+PASS 390 QR route focuses existing manual stage QR control, no apply
+PASS 390 returns focus to shop
+PASS 390 ai expands real ai and focuses inside
+PASS 390 returns focus to ai
+PASS 390 control expands real controller and focuses inside
+PASS 390 returns focus to control
+PASS 390 real widget reads synthetic featured-product state without pin action
+PASS 390 unsent manual draft preserved
+PASS 390 no media or shop/stage mutation triggered
+PASS 390 genuine separately joined inert guest has ordinary Chat and no new admin widget/sphere
+PASS 390 new widget direct handler fails closed for genuine inert guest
+PASS 390 guest cannot see host widgets
+PASS 390 no AI/payment endpoint POST or runtime exception
+WS after navigation 390 []
+PASS 768 real Chat has nine widgets and exactly one composer
+compact 768 {"closed":true,"filterHidden":true,"startersHidden":true,"synergyHidden":true}
+PASS 768 concise launcher starts collapsed and hides redundant pills
+PASS 768 real compact filter options
+PASS 768 compact keyboard filter delegates to existing Questions tab
+PASS 768 small Producer sphere visible, honest idle and not animated
+PASS 768 Producer sphere opens actual disconnected panel
+PASS 768 Producer returns to sphere without replacing manual draft
+PASS 768 card grid fits Chat without horizontal clipping
+PASS 768 expanded Chat workspace has enough visible area for full widget
+PASS 768 keyboard collapse releases expanded layout
+PASS 768 Dojo card explicitly unavailable
+PASS 768 stage expands real layouts and focuses inside
+PASS 768 returns focus to stage
+PASS 768 brand expands real brand and focuses inside
+PASS 768 returns focus to brand
+PASS 768 clips expands real highlights and focuses inside
+PASS 768 returns focus to clips
+PASS 768 analytics expands real analytics and focuses inside
+PASS 768 returns focus to analytics
+PASS 768 gaming expands real gaming and focuses inside
+PASS 768 returns focus to gaming
+PASS 768 audience expands real show and focuses inside
+PASS 768 returns focus to audience
+PASS 768 shop expands real shop and focuses inside
+PASS 768 all five real Shop sections and QR route
+PASS 768 Shop keyboard jump shop-items
+PASS 768 Shop keyboard jump shop-sales
+PASS 768 Shop keyboard jump shop-orders
+PASS 768 Shop keyboard jump shop-promos
+PASS 768 Shop keyboard jump shop-shopify
+PASS 768 explicit Shop jump clears only hiding Shop finder
+PASS 768 complete order status filter fits
+PASS 768 QR route focuses existing manual stage QR control, no apply
+PASS 768 returns focus to shop
+PASS 768 ai expands real ai and focuses inside
+PASS 768 returns focus to ai
+PASS 768 control expands real controller and focuses inside
+PASS 768 returns focus to control
+PASS 768 unsent manual draft preserved
+PASS 768 no media or shop/stage mutation triggered
+PASS 768 guest cannot see host widgets
+PASS 768 no AI/payment endpoint POST or runtime exception
+WS after navigation 768 []
+PASS 1280 real Chat has nine widgets and exactly one composer
+compact 1280 {"closed":true,"filterHidden":true,"startersHidden":true,"synergyHidden":true}
+PASS 1280 concise launcher starts collapsed and hides redundant pills
+PASS 1280 real compact filter options
+PASS 1280 compact keyboard filter delegates to existing Questions tab
+PASS 1280 small Producer sphere visible, honest idle and not animated
+PASS 1280 Producer sphere opens actual disconnected panel
+PASS 1280 Producer returns to sphere without replacing manual draft
+PASS 1280 card grid fits Chat without horizontal clipping
+PASS 1280 Dojo card explicitly unavailable
+PASS 1280 stage expands real layouts and focuses inside
+PASS 1280 returns focus to stage
+PASS 1280 brand expands real brand and focuses inside
+PASS 1280 returns focus to brand
+PASS 1280 clips expands real highlights and focuses inside
+PASS 1280 returns focus to clips
+PASS 1280 analytics expands real analytics and focuses inside
+PASS 1280 returns focus to analytics
+PASS 1280 gaming expands real gaming and focuses inside
+PASS 1280 returns focus to gaming
+PASS 1280 audience expands real show and focuses inside
+PASS 1280 returns focus to audience
+PASS 1280 shop expands real shop and focuses inside
+PASS 1280 all five real Shop sections and QR route
+PASS 1280 Shop keyboard jump shop-items
+PASS 1280 Shop keyboard jump shop-sales
+PASS 1280 Shop keyboard jump shop-orders
+PASS 1280 Shop keyboard jump shop-promos
+PASS 1280 Shop keyboard jump shop-shopify
+PASS 1280 explicit Shop jump clears only hiding Shop finder
+PASS 1280 complete order status filter fits
+PASS 1280 QR route focuses existing manual stage QR control, no apply
+PASS 1280 returns focus to shop
+PASS 1280 ai expands real ai and focuses inside
+PASS 1280 returns focus to ai
+PASS 1280 control expands real controller and focuses inside
+PASS 1280 returns focus to control
+PASS 1280 unsent manual draft preserved
+PASS 1280 no media or shop/stage mutation triggered
+PASS 1280 guest cannot see host widgets
+PASS 1280 no AI/payment endpoint POST or runtime exception
+WS after navigation 1280 []
+PASS 1920 real Chat has nine widgets and exactly one composer
+compact 1920 {"closed":true,"filterHidden":true,"startersHidden":true,"synergyHidden":true}
+PASS 1920 concise launcher starts collapsed and hides redundant pills
+PASS 1920 real compact filter options
+PASS 1920 compact keyboard filter delegates to existing Questions tab
+PASS 1920 small Producer sphere visible, honest idle and not animated
+PASS 1920 Producer sphere opens actual disconnected panel
+PASS 1920 Producer returns to sphere without replacing manual draft
+PASS 1920 card grid fits Chat without horizontal clipping
+PASS 1920 Dojo card explicitly unavailable
+PASS 1920 stage expands real layouts and focuses inside
+PASS 1920 returns focus to stage
+PASS 1920 brand expands real brand and focuses inside
+PASS 1920 returns focus to brand
+PASS 1920 clips expands real highlights and focuses inside
+PASS 1920 returns focus to clips
+PASS 1920 analytics expands real analytics and focuses inside
+PASS 1920 returns focus to analytics
+PASS 1920 gaming expands real gaming and focuses inside
+PASS 1920 returns focus to gaming
+PASS 1920 audience expands real show and focuses inside
+PASS 1920 returns focus to audience
+PASS 1920 shop expands real shop and focuses inside
+PASS 1920 all five real Shop sections and QR route
+PASS 1920 Shop keyboard jump shop-items
+PASS 1920 Shop keyboard jump shop-sales
+PASS 1920 Shop keyboard jump shop-orders
+PASS 1920 Shop keyboard jump shop-promos
+PASS 1920 Shop keyboard jump shop-shopify
+PASS 1920 explicit Shop jump clears only hiding Shop finder
+PASS 1920 complete order status filter fits
+PASS 1920 QR route focuses existing manual stage QR control, no apply
+PASS 1920 returns focus to shop
+PASS 1920 ai expands real ai and focuses inside
+PASS 1920 returns focus to ai
+PASS 1920 control expands real controller and focuses inside
+PASS 1920 returns focus to control
+PASS 1920 unsent manual draft preserved
+PASS 1920 no media or shop/stage mutation triggered
+PASS 1920 guest cannot see host widgets
+PASS 1920 no AI/payment endpoint POST or runtime exception
+WS after navigation 1920 []
+{"checks":167,"hashes":{"/app.js":"e07f6f3ed6e79ee3c5afecc89be8c51383193b4390193aa2ec3d3a0e03e03ad2","/index.html":"ce79f6d026da6a950b0bd38fe35e68dea93bbcfd86bcc173580e2ccf5ea435ed","/chat-tools.js":"9abe68cdc253718360b29e9d236df1973d317e5d9711c01450c38e6ae0eafde2","/chat-tools.css":"eeefaca5fa5c8158b29b8dce7904345a2bcd0c8ae346e25be5aa34af2bec6502","/studio-tools.js":"b18a51579a86a07d9b0a8b3fe2a713e4c9be9def175f1c2fec5d4410e8ddf311","/designer.js":"52a1d46c824968a91d110cbf4c72d0ad83167863714d6c81245552d002c654e1","/static-cover.js":"1edd13dfd5faab31f246c04f3eb7685e8f2df0414ff92c82427cbb2757a698b1","/audience-panel.css":"1e4ab7c1b948bcaab0b80f66e146d25e7a413c17c352bc0aac0ca43b5a2f5eaa","/panels.js":"539e66d2775cfbef3be6b4c874e78e11604f142fee6751d0269f4d8536bc827a","/assistant.js":"dc9440d495420a7d76f20564ae49d688f4dbccb1ce5768a67e5531c602b7d49e","/producer.js":"185024553774e3303a135f1d61ad612c4b79ec138db7d6a875d5522a641f1beb","/sam-chat.js":"50a23479ff06fca4065f2f932e16ceaf38c89f2c8c7e477e5c9824fe52c9a861","/gaming-panel.css":"424394228410a74a63e0ce45220a0e4b5d0c4dd60b641b0561f412a6f44e28be","/live-events.js":"c3d81fe54cd0f7d9fdc727a31e20b3851238ea4a12f8240eb1b4a24b2af78f68"}}
