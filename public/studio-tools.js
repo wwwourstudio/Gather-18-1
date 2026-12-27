@@ -11,7 +11,6 @@
 import { MOTION_PRESETS, ALERT_STYLES, OVERLAY_PACKS, renderAiCountdownBg } from './stage-theme.js';
 import { replaceKids } from './ui.js';
 import { createClipBuffer } from './clips.js';
-import { createGeminiLiveClient } from './gemini-live.js';
 import { initSmartHighlightsPlaylist } from './smart-highlights.js?v=20261127h';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -1464,12 +1463,11 @@ function initAiWorkflowUpgrade(api) {
   tools.id = 'aiSceneBuilder';
   tools.className = 'form ai-tools-wrap';
   tools.innerHTML = `
-    <div class="ai-house-pill">
-      <span class="ahp-dot"></span>
-      <div><b>Built-in Gemini ready</b><small>Works out of the box · use your own key under Advanced</small></div>
+    <div class="hint" role="status" data-dojo-state="unavailable">
+      <b>Dojo unavailable</b><br><small>Local scene tools and manual studio controls still work.</small>
     </div>
     <details class="psec" data-sec="ai-scene" open>
-      <summary><b>AI Scene Builder</b><span class="hint">describe any layout</span></summary>
+      <summary><b>Local scene presets</b><span class="hint">keyword rules · not AI</span></summary>
       <div class="psec-body form">
         <textarea class="input sm" id="aiScenePrompt" rows="2" maxlength="200" placeholder="e.g. Interview with a product shot on the right and a QR code"></textarea>
         <div class="row">
@@ -1483,7 +1481,7 @@ function initAiWorkflowUpgrade(api) {
       </div>
     </details>
     <details class="psec" data-sec="ai-director" open>
-      <summary><b>AI Director</b><span class="hint">automatic layout switching</span></summary>
+      <summary><b>Local director rules</b><span class="hint">manual &amp; deterministic</span></summary>
       <div class="psec-body form">
         <label class="toggle-row"><span><b>Active speaker spotlight</b><small>Automatically gives whoever is talking the large tile</small></span><input type="checkbox" class="toggle" id="dirSpeaker" role="switch"></label>
         <label class="toggle-row"><span><b>Scoreboard on round end</b><small>Auto-settles active gamer predictions when scores update</small></span><input type="checkbox" class="toggle" id="dirScore" role="switch" checked></label>
@@ -1510,7 +1508,7 @@ function initAiWorkflowUpgrade(api) {
     ctrlDeckBody.append(auto);
     const jump = document.createElement('div');
     jump.className = 'ai-dir-jump';
-    jump.innerHTML = '<span><b>AI Director</b><small>auto speaker spotlight, scoreboard &amp; framing</small></span><button type="button" class="btn sm" id="aiDirJump">Open in Control</button>';
+    jump.innerHTML = '<span><b>Local director rules</b><small>speaker spotlight, scoreboard &amp; manual framing</small></span><button type="button" class="btn sm" id="aiDirJump">Open in Control</button>';
     dirSec.replaceWith(jump);
     $('#aiDirJump', jump).addEventListener('click', () => {
       $('.rail-btn[data-tab="controller"]')?.click();
@@ -1582,20 +1580,20 @@ function initAiWorkflowUpgrade(api) {
   window.__gatherDirector = { activeSpeaker: false, autoSettleScore: true, productCloseup: false };
   $('#dirSpeaker').onchange = (e) => {
     window.__gatherDirector.activeSpeaker = e.target.checked;
-    api.toast(e.target.checked ? 'AI Director: active speaker spotlight enabled.' : 'AI Director spotlight paused.');
+    api.toast(e.target.checked ? 'Local speaker spotlight enabled.' : 'Local speaker spotlight paused.');
   };
   $('#dirScore').onchange = (e) => { window.__gatherDirector.autoSettleScore = e.target.checked; };
   $('#dirCloseup').onclick = () => {
     if (!api.isHost()) return;
     window.__gatherDirector.productCloseup = true;
     api.setStage({ layout: 'solo' });
-    api.toast('AI Director: switched to full product close-up.');
+    api.toast('Manual product close-up enabled.');
   };
   $('#dirReset').onclick = () => {
     if (!api.isHost()) return;
     window.__gatherDirector.productCloseup = false;
     api.setStage({ layout: 'split' });
-    api.toast('AI Director: restored split studio layout.');
+    api.toast('Manual split layout restored.');
   };
 }
 
@@ -2546,7 +2544,7 @@ function initAiSceneSuggest(api) {
       if (streamType === 'gaming') {
         pushUnique(byId('game') || byKeyword(/game/), 'Active screen share in gaming mode — full-bleed gameplay with facecam', 'Recommended');
         pushUnique(byId('present') || byId('v-present') || byKeyword(/present|slides|screen/), 'Active screen share detected — keeps content crisp & readable', 'Content focus');
-        pushUnique(byId('ai') || byKeyword(/screen.*ai|ai/), 'Shared screen alongside Sam AI window', 'Co-host AI');
+        pushUnique(byId('ai') || byKeyword(/screen.*ai|ai/), 'Shared screen with companion window layout (Dojo unavailable)', 'Manual layout');
       } else {
         pushUnique(byId('present') || byId('v-present') || byKeyword(/present|slides|screen/), 'Active screen share detected — keeps content crisp & readable', 'Recommended');
         pushUnique(byId('game') || byKeyword(/game/), 'Full-bleed shared screen with compact speaker PIP', 'Content focus');
@@ -2555,7 +2553,7 @@ function initAiSceneSuggest(api) {
     } else if (total === 1) {
       pushUnique(byId('b-solo') || byId('v-solo') || byKeyword(/solo/), '1 Host on stage — full-frame camera focus', 'Recommended');
       pushUnique(byId('chat') || byId('v-chat') || byKeyword(/chat|talk/), 'Solo host paired with live audience chat', 'Interactive');
-      pushUnique(byId('ai') || byId('v-ai') || byKeyword(/ai|podcast/), 'Solo host with Sam AI research window', 'Co-host AI');
+      pushUnique(byId('ai') || byId('v-ai') || byKeyword(/ai|podcast/), 'Solo host with companion window layout (Dojo unavailable)', 'Manual layout');
     } else if (total === 2) {
       pushUnique(byId('b-split') || byId('v-stack') || byKeyword(/split|1-on-1|interview|duo/), `1 Host + ${guestCount} Guest — side-by-side 1-on-1 framing`, 'Recommended');
       pushUnique(byId('b-spotlight') || byKeyword(/spotlight/), 'Focuses on active speaker with guest inset', 'Dynamic');
@@ -2701,102 +2699,14 @@ function initAiScoreboardVision(api) {
   const overrideChk = $('#gmScoreManualOverride');
   const statEl = $('#gmScoreVisionStat');
   const scanBtn = $('#gmScoreScanNow');
-  if (!autoChk || !overrideChk || !statEl) return;
-
-  let timer = null;
-  let scanning = false;
-
-  const setStatus = (txt, state = 'off') => {
-    statEl.textContent = txt;
-    statEl.dataset.state = state;
-  };
-
-  async function scanStageScore(manualTrigger = false) {
-    if (scanning) return;
-    if (!manualTrigger && overrideChk.checked) {
-      setStatus('Manual override', 'paused');
-      return;
-    }
-    const sb = (api.getElements?.() || []).find((x) => x.type === 'score');
-    if (!sb) {
-      if (manualTrigger) api.toast?.('Add a scoreboard to the stage first.', { err: true });
-      setStatus('Add scoreboard', 'warn');
-      return;
-    }
-    const canvas = api.getCanvas?.();
-    if (!canvas) return;
-    scanning = true;
-    setStatus('Scanning…', 'live');
-    try {
-      const snap = canvas.toDataURL('image/jpeg', 0.65);
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'vision',
-          ...(api.getCreds?.() || {}),
-          prompt: `Read the live match scoreboard numbers visible on this game stream screenshot for "${sb.a || 'Team A'}" vs "${sb.b || 'Team B'}". Reply ONLY with strict JSON {"sa":number,"sb":number} or {"none":true} if no on-screen score is visible.`,
-          image: snap,
-        }),
-      });
-      if (!res.ok) throw new Error('Vision API unavailable');
-      const data = await res.json();
-      const raw = String(data?.text || data?.reply || data?.answer || '');
-      const m = raw.match(/\{[\s\S]*\}/);
-      if (m) {
-        const parsed = JSON.parse(m[0]);
-        if (Number.isFinite(parsed.sa) && Number.isFinite(parsed.sb) && !overrideChk.checked) {
-          if (parsed.sa !== sb.sa || parsed.sb !== sb.sb) {
-            api.patchEl?.(sb.id, { sa: parsed.sa, sb: parsed.sb });
-            api.toast?.(`Sam Vision updated score: ${parsed.sa} – ${parsed.sb}`);
-          }
-          setStatus(`Synced (${parsed.sa}–${parsed.sb})`, 'live');
-          return;
-        }
-      }
-      setStatus(autoChk.checked ? 'Watching screen' : 'No score detected', autoChk.checked ? 'live' : 'off');
-    } catch {
-      setStatus(autoChk.checked ? 'Watching (manual ready)' : 'Ready', autoChk.checked ? 'warn' : 'off');
-      if (manualTrigger) api.toast?.('No on-screen match score detected — you can also update manually or ask @Sam in chat.');
-    } finally {
-      scanning = false;
-    }
-  }
-
-  const syncLoop = () => {
-    if (timer) { clearInterval(timer); timer = null; }
-    if (!autoChk.checked) {
-      setStatus('Off', 'off');
-      return;
-    }
-    if (overrideChk.checked) {
-      setStatus('Manual override', 'paused');
-      return;
-    }
-    setStatus('Watching screen', 'live');
-    timer = setInterval(() => scanStageScore(false), 12000);
-  };
-
-  autoChk.addEventListener('change', () => {
-    if (autoChk.checked) {
-      overrideChk.checked = false;
-      syncLoop();
-      scanStageScore(false);
-    } else {
-      syncLoop();
-    }
-  });
-  overrideChk.addEventListener('change', () => {
-    syncLoop();
-    if (overrideChk.checked && autoChk.checked) api.toast?.('Manual override on — Sam Vision paused.');
-  });
-  scanBtn?.addEventListener('click', () => scanStageScore(true));
-
-  // If the host taps manual +/- buttons while auto-track is running, automatically respect manual edits
-  $('#scoreQuick')?.addEventListener('click', (e) => {
-    if (autoChk.checked && e.target.closest('[data-sq]') && !overrideChk.checked) {
-      setStatus('Manual edit synced', 'live');
-    }
+  if (!statEl) return;
+  statEl.textContent = 'Dojo vision unavailable · manual score';
+  statEl.dataset.state = 'off';
+  if (autoChk) { autoChk.checked = false; autoChk.disabled = true; }
+  if (scanBtn) { scanBtn.disabled = true; scanBtn.textContent = 'Dojo vision unavailable'; }
+  // Stored/manual override state is intentionally not changed.
+  if (overrideChk) overrideChk.addEventListener('change', () => {
+    statEl.textContent = 'Dojo vision unavailable · manual score';
   });
 }
 
@@ -2928,158 +2838,15 @@ function initAiRecap(api) {
   syncCount();
   syncParticipantChips();
 
-  let running = false;
-
-  async function runAiRecap({ respectExisting = false, quiet = false, timeoutMs = 15000 } = {}) {
-    if (running) return null;
-    running = true;
-
-    const stageCtx = api.getStageContext?.() || {};
-    const peers = (api.getPeers?.() || []).map((p) => p.name).filter(Boolean);
-    const myName = String(stageCtx.myName || api.getMyName?.() || '').trim();
-    const transcript = (api.getTranscript?.() || []).slice(-40).map((t) => ({
-      speaker: String(t?.speaker || '').trim(),
-      text: String(t?.text || '').trim(),
-      source: t?.source || 'caption',
-    })).filter((t) => t.text);
-
-    // Include any live in-progress caption visible on stage if not already captured
-    const liveCap = String($('#capText, #capLine')?.textContent || '').trim();
-    if (liveCap && !transcript.some((t) => t.text === liveCap)) {
-      transcript.push({ speaker: myName || 'Host', text: liveCap, source: 'caption' });
-    }
-
-    const stageParticipants = Array.isArray(stageCtx.stageParticipants) && stageCtx.stageParticipants.length
-      ? stageCtx.stageParticipants
-      : (myName ? [{ name: myName, isHost: true, mic: true, cam: true, sharing: false }] : []);
-    const backstageParticipants = Array.isArray(stageCtx.backstageParticipants) ? stageCtx.backstageParticipants : [];
-    const stageNames = stageParticipants.map((p) => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
-
-    const speakers = [...new Set([
-      ...stageNames,
-      myName,
-      ...peers,
-      ...transcript.map((t) => t.speaker),
-    ].filter(Boolean))].slice(0, 12);
-
-    const activeScene = stageCtx.activeScene
-      || (api.getSceneList?.() || []).find((s) => s.id === api.activeSceneId?.())?.name
-      || 'Studio';
-    const presenting = stageCtx.presenting ?? !!api.isPresenting?.();
-    const showTitle = String(stageCtx.showTitle || $('#studioTitle')?.textContent || '').trim();
-
-    const lblSpan = btn.querySelector('span');
-    const origText = lblSpan ? lblSpan.textContent : btn.textContent;
-    btn.disabled = true;
-    btn.classList.add('is-loading');
-    if (lblSpan) lblSpan.textContent = 'Recapping…';
-    else btn.textContent = 'Recapping…';
-    setStatus('Analyzing stage context with Gemini…', 'info');
-
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl && timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
-
-    try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        ...(ctrl ? { signal: ctrl.signal } : {}),
-        body: JSON.stringify({
-          mode: 'recap',
-          ...(api.getCreds?.() || {}),
-          activeScene,
-          layout: stageCtx.layout || '',
-          presenting,
-          mediaTitle: stageCtx.mediaTitle || '',
-          banner: stageCtx.banner || '',
-          featured: stageCtx.featured || '',
-          poll: stageCtx.poll || '',
-          stageParticipants,
-          backstageParticipants,
-          recentChat: stageCtx.recentChat || api.getRecentMessages?.() || [],
-          showTitle,
-          speakers,
-          transcript,
-        }),
-      });
-      const parsed = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(parsed?.error || `Gemini AI Recap failed (${res.status}).`);
-      }
-
-      const summary = clamp50(parsed.summary || parsed.desc || '');
-      if (!summary) {
-        throw new Error('Gemini returned an empty recap. Try again.');
-      }
-
-      const participants = parseParticipants(
-        Array.isArray(parsed.participants) && parsed.participants.length
-          ? parsed.participants.join(', ')
-          : stageNames.join(', '),
-      );
-      const suggestedTitle = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 40) : '';
-
-      const hadDesc = respectExisting && !!descEl.value.trim();
-      const hadPart = respectExisting && !!(partEl?.value || '').trim();
-
-      const finalSummary = hadDesc ? clamp50(descEl.value) : summary;
-      const finalParticipants = hadPart ? parseParticipants(partEl.value) : participants;
-
-      if (!hadDesc) {
-        descEl.value = finalSummary;
-        syncCount();
-        flashInput(descEl);
-      }
-
-      if (partEl && !hadPart) {
-        partEl.value = finalParticipants.join(', ');
-        syncParticipantChips();
-        flashInput(partEl);
-      }
-
-      if (nameEl && !nameEl.value.trim() && suggestedTitle) {
-        nameEl.value = suggestedTitle;
-        flashInput(nameEl);
-      }
-
-      const pSummary = finalParticipants.length
-        ? ` · ${finalParticipants.length} ${finalParticipants.length === 1 ? 'participant' : 'participants'}`
-        : '';
-      if (!quiet) {
-        setStatus(`Gemini recap ready · ${descEl.value.length}/50 chars${pSummary}`, 'ok');
-        api.toast?.(`AI Recap ready (${descEl.value.length}/50 chars${pSummary}).`);
-      }
-
-      return {
-        ok: true,
-        summary: finalSummary,
-        participants: finalParticipants,
-        title: suggestedTitle,
-        setStatus,
-      };
-    } catch (err) {
-      const msg = err?.name === 'AbortError'
-        ? 'AI Recap timed out — saved using active stage participants.'
-        : (err?.message || 'Could not generate AI Recap right now.');
-      setStatus(msg, 'err');
-      if (!quiet) api.toast?.(msg, { err: true });
-      return {
-        ok: false,
-        error: msg,
-        summary: clamp50(descEl.value || ''),
-        participants: parseParticipants(partEl?.value || stageNames.join(', ')),
-        title: '',
-        setStatus,
-      };
-    } finally {
-      if (timer) clearTimeout(timer);
-      running = false;
-      btn.disabled = false;
-      btn.classList.remove('is-loading');
-      if (lblSpan) lblSpan.textContent = origText;
-      else btn.textContent = origText;
-    }
+  async function runAiRecap({ quiet = false } = {}) {
+    const message = 'Dojo recap unavailable. Keep your manually entered scene details.';
+    setStatus(message, 'err');
+    if (!quiet) api.toast?.(message, { err: true });
+    return { ok: false, error: message, summary: descEl.value.trim().slice(0, 50), participants: parseParticipants(partEl?.value || ''), title: '', setStatus };
   }
+  btn.disabled = true;
+  btn.textContent = 'Dojo recap unavailable';
+  setStatus('Dojo recap unavailable · manual details remain available.', 'err');
 
   window.__gatherRunAiRecap = runAiRecap;
   window.__gatherSyncRecapStatus = setStatus;
@@ -3738,8 +3505,7 @@ function initMultiCamPreview(api) {
         else if (payload?.msg) api.featureMessage?.(payload.msg);
         break;
       case 'aiAction':
-        if (payload?.kind === 'sam') api.askSamQuick?.();
-        else if (payload?.kind === 'vision') api.triggerStageVision?.();
+        if (payload?.kind === 'sam' || payload?.kind === 'vision') api.toast?.('Dojo is not connected; use manual studio controls.', { err: true });
         else if (payload?.kind === 'poll') api.openQuickPoll?.();
         else if (payload?.kind === 'hype') fireHypeBurst();
         else if (payload?.kind === 'replay30') api.triggerReplay?.();
@@ -3766,7 +3532,6 @@ function initMultiCamPreview(api) {
   }
 
   function getAiRecData() {
-    if (window.__gatherLastAiRec) return window.__gatherLastAiRec;
     const peers = api.inStudio?.() ? (api.getPeers?.() || []) : [];
     const presenting = !!api.isPresenting?.();
     const list = api.getSceneList?.() || [];
@@ -3943,8 +3708,8 @@ function initMultiCamPreview(api) {
     const rec = getAiRecData();
     if (!rec) return;
     if (aiCtxEl) aiCtxEl.textContent = rec.ctx;
-    if (aiRecNameEl) aiRecNameEl.textContent = rec.isActive ? `${rec.name} (active)` : `${rec.name} recommended`;
-    if (aiRecReasonEl) aiRecReasonEl.textContent = rec.reason;
+    if (aiRecNameEl) aiRecNameEl.textContent = rec.isActive ? `${rec.name} (active · local rule)` : `${rec.name} · local suggestion`;
+    if (aiRecReasonEl) aiRecReasonEl.textContent = `Local rule: ${rec.reason}`;
     if (aiApplyBtn) {
       aiApplyBtn.dataset.sceneId = rec.id;
       aiApplyBtn.disabled = !api.isHost?.() || rec.isActive;
@@ -4336,6 +4101,9 @@ function initMultiCamPreview(api) {
     const id = aiApplyBtn.dataset.sceneId;
     if (id) handleCommand('scene', { id });
   });
+  for (const id of ['sam','vision']) { const button = aiActionsEl?.querySelector(`[data-ai-act="${id}"]`); if(button) { button.disabled = true; button.title = 'Dojo unavailable'; } }
+  const ctrlDirectorTitle = $('#ctrlAiDeck > summary b');
+  if (ctrlDirectorTitle) ctrlDirectorTitle.textContent = 'Local director & workflow';
   aiActionsEl?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-ai-act]');
     if (!btn) return;
@@ -4721,18 +4489,13 @@ function initSmartHighlightsAndTriggers(api) {
   const pendingMomentByClipId = new Map();
 
   // Persistent agent preferences
-  let agentEnabled = store.get('shAgentEnabled', true);
+  let agentEnabled = false; // unqualified Dojo; preserve saved preference without activating it
   let agentSensitivity = store.get('shAgentSens', 'balanced');
   let autoSaveToLibrary = store.get('shAutoSaveLib', true);
 
-  if (shAgentToggle) {
-    shAgentToggle.checked = !!agentEnabled;
-    shAgentToggle.addEventListener('change', () => {
-      agentEnabled = !!shAgentToggle.checked;
-      store.set('shAgentEnabled', agentEnabled);
-      setAgentStatus(agentEnabled ? `Monitoring speaker activity · ${transitionLog.length} transition${transitionLog.length === 1 ? '' : 's'}` : 'Agent paused');
-    });
-  }
+  if (shAgentToggle) { shAgentToggle.checked = false; shAgentToggle.disabled = true; shAgentToggle.title = 'Dojo unavailable; saved preference retained.'; }
+  if (shEvalNowBtn) { shEvalNowBtn.disabled = true; shEvalNowBtn.textContent = 'Dojo unavailable'; }
+  if (shEmpty) shEmpty.textContent = 'Dojo highlight analysis is unavailable. Capture highlights manually.';
   if (shAgentSens) {
     shAgentSens.value = ['high', 'balanced', 'selective'].includes(agentSensitivity) ? agentSensitivity : 'balanced';
     shAgentSens.addEventListener('change', () => {
@@ -5075,74 +4838,12 @@ function initSmartHighlightsAndTriggers(api) {
     }
   };
 
-  /** Ask the server-side Gemini AI Highlight Agent (/api/ai mode: 'highlight-eval') to evaluate the speaker transition. */
+  // No automatic transcript or speaker data is sent while Dojo is unavailable.
   async function evaluateTransitionsWithAI({ manual = false } = {}) {
-    if (evaluating) return null;
-    const now = Date.now();
-    const c = cfg();
-    if (!manual && (!agentEnabled || !api.inStudio?.() || !api.isHost?.())) return null;
-    if (!manual && (now - lastEvalAt < c.evalCooldownMs || now - lastAutoClipAt < c.clipCooldownMs)) return null;
-
-    const recentTransitions = transitionLog.slice(-6);
-    const peers = (api.getPeers?.() || []).map((p) => ({ name: p.name || 'Speaker', level: Number(p.level) || 0, mic: !!p.mic }));
-    const transcript = (api.getTranscript?.() || []).slice(-10);
-
-    if (!manual && !recentTransitions.length) return null;
-
-    evaluating = true;
-    lastEvalAt = now;
-    setAgentStatus('AI agent evaluating speaker transition…', 'active');
-
-    try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'highlight-eval',
-          ...(api.getCreds?.() || {}),
-          transitions: recentTransitions.length
-            ? recentTransitions
-            : [{ from: peers[0]?.name || api.getMyName?.() || 'Host', to: peers[1]?.name || 'Stage', gapMs: 400, overlap: false, energy: Math.max(0.25, peers[0]?.level || 0.3) }],
-          activeSpeakers: peers.filter((p) => p.mic),
-          transcript,
-          chatVelocity: getChatVelocity(),
-          title: api.getState?.()?.title || 'Live Studio',
-          sensitivity: agentSensitivity,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || `AI Highlight Agent returned ${res.status}.`);
-      }
-
-      const latest = recentTransitions.at(-1);
-      const speakerLabel = latest && latest.from && latest.to && latest.from !== latest.to
-        ? `${latest.from} → ${latest.to}`
-        : (latest?.to || peers.sort((a, b) => b.level - a.level)[0]?.name || api.getMyName?.() || 'Host');
-
-      if (data.shouldClip || manual) {
-        lastAutoClipAt = Date.now();
-        await generate30sSmartHighlight({
-          speaker: speakerLabel,
-          title: data.title || 'High-Engagement Turn',
-          snippet: data.summary || 'High-engagement speaker transition captured by AI Highlight Agent.',
-          reason: data.reason || 'Speaker handoff',
-          peak: Math.max(0.5, (Number(data.score) || 75) / 100),
-          fromAgent: true,
-          forceSaveToLib: autoSaveToLibrary,
-        });
-      } else {
-        setAgentStatus(`Monitoring · last handoff skipped (${data.reason || 'low engagement'})`);
-      }
-      return data;
-    } catch (err) {
-      const msg = err?.message || 'AI Highlight Agent could not reach Gemini.';
-      setAgentStatus(msg, 'err');
-      if (manual) api.toast?.(msg, { err: true });
-      return null;
-    } finally {
-      evaluating = false;
-    }
+    const msg = 'Dojo highlight analysis unavailable · manual capture remains available.';
+    setAgentStatus(msg, 'err');
+    if (manual) api.toast?.(msg, { err: true });
+    return null;
   }
 
   function recordSpeakerTransition(fromName, toName, { gapMs = 0, overlap = false, energy = 0.25 } = {}) {
@@ -5227,7 +4928,7 @@ function initSmartHighlightsAndTriggers(api) {
   let lastCaptionSpeaker = '';
   let lastCaptionAt = 0;
   onSpeechOrChat((ev) => {
-    if (!ev?.text) return;
+    if (!agentEnabled || !ev?.text) return;
     const now = Date.now();
     if (ev.source === 'chat') {
       recentChatTs.push(now);
@@ -5247,17 +4948,7 @@ function initSmartHighlightsAndTriggers(api) {
     }
   });
 
-  shEvalNowBtn?.addEventListener('click', async () => {
-    shEvalNowBtn.disabled = true;
-    const orig = shEvalNowBtn.textContent;
-    shEvalNowBtn.textContent = 'Checking…';
-    try {
-      await evaluateTransitionsWithAI({ manual: true });
-    } finally {
-      shEvalNowBtn.disabled = false;
-      shEvalNowBtn.textContent = orig;
-    }
-  });
+  // The AI evaluation button stays disabled until Dojo is qualified.
 
   shCaptureBtn?.addEventListener('click', async () => {
     const peers = api.getPeers?.() || [];
@@ -5329,7 +5020,7 @@ function initSmartHighlightsAndTriggers(api) {
     api.openTab?.('highlights');
   });
 
-  setAgentStatus(agentEnabled ? 'Monitoring speaker activity · 0 transitions' : 'Agent paused');
+  setAgentStatus('Dojo highlight analysis unavailable · manual capture available');
   renderHighlights();
 
   // ---- B. AI TRIGGER LIBRARY (CUSTOM PHRASES → AUTO-APPLY WITH QUICK UNDO TOAST)
@@ -6050,121 +5741,12 @@ function initCloudClips(api) {
 
 // ---------------------------------------------------------------- 21. GEMINI LIVE STUDIO CONTROLLER (VOICE + 1 FPS STAGE VIDEO + TRANSLATE + CAPTIONS)
 function initGeminiLive(api) {
-  const modeSeg = $('#gemLiveMode');
-  const videoRow = $('#gemLiveVideoRow');
-  const videoSw = $('#gemLiveVideo');
-  const langRow = $('#gemLiveLangRow');
-  const langSel = $('#gemLiveLang');
-  const stageCapSw = $('#gemLiveStageCap');
   const toggleBtn = $('#gemLiveBtn');
   const badgeEl = $('#gemLiveBadge');
-  const logEl = $('#gemLiveLog');
-  if (!modeSeg || !toggleBtn) return;
-
-  let activeMode = 'cohost';
-
-  function setModeUI(mode) {
-    activeMode = mode;
-    $$('button[data-glmode]', modeSeg).forEach((b) => {
-      const on = b.dataset.glmode === mode;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    if (videoRow) videoRow.hidden = mode !== 'cohost';
-    if (langRow) langRow.hidden = mode !== 'translate';
-  }
-
-  modeSeg.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-glmode]');
-    if (!b) return;
-    setModeUI(b.dataset.glmode);
-  });
-
-  function appendLog(role, text) {
-    if (!logEl || !text) return;
-    logEl.hidden = false;
-    if (role === 'interim') {
-      let cur = $('.gl-line.is-interim', logEl);
-      if (!cur) {
-        cur = document.createElement('div');
-        cur.className = 'gl-line is-interim';
-        logEl.append(cur);
-      }
-      cur.textContent = text;
-    } else {
-      $('.gl-line.is-interim', logEl)?.remove();
-      const row = document.createElement('div');
-      row.className = `gl-line is-${role}`;
-      const who = role === 'assistant' ? (api.getAiName?.() || 'Sam') : (api.getMyName?.() || 'You');
-      row.innerHTML = `<b></b> <span></span>`;
-      $('b', row).textContent = `${who}:`;
-      $('span', row).textContent = text;
-      logEl.append(row);
-      while (logEl.children.length > 24) logEl.firstElementChild.remove();
-    }
-    logEl.scrollTop = logEl.scrollHeight;
-  }
-
-  const client = createGeminiLiveClient({
-    getCanvas: () => api.getCanvas?.(),
-    onStatus: (st, mode) => {
-      if (st === 'connecting') {
-        if (badgeEl) badgeEl.textContent = 'Connecting…';
-        toggleBtn.textContent = 'Stop Gemini Live';
-        toggleBtn.classList.remove('primary');
-        toggleBtn.classList.add('danger');
-      } else if (st === 'live') {
-        const lbl = mode === 'translate' ? 'Live Translate' : mode === 'transcribe' ? 'Live Captions' : 'Live Co-Host';
-        if (badgeEl) badgeEl.textContent = lbl;
-        toggleBtn.textContent = 'Stop Gemini Live';
-        toggleBtn.classList.remove('primary');
-        toggleBtn.classList.add('danger');
-      } else {
-        if (badgeEl) badgeEl.textContent = 'Unavailable';
-        toggleBtn.textContent = 'Dojo live unavailable';
-        toggleBtn.classList.remove('danger');
-        toggleBtn.classList.add('primary');
-      }
-    },
-    onTranscript: ({ role, text }) => {
-      appendLog(role, text);
-      if (!text) return;
-      const speaker = role === 'assistant' ? (api.getAiName?.() || 'Sam') : (api.getMyName?.() || 'Host');
-      const isFinal = role !== 'interim';
-      if (stageCapSw?.checked) {
-        api.showCaption?.(`gemini-live-${role}`, speaker, text, isFinal);
-        if (isFinal) api.sendCaption?.(text, true);
-      } else if (isFinal) {
-        api.addSrtEvent?.({ speaker, text, source: role === 'assistant' ? 'ai' : 'caption' });
-      }
-    },
-    onError: (msg) => {
-      api.toast?.(msg || 'Gemini Live error.', { err: true });
-    },
-  });
-
-  window.__gatherGeminiLive = client;
-
-  toggleBtn.addEventListener('click', async () => {
-    if (client.running) {
-      client.stop();
-      api.toast?.('Gemini Live stopped.');
-      return;
-    }
-    const voice = $('#aiVoiceName')?.value || 'Zephyr';
-    const lang = langSel?.value || 'es';
-    const shareVideo = videoSw ? videoSw.checked : true;
-    const name = api.getAiName?.() || 'Sam';
-    const title = api.getState?.()?.title || 'Live Studio';
-    const creds = api.getCreds?.() || {};
-    try {
-      await client.start({ mode: activeMode, voice, lang, name, title, shareVideo, creds });
-    } catch (err) {
-      api.toast?.(err?.message || 'Could not start Gemini Live.', { err: true });
-    }
-  });
-
-  setModeUI('cohost');
+  if (badgeEl) badgeEl.textContent = 'Unavailable';
+  if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = 'Dojo live unavailable'; }
+  // Preserve the compatibility handle without opening a microphone, canvas or socket.
+  window.__gatherGeminiLive = { running: false, stop() {}, async start() { throw new Error('Dojo live unavailable.'); } };
 }
 
 // ---------------------------------------------------------------- 22. SYNCHRONIZED TRANSCRIPT & CAPTIONS SRT EXPORT (AI PANEL)
