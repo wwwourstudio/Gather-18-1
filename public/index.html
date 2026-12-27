@@ -73,6 +73,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="/style.css?v=20261219d">
 <link rel="stylesheet" href="/audience-panel.css?v=20261227b">
 <link rel="stylesheet" href="/panels.css?v=20261224a">
+<link rel="stylesheet" href="/gaming-panel.css?v=20261227b">
 </head>
 <body class="pre">
 <div class="boot" id="boot" role="status" aria-live="polite">
@@ -1698,6 +1699,70 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <label class="toggle-row"><span><b>Game first</b><small>While a game is on, the studio spends less on its own extras (camera effects, the ambient glow) so frames go to the game.</small></span><input type="checkbox" class="toggle" id="gmGameFirst" role="switch"></label>
           </div></details>
 
+          <details class="psec" data-sec="gaming-score" open><summary><b>Scoreboard</b><span class="hint">on stage &amp; the watch page</span></summary><div class="psec-body">
+            <button type="button" class="btn sm primary" id="scoreAdd"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add a scoreboard to the stage</button>
+            <div class="score-quick" id="scoreQuick" hidden>
+              <div class="score-q-side" id="scoreSide-a"><input class="input sm" id="scoreName-a" maxlength="20" aria-label="Left side name"><div class="score-step"><button type="button" class="icon-btn sm" data-sq="a:-1" aria-label="Left side minus one">−</button><b class="num" id="scoreVal-a">0</b><button type="button" class="icon-btn sm" data-sq="a:1" aria-label="Left side plus one">+</button></div></div>
+              <div class="score-q-side" id="scoreSide-b"><input class="input sm" id="scoreName-b" maxlength="20" aria-label="Right side name"><div class="score-step"><button type="button" class="icon-btn sm" data-sq="b:-1" aria-label="Right side minus one">−</button><b class="num" id="scoreVal-b">0</b><button type="button" class="icon-btn sm" data-sq="b:1" aria-label="Right side plus one">+</button></div></div>
+              <div class="row2"><input class="input sm" id="scoreRound" maxlength="24" placeholder="Round 3 · Best of 5" aria-label="Round"><input class="input sm" id="scoreMap" maxlength="32" placeholder="Map / mode" aria-label="Map or mode"></div>
+              <div class="row"><button type="button" class="btn sm" data-sq="swap">Swap sides</button><button type="button" class="btn sm ghost" data-sq="reset">Reset</button></div>
+            </div>
+            <div class="gm-ai-score" id="gmAiScoreWrap">
+              <div class="gm-ai-score-head">
+                <span class="gm-ai-score-badge"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Sam Vision Auto-Track</span>
+                <span class="gm-ai-score-stat" id="gmScoreVisionStat">Off</span>
+              </div>
+              <label class="toggle-row">
+                <span><b>Auto-update from screen</b><small>Sam reads on-screen match scores from your live game feed.</small></span>
+                <input type="checkbox" class="toggle sm" id="gmScoreVisionOn" role="switch">
+              </label>
+              <label class="toggle-row">
+                <span><b>Manual override</b><small>Pause AI auto-updates while you edit scores by hand or via @Sam.</small></span>
+                <input type="checkbox" class="toggle sm" id="gmScoreManualOverride" role="switch">
+              </label>
+              <div class="row">
+                <button type="button" class="btn sm ghost grow" id="gmScoreScanNow">Scan screen now</button>
+              </div>
+            </div>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-hud" open><summary><b>Match timer &amp; counters</b><span class="hint">live game HUD</span></summary><div class="psec-body">
+            <div class="gm-watch-box">
+              <div class="gm-watch-top">
+                <span class="gm-watch-lbl">Match / Speedrun timer</span>
+                <b class="num gm-watch-time" id="gmTimerDisplay">00:00.0</b>
+              </div>
+              <div class="row">
+                <button type="button" class="btn sm primary" id="gmTimerToggle">Start</button>
+                <button type="button" class="btn sm" id="gmTimerSplit">Split</button>
+                <button type="button" class="btn sm ghost" id="gmTimerReset">Reset</button>
+                <span class="grow"></span>
+                <button type="button" class="btn sm ghost" id="gmStatsReset">Reset stats</button>
+              </div>
+              <div class="gm-splits" id="gmSplits" hidden></div>
+            </div>
+            <label class="toggle-row"><span><b>Show game HUD on stage</b><small>Compact bar with your game, rank, counters &amp; match timer.</small></span><input type="checkbox" class="toggle" id="gmHudOn" role="switch"></label>
+            <div class="row2">
+              <label class="fld"><span>Game title</span><input class="input sm" id="gmGameTitle" maxlength="36" placeholder="e.g. Valorant, Elden Ring"></label>
+              <label class="fld"><span>Rank / Mode</span><input class="input sm" id="gmGameMode" maxlength="24" placeholder="e.g. Ranked · Solo"></label>
+            </div>
+            <label class="fld"><span>Squad mates <em>optional, comma-separated</em></span><input class="input sm" id="gmSquad" maxlength="120" placeholder="e.g. Nova (IGL), Kestrel (Frag), Byte (Support)"></label>
+            <div class="gm-counters" id="gmCounters">
+              <div class="gm-stat" data-stat="wins"><span>Wins</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Wins minus one">−</button><b class="num" id="gmStatWins">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Wins plus one">+</button></div></div>
+              <div class="gm-stat" data-stat="losses"><span>Losses</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Losses minus one">−</button><b class="num" id="gmStatLosses">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Losses plus one">+</button></div></div>
+              <div class="gm-stat" data-stat="kills"><span>Kills</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Kills minus one">−</button><b class="num" id="gmStatKills">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Kills plus one">+</button></div></div>
+              <div class="gm-stat" data-stat="deaths"><span>Deaths</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Deaths minus one">−</button><b class="num" id="gmStatDeaths">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Deaths plus one">+</button></div></div>
+            </div>
+          </div></details>
+
+          <details class="psec" data-sec="gaming-queue" open><summary><b>Challenge queue</b><span class="hint">play the streamer</span></summary><div class="psec-body">
+            <label class="toggle-row"><span><b>Take challengers</b><small>Viewers line up from the watch page with their platform, handle and the game.</small></span><input type="checkbox" class="toggle" id="wpQueue" role="switch"></label>
+            <label class="fld"><span>Lobby / party code <em>sent only to who you accept</em></span><input id="wpLobbyCode" maxlength="48" placeholder="e.g. XK7-2PQ" spellcheck="false"></label>
+            <div class="row"><button type="button" class="btn sm primary" id="queueNext">Call next player</button><button type="button" class="btn sm ghost" id="queueClear">Clear queue</button></div>
+            <ol class="queue-list chal" id="queueList"></ol>
+            <p class="hint empty-note" id="queueEmptyHint">Turn on “Take challengers” and viewers can line up with their platform, handle and the game they want to play.</p>
+          </div></details>
+
           <details class="psec" data-sec="gaming-audio" open><summary><b>Game &amp; mic audio</b><span class="hint">levels going out</span></summary><div class="psec-body">
             <div class="fld"><span>Game</span><div class="meter"><i id="gmGameLevel"></i></div></div>
             <div class="fld"><span>Microphone</span><div class="meter"><i id="gmMicLevel"></i></div></div>
@@ -1728,70 +1793,10 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div>
           </div></details>
 
-          <details class="psec" data-sec="gaming-hud" open><summary><b>Live game HUD &amp; counters</b><span class="hint">overlay on stage</span></summary><div class="psec-body">
-            <label class="toggle-row"><span><b>Show game HUD on stage</b><small>Compact bar with your game, rank, counters &amp; match timer.</small></span><input type="checkbox" class="toggle" id="gmHudOn" role="switch"></label>
-            <div class="row2">
-              <label class="fld"><span>Game title</span><input class="input sm" id="gmGameTitle" maxlength="36" placeholder="e.g. Valorant, Elden Ring"></label>
-              <label class="fld"><span>Rank / Mode</span><input class="input sm" id="gmGameMode" maxlength="24" placeholder="e.g. Ranked · Solo"></label>
-            </div>
-            <label class="fld"><span>Squad mates <em>optional, comma-separated</em></span><input class="input sm" id="gmSquad" maxlength="120" placeholder="e.g. Nova (IGL), Kestrel (Frag), Byte (Support)"></label>
-            <div class="gm-counters" id="gmCounters">
-              <div class="gm-stat" data-stat="wins"><span>Wins</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Wins minus one">−</button><b class="num" id="gmStatWins">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Wins plus one">+</button></div></div>
-              <div class="gm-stat" data-stat="losses"><span>Losses</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Losses minus one">−</button><b class="num" id="gmStatLosses">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Losses plus one">+</button></div></div>
-              <div class="gm-stat" data-stat="kills"><span>Kills</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Kills minus one">−</button><b class="num" id="gmStatKills">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Kills plus one">+</button></div></div>
-              <div class="gm-stat" data-stat="deaths"><span>Deaths</span><div class="gm-step"><button type="button" class="icon-btn sm" data-delta="-1" aria-label="Deaths minus one">−</button><b class="num" id="gmStatDeaths">0</b><button type="button" class="icon-btn sm" data-delta="1" aria-label="Deaths plus one">+</button></div></div>
-            </div>
-            <div class="gm-watch-box">
-              <div class="gm-watch-top">
-                <span class="gm-watch-lbl">Match / Speedrun timer</span>
-                <b class="num gm-watch-time" id="gmTimerDisplay">00:00.0</b>
-              </div>
-              <div class="row">
-                <button type="button" class="btn sm primary" id="gmTimerToggle">Start</button>
-                <button type="button" class="btn sm" id="gmTimerSplit">Split</button>
-                <button type="button" class="btn sm ghost" id="gmTimerReset">Reset</button>
-                <span class="grow"></span>
-                <button type="button" class="btn sm ghost" id="gmStatsReset">Reset stats</button>
-              </div>
-              <div class="gm-splits" id="gmSplits" hidden></div>
-            </div>
+          <details class="psec" data-sec="gaming-lobby" open><summary><b>Lobby &amp; rig</b><span class="hint">on the watch page</span></summary><div class="psec-body">
+            <label class="fld"><span>Lobby / party code</span><input id="wpLobby" maxlength="40" placeholder="e.g. XK7-2PQ or discord.gg/yourserver" spellcheck="false"></label>
+            <label class="fld"><span>Rig &amp; settings <em>one per line</em></span><textarea id="wpRig" rows="4" maxlength="400" placeholder="GPU: RTX 4080&#10;Mouse: Viper V3 · 800 DPI&#10;Sens: 0.35 · 103 FOV"></textarea></label>
           </div></details>
-
-          <details class="psec" data-sec="gaming-score" open><summary><b>Scoreboard</b><span class="hint">on stage &amp; the watch page</span></summary><div class="psec-body">
-            <button type="button" class="btn sm primary" id="scoreAdd"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>Add a scoreboard to the stage</button>
-            <div class="score-quick" id="scoreQuick" hidden>
-              <div class="score-q-side" id="scoreSide-a"><input class="input sm" id="scoreName-a" maxlength="20" aria-label="Left side name"><div class="score-step"><button type="button" class="icon-btn sm" data-sq="a:-1" aria-label="Left side minus one">−</button><b class="num" id="scoreVal-a">0</b><button type="button" class="icon-btn sm" data-sq="a:1" aria-label="Left side plus one">+</button></div></div>
-              <div class="score-q-side" id="scoreSide-b"><input class="input sm" id="scoreName-b" maxlength="20" aria-label="Right side name"><div class="score-step"><button type="button" class="icon-btn sm" data-sq="b:-1" aria-label="Right side minus one">−</button><b class="num" id="scoreVal-b">0</b><button type="button" class="icon-btn sm" data-sq="b:1" aria-label="Right side plus one">+</button></div></div>
-              <div class="row2"><input class="input sm" id="scoreRound" maxlength="24" placeholder="Round 3 · Best of 5" aria-label="Round"><input class="input sm" id="scoreMap" maxlength="32" placeholder="Map / mode" aria-label="Map or mode"></div>
-              <div class="row"><button type="button" class="btn sm" data-sq="swap">Swap sides</button><button type="button" class="btn sm ghost" data-sq="reset">Reset</button></div>
-            </div>
-            <div class="gm-ai-score" id="gmAiScoreWrap">
-              <div class="gm-ai-score-head">
-                <span class="gm-ai-score-badge"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Sam Vision Auto-Track</span>
-                <span class="gm-ai-score-stat" id="gmScoreVisionStat">Off</span>
-              </div>
-              <label class="toggle-row">
-                <span><b>Auto-update from screen</b><small>Sam reads on-screen match scores from your live game feed.</small></span>
-                <input type="checkbox" class="toggle sm" id="gmScoreVisionOn" role="switch">
-              </label>
-              <label class="toggle-row">
-                <span><b>Manual override</b><small>Pause AI auto-updates while you edit scores by hand or via @Sam.</small></span>
-                <input type="checkbox" class="toggle sm" id="gmScoreManualOverride" role="switch">
-              </label>
-              <div class="row">
-                <button type="button" class="btn sm ghost grow" id="gmScoreScanNow">Scan screen now</button>
-              </div>
-            </div>
-          </div></details>
-
-          <details class="psec" data-sec="gaming-queue" open><summary><b>Challenge queue</b><span class="hint">play the streamer</span></summary><div class="psec-body">
-            <label class="toggle-row"><span><b>Take challengers</b><small>Viewers line up from the watch page with their platform, handle and the game.</small></span><input type="checkbox" class="toggle" id="wpQueue" role="switch"></label>
-            <label class="fld"><span>Lobby / party code <em>sent only to who you accept</em></span><input id="wpLobbyCode" maxlength="48" placeholder="e.g. XK7-2PQ" spellcheck="false"></label>
-            <div class="row"><button type="button" class="btn sm primary" id="queueNext">Call next player</button><button type="button" class="btn sm ghost" id="queueClear">Clear queue</button></div>
-            <ol class="queue-list chal" id="queueList"></ol>
-            <p class="hint empty-note" id="queueEmptyHint">Turn on “Take challengers” and viewers can line up with their platform, handle and the game they want to play.</p>
-          </div></details>
-
           <details class="psec" data-sec="gaming-bounties" open><summary><b>Bounties</b><span class="hint">challenges on stream</span></summary><div class="psec-body form">
             <div class="bty-new">
               <input class="input sm" id="btyText" maxlength="120" placeholder="The challenge — e.g. Win the next round with pistols only">
@@ -1833,10 +1838,6 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </div></details>
           </div></details>
 
-          <details class="psec" data-sec="gaming-lobby" open><summary><b>Lobby &amp; rig</b><span class="hint">on the watch page</span></summary><div class="psec-body">
-            <label class="fld"><span>Lobby / party code</span><input id="wpLobby" maxlength="40" placeholder="e.g. XK7-2PQ or discord.gg/yourserver" spellcheck="false"></label>
-            <label class="fld"><span>Rig &amp; settings <em>one per line</em></span><textarea id="wpRig" rows="4" maxlength="400" placeholder="GPU: RTX 4080&#10;Mouse: Viper V3 · 800 DPI&#10;Sens: 0.35 · 103 FOV"></textarea></label>
-          </div></details>
         </div>
       </section>
 

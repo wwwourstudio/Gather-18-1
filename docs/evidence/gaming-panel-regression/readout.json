@@ -1,0 +1,1335 @@
+{
+  "checks": 105,
+  "results": [
+    {
+      "width": 320,
+      "kind": "baseline",
+      "order": [
+        "gaming-shoutout",
+        "gaming-source",
+        "gaming-perf",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-hud",
+        "gaming-score",
+        "gaming-queue",
+        "gaming-bounties",
+        "gaming-lobby"
+      ],
+      "open": [
+        "gaming-shoutout"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 901,
+      "navDisplay": "flex",
+      "navGrid": "none",
+      "navVerticalOverflow": 0,
+      "navWidth": 320,
+      "navBoxes": [
+        [
+          12,
+          490,
+          114.578125
+        ],
+        [
+          131.578125,
+          490,
+          110.953125
+        ],
+        [
+          247.53125,
+          490,
+          98.71875
+        ],
+        [
+          351.25,
+          490,
+          129
+        ],
+        [
+          485.25,
+          490,
+          146.3125
+        ],
+        [
+          636.5625,
+          490,
+          174.828125
+        ],
+        [
+          816.390625,
+          490,
+          91.90625
+        ],
+        [
+          913.296875,
+          490,
+          120.296875
+        ],
+        [
+          1038.59375,
+          490,
+          75.703125
+        ],
+        [
+          1119.296875,
+          490,
+          89.75
+        ]
+      ],
+      "bodyHeight": 379,
+      "sourceTop": 968.625,
+      "bodyTop": 521,
+      "scoreHeader": 1403.6875,
+      "queueHeader": 1478.03125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 320,
+      "kind": "candidate",
+      "order": [
+        "gaming-source",
+        "gaming-perf",
+        "gaming-score",
+        "gaming-hud",
+        "gaming-queue",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-lobby",
+        "gaming-bounties",
+        "gaming-shoutout"
+      ],
+      "open": [
+        "gaming-source"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 0,
+      "navDisplay": "grid",
+      "navGrid": "96px 96px 96px",
+      "navVerticalOverflow": 0,
+      "navWidth": 300,
+      "navBoxes": [
+        [
+          12,
+          490,
+          96
+        ],
+        [
+          112,
+          494.796875,
+          96
+        ],
+        [
+          212,
+          494.796875,
+          96
+        ],
+        [
+          12,
+          533.59375,
+          96
+        ],
+        [
+          112,
+          533.59375,
+          96
+        ],
+        [
+          212,
+          533.59375,
+          96
+        ],
+        [
+          12,
+          577.1875,
+          96
+        ],
+        [
+          112,
+          581.984375,
+          96
+        ],
+        [
+          212,
+          581.984375,
+          96
+        ],
+        [
+          12,
+          620.78125,
+          96
+        ]
+      ],
+      "bodyHeight": 228.625,
+      "sourceTop": 679.375,
+      "bodyTop": 671.375,
+      "scoreHeader": 971.40625,
+      "queueHeader": 1090.09375,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "baseline",
+      "order": [
+        "gaming-shoutout",
+        "gaming-source",
+        "gaming-perf",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-hud",
+        "gaming-score",
+        "gaming-queue",
+        "gaming-bounties",
+        "gaming-lobby"
+      ],
+      "open": [
+        "gaming-shoutout"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 831,
+      "navDisplay": "flex",
+      "navGrid": "none",
+      "navVerticalOverflow": 0,
+      "navWidth": 390,
+      "navBoxes": [
+        [
+          12,
+          529.375,
+          114.578125
+        ],
+        [
+          131.578125,
+          529.375,
+          110.953125
+        ],
+        [
+          247.53125,
+          529.375,
+          98.71875
+        ],
+        [
+          351.25,
+          529.375,
+          129
+        ],
+        [
+          485.25,
+          529.375,
+          146.3125
+        ],
+        [
+          636.5625,
+          529.375,
+          174.828125
+        ],
+        [
+          816.390625,
+          529.375,
+          91.90625
+        ],
+        [
+          913.296875,
+          529.375,
+          120.296875
+        ],
+        [
+          1038.59375,
+          529.375,
+          75.703125
+        ],
+        [
+          1119.296875,
+          529.375,
+          89.75
+        ]
+      ],
+      "bodyHeight": 339.625,
+      "sourceTop": 1008,
+      "bodyTop": 560.375,
+      "scoreHeader": 1443.0625,
+      "queueHeader": 1517.40625,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "candidate",
+      "order": [
+        "gaming-source",
+        "gaming-perf",
+        "gaming-score",
+        "gaming-hud",
+        "gaming-queue",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-lobby",
+        "gaming-bounties",
+        "gaming-shoutout"
+      ],
+      "open": [
+        "gaming-source"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 0,
+      "navDisplay": "grid",
+      "navGrid": "119.328px 119.328px 119.344px",
+      "navVerticalOverflow": 0,
+      "navWidth": 370,
+      "navBoxes": [
+        [
+          12,
+          529.375,
+          119.328125
+        ],
+        [
+          135.328125,
+          529.375,
+          119.328125
+        ],
+        [
+          258.65625,
+          529.375,
+          119.34375
+        ],
+        [
+          12,
+          563.375,
+          119.328125
+        ],
+        [
+          135.328125,
+          568.171875,
+          119.328125
+        ],
+        [
+          258.65625,
+          563.375,
+          119.34375
+        ],
+        [
+          12,
+          606.96875,
+          119.328125
+        ],
+        [
+          135.328125,
+          611.765625,
+          119.328125
+        ],
+        [
+          258.65625,
+          611.765625,
+          119.34375
+        ],
+        [
+          12,
+          650.5625,
+          119.328125
+        ]
+      ],
+      "bodyHeight": 208.4375,
+      "sourceTop": 699.5625,
+      "bodyTop": 691.5625,
+      "scoreHeader": 991.59375,
+      "queueHeader": 1110.28125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "baseline",
+      "order": [
+        "gaming-shoutout",
+        "gaming-source",
+        "gaming-perf",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-hud",
+        "gaming-score",
+        "gaming-queue",
+        "gaming-bounties",
+        "gaming-lobby"
+      ],
+      "open": [
+        "gaming-shoutout"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 453,
+      "navDisplay": "flex",
+      "navGrid": "none",
+      "navVerticalOverflow": 0,
+      "navWidth": 768,
+      "navBoxes": [
+        [
+          12,
+          650,
+          114.578125
+        ],
+        [
+          131.578125,
+          650,
+          110.953125
+        ],
+        [
+          247.53125,
+          650,
+          98.71875
+        ],
+        [
+          351.25,
+          650,
+          129
+        ],
+        [
+          485.25,
+          650,
+          146.3125
+        ],
+        [
+          636.5625,
+          650,
+          174.828125
+        ],
+        [
+          816.390625,
+          650,
+          91.90625
+        ],
+        [
+          913.296875,
+          650,
+          120.296875
+        ],
+        [
+          1038.59375,
+          650,
+          75.703125
+        ],
+        [
+          1119.296875,
+          650,
+          89.75
+        ]
+      ],
+      "bodyHeight": 219,
+      "sourceTop": 1110.625,
+      "bodyTop": 681,
+      "scoreHeader": 1545.6875,
+      "queueHeader": 1620.03125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "candidate",
+      "order": [
+        "gaming-source",
+        "gaming-perf",
+        "gaming-score",
+        "gaming-hud",
+        "gaming-queue",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-lobby",
+        "gaming-bounties",
+        "gaming-shoutout"
+      ],
+      "open": [
+        "gaming-source"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 0,
+      "navDisplay": "grid",
+      "navGrid": "145.594px 145.594px 145.609px 145.594px 145.609px",
+      "navVerticalOverflow": 0,
+      "navWidth": 748,
+      "navBoxes": [
+        [
+          12,
+          654.796875,
+          145.59375
+        ],
+        [
+          161.59375,
+          654.796875,
+          145.59375
+        ],
+        [
+          311.1875,
+          654.796875,
+          145.609375
+        ],
+        [
+          460.796875,
+          650,
+          145.59375
+        ],
+        [
+          610.390625,
+          654.796875,
+          145.609375
+        ],
+        [
+          12,
+          693.59375,
+          145.59375
+        ],
+        [
+          161.59375,
+          693.59375,
+          145.59375
+        ],
+        [
+          311.1875,
+          693.59375,
+          145.609375
+        ],
+        [
+          460.796875,
+          693.59375,
+          145.59375
+        ],
+        [
+          610.390625,
+          693.59375,
+          145.609375
+        ]
+      ],
+      "bodyHeight": 165.40625,
+      "sourceTop": 742.59375,
+      "bodyTop": 734.59375,
+      "scoreHeader": 1034.625,
+      "queueHeader": 1153.3125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "baseline",
+      "order": [
+        "gaming-shoutout",
+        "gaming-source",
+        "gaming-perf",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-hud",
+        "gaming-score",
+        "gaming-queue",
+        "gaming-bounties",
+        "gaming-lobby"
+      ],
+      "open": [
+        "gaming-shoutout"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 879,
+      "navDisplay": "flex",
+      "navGrid": "none",
+      "navVerticalOverflow": 0,
+      "navWidth": 342,
+      "navBoxes": [
+        [
+          883,
+          154,
+          114.578125
+        ],
+        [
+          1002.578125,
+          154,
+          110.953125
+        ],
+        [
+          1118.53125,
+          154,
+          98.71875
+        ],
+        [
+          1222.25,
+          154,
+          129
+        ],
+        [
+          1356.25,
+          154,
+          146.3125
+        ],
+        [
+          1507.5625,
+          154,
+          174.828125
+        ],
+        [
+          1687.390625,
+          154,
+          91.90625
+        ],
+        [
+          1784.296875,
+          154,
+          120.296875
+        ],
+        [
+          1909.59375,
+          154,
+          75.703125
+        ],
+        [
+          1990.296875,
+          154,
+          89.75
+        ]
+      ],
+      "bodyHeight": 715,
+      "sourceTop": 603.125,
+      "bodyTop": 185,
+      "scoreHeader": 1038.1875,
+      "queueHeader": 1112.53125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "candidate",
+      "order": [
+        "gaming-source",
+        "gaming-perf",
+        "gaming-score",
+        "gaming-hud",
+        "gaming-queue",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-lobby",
+        "gaming-bounties",
+        "gaming-shoutout"
+      ],
+      "open": [
+        "gaming-source"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 0,
+      "navDisplay": "grid",
+      "navGrid": "103.328px 103.328px 103.344px",
+      "navVerticalOverflow": 0,
+      "navWidth": 322,
+      "navBoxes": [
+        [
+          883,
+          154,
+          103.328125
+        ],
+        [
+          990.328125,
+          154,
+          103.328125
+        ],
+        [
+          1097.65625,
+          154,
+          103.34375
+        ],
+        [
+          883,
+          188,
+          103.328125
+        ],
+        [
+          990.328125,
+          188,
+          103.328125
+        ],
+        [
+          1097.65625,
+          188,
+          103.34375
+        ],
+        [
+          883,
+          231.59375,
+          103.328125
+        ],
+        [
+          990.328125,
+          236.390625,
+          103.328125
+        ],
+        [
+          1097.65625,
+          236.390625,
+          103.34375
+        ],
+        [
+          883,
+          275.1875,
+          103.328125
+        ]
+      ],
+      "bodyHeight": 574.21875,
+      "sourceTop": 333.78125,
+      "bodyTop": 325.78125,
+      "scoreHeader": 625.8125,
+      "queueHeader": 744.5,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "baseline",
+      "order": [
+        "gaming-shoutout",
+        "gaming-source",
+        "gaming-perf",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-hud",
+        "gaming-score",
+        "gaming-queue",
+        "gaming-bounties",
+        "gaming-lobby"
+      ],
+      "open": [
+        "gaming-shoutout"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 879,
+      "navDisplay": "flex",
+      "navGrid": "none",
+      "navVerticalOverflow": 0,
+      "navWidth": 342,
+      "navBoxes": [
+        [
+          1523,
+          154,
+          114.578125
+        ],
+        [
+          1642.578125,
+          154,
+          110.953125
+        ],
+        [
+          1758.53125,
+          154,
+          98.71875
+        ],
+        [
+          1862.25,
+          154,
+          129
+        ],
+        [
+          1996.25,
+          154,
+          146.3125
+        ],
+        [
+          2147.5625,
+          154,
+          174.828125
+        ],
+        [
+          2327.390625,
+          154,
+          91.90625
+        ],
+        [
+          2424.296875,
+          154,
+          120.296875
+        ],
+        [
+          2549.59375,
+          154,
+          75.703125
+        ],
+        [
+          2630.296875,
+          154,
+          89.75
+        ]
+      ],
+      "bodyHeight": 715,
+      "sourceTop": 603.125,
+      "bodyTop": 185,
+      "scoreHeader": 1038.1875,
+      "queueHeader": 1112.53125,
+      "bodyBottom": 900,
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "candidate",
+      "order": [
+        "gaming-source",
+        "gaming-perf",
+        "gaming-score",
+        "gaming-hud",
+        "gaming-queue",
+        "gaming-audio",
+        "gaming-quick",
+        "gaming-lobby",
+        "gaming-bounties",
+        "gaming-shoutout"
+      ],
+      "open": [
+        "gaming-source"
+      ],
+      "ids": [
+        "btyAccent",
+        "btyAdd",
+        "btyAuto",
+        "btyClearDone",
+        "btyGoal",
+        "btyMax",
+        "btyMin",
+        "btyProg",
+        "btyReward",
+        "btyText",
+        "btyTitle",
+        "btyWho",
+        "btyWhoOn",
+        "gmCardCancel",
+        "gmCardGo",
+        "gmCardSelect",
+        "gmDuckGame",
+        "gmGameFirst",
+        "gmGameMode",
+        "gmGameTitle",
+        "gmHudOn",
+        "gmScoreManualOverride",
+        "gmScoreScanNow",
+        "gmScoreVisionOn",
+        "gmSourceStop",
+        "gmSquad",
+        "gmStatsReset",
+        "gmTimerReset",
+        "gmTimerSplit",
+        "gmTimerToggle",
+        "queueClear",
+        "queueNext",
+        "scoreAdd",
+        "scoreMap",
+        "scoreName-a",
+        "scoreName-b",
+        "scoreRound",
+        "soGame",
+        "soGo",
+        "soName",
+        "soRaid",
+        "soStop",
+        "soUrl",
+        "wpLobby",
+        "wpLobbyCode",
+        "wpQueue",
+        "wpRig"
+      ],
+      "scrollOverflow": 0,
+      "navOverflow": 0,
+      "navDisplay": "grid",
+      "navGrid": "103.328px 103.328px 103.344px",
+      "navVerticalOverflow": 0,
+      "navWidth": 322,
+      "navBoxes": [
+        [
+          1523,
+          154,
+          103.328125
+        ],
+        [
+          1630.328125,
+          154,
+          103.328125
+        ],
+        [
+          1737.65625,
+          154,
+          103.34375
+        ],
+        [
+          1523,
+          188,
+          103.328125
+        ],
+        [
+          1630.328125,
+          188,
+          103.328125
+        ],
+        [
+          1737.65625,
+          188,
+          103.34375
+        ],
+        [
+          1523,
+          231.59375,
+          103.328125
+        ],
+        [
+          1630.328125,
+          236.390625,
+          103.328125
+        ],
+        [
+          1737.65625,
+          236.390625,
+          103.34375
+        ],
+        [
+          1523,
+          275.1875,
+          103.328125
+        ]
+      ],
+      "bodyHeight": 574.21875,
+      "sourceTop": 333.78125,
+      "bodyTop": 325.78125,
+      "scoreHeader": 625.8125,
+      "queueHeader": 744.5,
+      "bodyBottom": 900,
+      "errors": []
+    }
+  ]
+}

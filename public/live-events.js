@@ -711,7 +711,7 @@ export function initLiveEvents(api) {
   if (shop) {
     const tips = $('details[data-sec="shop-shopify"]', shop); const au = buildAuction(api), gw = buildGiveaway(api); if (tips) tips.before(au, gw); else shop.append(au, gw); const sales = buildSales(api), first = shop.querySelector(':scope > details.psec'); if (first) first.before(sales); else shop.prepend(sales); sales.after(buildOrders(api)); gw.after(buildGroupBuy(api), buildDrop(api), buildPriceGame(api)); }
   const play = $('.panel[data-panel="gaming"] .panel-body');
-  if (play) play.prepend(buildShoutout(api));
+  if (play) play.append(buildShoutout(api));
   // The host catches up after a reload; while something runs, the panel clock ticks and entries are re-counted.
   let lastGet = 0;
   setInterval(() => {

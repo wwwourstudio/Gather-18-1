@@ -1,0 +1,114 @@
+/* Gaming workspace: setup and live operation first; ancillary actions stay reachable. */
+#side.side .panel[data-panel="gaming"] > .panel-body {
+  gap: 7px !important;
+  padding: 8px 10px 12px !important;
+  min-width: 0;
+}
+#side.side .panel[data-panel="gaming"] .psec {
+  min-width: 0;
+  border-radius: 10px;
+}
+#side.side .panel[data-panel="gaming"] .psec > summary {
+  min-height: 42px !important;
+  padding: 7px 10px !important;
+  gap: 2px 6px !important;
+}
+#side.side .panel[data-panel="gaming"] .psec > summary > b {
+  font-size: 13px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#side.side .panel[data-panel="gaming"] .psec > summary .hint {
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#side.side .panel[data-panel="gaming"] .psec > .psec-body {
+  gap: 8px !important;
+  padding: 8px 10px 10px !important;
+  min-width: 0;
+}
+#side.side .panel[data-panel="gaming"] .gm-action-grid {
+  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
+#side.side .panel[data-panel="gaming"] .gm-act-btn {
+  min-height: 36px;
+  height: auto;
+  padding: 5px 7px;
+  line-height: 1.25;
+  justify-content: flex-start;
+}
+#side.side .panel[data-panel="gaming"] .gm-act-btn span {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#side.side .panel[data-panel="gaming"] :is(.row,.gm-presets,.gm-sfx-row) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#side.side .panel[data-panel="gaming"] .gm-sfx-row {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+#side.side .panel[data-panel="gaming"] :is(.row2,.row3,.gm-counters,.gm-perf,.score-quick,.score-q-side,.gm-watch-box,.fld) { min-width: 0; }
+#side.side .panel[data-panel="gaming"] .row2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#side.side .panel[data-panel="gaming"] .row3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#side.side .panel[data-panel="gaming"] :is(.fld > span,.hint,.toggle-row > span,.gm-perf-cell b,.gm-watch-lbl) { overflow-wrap: anywhere; }
+#side.side .panel[data-panel="gaming"] :is(.gm-stat,.gm-perf-cell) { min-width: 0; padding: 5px 6px; }
+#side.side .panel[data-panel="gaming"] .gm-stat { flex-wrap: wrap; }
+#side.side .panel[data-panel="gaming"] .gm-step { margin-left: auto; }
+#side.side .panel[data-panel="gaming"] .gm-watch-box { padding: 8px; }
+#side.side .panel[data-panel="gaming"] .gm-watch-top { flex-wrap: wrap; }
+#side.side .panel[data-panel="gaming"] .gm-watch-time { margin-left: auto; }
+#side.side .panel[data-panel="gaming"] :is(button,summary,input,select,textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#side.side .panel[data-panel="gaming"] button:not([hidden]) { white-space: normal; }
+@media (pointer: coarse) {
+  #side.side .panel[data-panel="gaming"] :is(.gm-act-btn,.psec > summary,.btn) { min-height: 44px !important; }
+}
+
+/* The studio's canonical panels.css uses #side and important rules. Override
+   only Gaming here, keeping the actual settings finder and section chips. */
+#side.side .panel[data-panel="gaming"] > .ph-tools .ph-chips:not([hidden]) {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 2px !important;
+  max-height: none;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  scrollbar-width: thin;
+}
+#side.side .panel[data-panel="gaming"] .ph-chip {
+  min-width: 0 !important;
+  min-height: 28px !important;
+  height: auto !important;
+  padding: 4px !important;
+  white-space: normal !important;
+  line-height: 1.15 !important;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#side.side .panel[data-panel="gaming"] .ph-find-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  min-width: 0;
+}
+#side.side .panel[data-panel="gaming"] .ph-find input { min-width: 0 !important; }
+#side.side .panel[data-panel="gaming"] .ph-tools .ph-chips[hidden] { display: none !important; }
+
+#side.side .panel[data-panel="gaming"] .ph-chip { grid-column: auto !important; width: 100% !important; justify-self: stretch; }
+
+@media (min-width: 600px) and (max-width: 1000px) {
+  #side.side .panel[data-panel="gaming"] > .ph-tools .ph-chips:not([hidden]) {
+    grid-template-columns: repeat(5,minmax(0,1fr)) !important;
+  }
+}
