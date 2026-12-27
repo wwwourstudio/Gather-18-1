@@ -16,7 +16,7 @@ import { createAccount } from './account.js';
 import { createAssistant } from './assistant.js';
 import { createSamChat } from './sam-chat.js';
 import { initChatTools } from './chat-tools.js';
-import { createAutoMoments } from './auto-moments.js';
+import { createAutoMoments } from './auto-moments.js?v=20261227-clipready1';
 import { createLiveChat, classifyChatMessage } from './livechat.js';
 import { createViewerCount } from './viewers.js';
 import { createRealtimeClient } from './realtime-client.js';
@@ -5294,11 +5294,16 @@ const assistant = createAssistant({
 // Sam in the chat: starters, the Sam button, and notes as the show goes -> ./sam-chat.js
 const samChat = createSamChat({ $, $$, S, store, isHost: canProduce, upsertAI: (...a) => assistant.upsertAI(...a), askProducer, setStage, setTab, autoGrow });
 // Big moments (chat spikes, reaction bursts, super chats) clip themselves -> ./auto-moments.js
+const autoClipOrigins = new WeakMap();
 const autoMoments = createAutoMoments({
   store, isHost: canProduce, inStudio: () => !!S.studio,
-  mark: (label, kind) => window.__gatherAddMoment?.(label, kind),
-  note: (...a) => samChat.note(...a),
-  save: (m, aspect) => window.__gatherExportMoment?.(m, aspect),
+  mark: (label, kind) => {
+    const m = window.__gatherAddMoment?.(label, kind);
+    if (m?.state === 'capturing' && S.phase === 'online' && S.studio && S.id && S.tok && S.host === S.id) {
+      autoClipOrigins.set(m, { studio: S.studio, id: S.id, tok: S.tok });
+    }
+    return m;
+  },
 });
 window.__gatherAuto = autoMoments;
 function upsertAI(...args) { return assistant.upsertAI(...args); }
@@ -6090,6 +6095,23 @@ function addMsg(msg) {
   if (!mine && S.tab !== 'chat') { S.unread++; $('#chatBadge').hidden = false; }
 }
 function sysMsg(text) { const li = document.createElement('li'); li.className = 'msg sys'; li.textContent = text; appendLog(li); }
+// A real, local host-only clip status; never a viewer message or an AI response.
+function autoClipReadyNotice(m, save) {
+  const scope = autoClipOrigins.get(m);
+  const current = () => !!scope && S.phase === 'online' && S.studio === scope.studio && S.id === scope.id && S.tok === scope.tok && S.host === S.id && m.state === 'ready' && window.__gatherClips?.moments.includes(m);
+  if (!current() || typeof save !== 'function') return;
+  const li = document.createElement('li'); li.className = 'msg sys';
+  const label = document.createElement('span'); label.textContent = `Clip ready: ${m.label}. `;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn sm'; btn.textContent = 'Save 9:16';
+  btn.onclick = async () => {
+    if (!current()) { toast('This clip is no longer available in your current studio.'); return; }
+    btn.disabled = true;
+    try { await save(); } finally { btn.disabled = false; }
+  };
+  li.append(label, btn); appendLog(li);
+  if (S.tab !== 'chat') { S.unread++; $('#chatBadge').hidden = false; }
+  toast(`Clip ready: ${m.label}. Save 9:16 in Chat or Clip & post.`);
+}
 function handNotify(id, name) {
   const who = name || 'A guest';
   const li = document.createElement('li'); li.className = 'msg hand-note';
@@ -9539,7 +9561,7 @@ function ensureStudioTools() {
   if (!toolsLoadP) {
     toolsLoadP = Promise.all([
       import('/mood-chart.js?v=20261126h').catch(() => null),
-      import('./studio-tools.js?v=20261206a'),
+      import('./studio-tools.js?v=20261227-clipready1'),
     ])
       .then(([, toolsMod]) => {
         if (!studioToolsReady && typeof toolsMod?.initStudioTools === 'function') {
@@ -9919,6 +9941,7 @@ if (syncChatTools) stateSyncSubs.push(syncChatTools);
 const sharedToolsApi = {
   isHost: () => canProduce(),
   toast,
+  autoClipReadyNotice,
   setStage,
   setWatch,
   setShop,

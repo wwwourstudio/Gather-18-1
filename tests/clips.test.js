@@ -16,17 +16,22 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     const a = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage(); a.on('pageerror', (e) => errs.push(e.message));
     await a.goto(BASE + '/'); await a.click('#enterStage'); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.fill('#enterName', 'Alex Host'); await a.click('#enterGo');
     await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); await a.keyboard.press('Escape');
+    const code = await a.evaluate(() => window.__gather.studio);
+    await a.locator('#studioMoreViews').selectOption('audience');
+    await a.click('.aud-seg:visible [data-aud="stage"]');
+    const clipSec = a.locator('#clipPostSec:visible');
+    await clipSec.waitFor({ state: 'visible' });
+    if (!(await clipSec.evaluate(el => el.open))) await clipSec.locator(':scope > summary').click();
+    check('Clip & post is reachable by the existing Audience Studio route', await a.isVisible('#markMomentBtn') && await a.isVisible('#autoClipsSw'));
 
     check('the clip buffer starts for the host', await a.waitForFunction(() => window.__gatherClips?.running, null, { timeout: 10000 }).then(() => true).catch(() => false));
     await a.waitForTimeout(12000); // a couple of segments before the mark
-    await a.evaluate(() => window.__gatherMarkClip?.());
+    await a.click('#markMomentBtn');
     check('Mark clip adds a moment that’s capturing', await a.evaluate(() => window.__gatherClips.moments[0]?.state === 'capturing'));
     const ready = await a.waitForFunction(() => window.__gatherClips.moments[0]?.state === 'ready', null, { timeout: 20000 }).then(() => true).catch(() => false);
     const info = await a.evaluate(() => { const m = window.__gatherClips.moments[0]; return { state: m.state, segs: m.blobs.length, bytes: m.blobs.reduce((t, b) => t + b.size, 0), dur: m.dur }; });
     check('the moment holds the video from before the mark', ready && info.segs >= 3 && info.bytes > 50_000 && info.dur >= 15, JSON.stringify(info));
 
-    await a.click('[data-tab="layouts"]').catch(() => {}); // Stage panel holds Clip & post
-    await a.evaluate(() => { document.querySelector('#clipPostSec')?.closest('[data-panel]') && (document.querySelector('#clipPostSec').closest('[data-panel]').hidden = false); document.querySelector('#clipPostSec').open = true; });
     const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 90000 }), a.click('#momentList .clip-row button:has-text("9:16")')]);
     const file = await dl.path(); const size = fs.statSync(file).size;
     fs.copyFileSync(file, SP + '/clip-9x16.webm');
@@ -40,13 +45,34 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     }, fs.readFileSync(file).toString('base64'));
     check('the clip is 540x960', meta.w === 540 && meta.h === 960, JSON.stringify(meta));
 
-    // Auto highlight: a burst of viewer chat clips itself, and Sam says so in the studio chat.
-    await a.evaluate(() => { for (let i = 0; i < 9; i++) window.__gatherAuto.onFeed({ src: 'watch', name: 'V' + i, text: 'wow' }); });
-    const auto = await a.evaluate(() => window.__gatherClips.moments.find((m) => m.kind === 'auto-chat')?.label || '');
-    const said = await a.waitForFunction(() => /Clipped that: the chat went wild/.test(document.querySelector('#msgs .sam-note:last-of-type')?.textContent || [...document.querySelectorAll('#msgs .sam-note')].map((x) => x.textContent).join(' ')), null, { timeout: 4000 }).then(() => true).catch(() => false);
-    check('a chat spike clips itself, and Sam says so with a Save 9:16 button', auto === 'Chat spike' && said && await a.evaluate(() => [...document.querySelectorAll('#msgs .sam-note button')].some((b) => b.textContent === 'Save 9:16')), auto);
+    // Auto highlight: actual, signed-in viewer messages enter the existing room feed.
+    await a.click('nav.rail [data-tab="chat"]:visible');
+    const v = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    v.on('pageerror', e => errs.push('viewer: ' + e.message));
+    await v.goto(BASE + '/w/' + code);
+    await v.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    await v.click('#wText'); await v.waitForSelector('#wSignDlg[open]');
+    if (!(await v.isVisible('#wSignNameRow'))) await v.click('#wSignMode');
+    await v.fill('#wSignName', 'Clip fixture viewer'); await v.fill('#wSignEmail', 'clip-fixture-' + Date.now() + '@example.com');
+    await v.fill('#wSignPass', 'correct horse battery'); await v.check('#wSignAgree'); await v.click('#wSignGo');
+    await v.waitForFunction(() => !document.querySelector('#wSignDlg').open && !document.querySelector('#wText').readOnly);
+    for (let i = 0; i < 8; i++) {
+      const text = 'Synthetic chat spike ' + i;
+      await v.fill('#wText', text); await v.click('#wSend');
+      await v.locator('#wMsgs li').filter({ hasText: text }).first().waitFor({ state: 'visible', timeout: 10000 });
+      if (i < 7) await v.waitForTimeout(1100); // native one-second viewer rate limit
+    }
+    const auto = await a.waitForFunction(() => window.__gatherClips.moments.find(m => m.kind === 'auto-chat' && m.label === 'Chat spike')?.state === 'ready', null, { timeout: 25000 }).then(() => true).catch(() => false);
+    const local = a.locator('#msgs li.msg.sys').filter({ hasText: 'Clip ready: Chat spike.' });
+    check('a real chat spike captures one ready local clip', auto && await a.evaluate(() => window.__gatherClips.moments.filter(m => m.kind === 'auto-chat').length) === 1);
+    check('host gets an honest local Clip ready notice with Save 9:16, not an AI message', await local.count() === 1 && await local.getByRole('button', { name: 'Save 9:16', exact: true }).isVisible() && !(await a.locator('#msgs .sam-note').filter({hasText:'Clipped that'}).count()));
+    check('viewer never receives host-only clip controls or a fabricated AI message', !(await v.getByText('Clip ready: Chat spike.', { exact: true }).count()));
+    const [autoDl] = await Promise.all([a.waitForEvent('download', { timeout: 90000 }), local.getByRole('button', { name: 'Save 9:16', exact: true }).click()]);
+    const autoSize = fs.statSync(await autoDl.path()).size;
+    check('the local Chat Save 9:16 action exports the real automatic clip', /gather-short-.*\.webm$/.test(autoDl.suggestedFilename()) && autoSize > 100_000, String(autoSize));
+    await v.context().close();
     // Instant replay: the last 30 s play on stage, then the scene comes back by itself.
-    await a.evaluate(() => window.__gatherReplay?.());
+    await a.click('#shareBtn'); await a.click('[data-present="replay"]:visible');
     const started = await a.waitForFunction(() => window.__gather.local.pres?.kind === 'replay', null, { timeout: 5000 }).then(() => true).catch(() => false);
     const scene = await a.evaluate(() => window.__gather.state.elements.some((e) => e.type === 'media'));
     check('Replay plays the last 30 s on stage', started && scene);

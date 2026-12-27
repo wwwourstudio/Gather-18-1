@@ -1640,7 +1640,7 @@ function initShowPowerTools(api) {
         <button type="button" class="btn sm primary grow" id="markMomentBtn">🎬 Mark moment <kbd>H</kbd></button>
         <button type="button" class="btn sm" id="autoShortsBtn">✨ Auto shorts</button>
       </div>
-      <label class="toggle-row"><span><b>Clip big moments for me</b><small>Chat spikes, reaction bursts and super chats mark themselves. Sam tells you in the chat.</small></span><input type="checkbox" class="toggle" id="autoClipsSw" role="switch"></label>
+      <label class="toggle-row"><span><b>Clip big moments for me</b><small>Chat spikes, reaction bursts and super chats mark themselves. The host sees a local Clip ready notice in Chat.</small></span><input type="checkbox" class="toggle" id="autoClipsSw" role="switch"></label>
       <p class="hint" style="margin:0">Marks highlights and exports 9:16 captioned clips for TikTok, Reels &amp; Shorts.</p>
       <ul class="el-list" id="momentList"></ul>
     </div>
@@ -1724,6 +1724,9 @@ function initShowPowerTools(api) {
     getTitle: () => api.getState?.()?.title, getBrandColor: () => api.getBrand?.()?.color,
     onChange: () => renderMoments(),
     onReady: (m) => {
+      if (['auto-chat', 'auto-react', 'auto-super'].includes(m?.kind)) {
+        api.autoClipReadyNotice?.(m, () => exportMoment(m, '9:16'));
+      }
       window.__gatherOnAiHighlightClipReady?.(m);
       if (m?.kind !== 'ai-agent') window.__gatherOnClipReady?.(m);
     },
