@@ -1,0 +1,41 @@
+Node v24.24.0; node --check PASS
+✔ normal conversation (93.533249ms)
+✔ mixed case exact (12.111675ms)
+✔ fullwidth compatibility (0.325707ms)
+✔ zero-width obfuscation (0.285282ms)
+✔ case fold and punctuation (0.142463ms)
+✔ substring name (0.164586ms)
+✔ substring ordinary words (0.148025ms)
+✔ ordinary brand word (0.099827ms)
+✔ leet candidate (0.255704ms)
+✔ punctuation obfuscation (30.380967ms)
+✔ spaced ambiguous (0.29069ms)
+✔ star masked (6.312033ms)
+✔ benign masked token (6.16636ms)
+✔ explicit allow word (0.187394ms)
+✔ legitimate names (0.113147ms)
+✔ multilingual not claimed unsafe (97.130971ms)
+✔ quotes context not inferred (0.184393ms)
+✔ seller policy allow/review/block exact (24.644084ms)
+✔ seller word allow override exact only (0.363591ms)
+✔ custom literal dictionary isolated (0.175ms)
+✔ malformed host config rejected (40.125673ms)
+✔ distinct messages normal until explicit rate exceeded (79.758057ms)
+✔ window boundary expires previous attempts (0.67613ms)
+✔ duplicate repeats normalized text and counts rate separately (21.241138ms)
+✔ seller room actor isolation and independent policy (0.853673ms)
+✔ tuple separator collision cannot mix scopes (0.274946ms)
+✔ profanity and spam strongest action only; no ban fields (0.278285ms)
+✔ explicit allow spam preference no implicit penalty (12.147501ms)
+✔ capacity fail closed review and expiry without silent scope eviction (9.44076ms)
+✔ time, scope and key validation (0.406176ms)
+✔ high volume bounded history with no raw text in decision (420.36602ms)
+✔ default policy term lists immutable (0.277204ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4893.815717
