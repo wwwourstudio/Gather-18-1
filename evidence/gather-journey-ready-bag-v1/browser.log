@@ -1,0 +1,21 @@
+PASS actual account signup response 200
+PASS actual logout and login
+VISIBILITY {"value":"public","options":[["public",false,"Public — anyone with the link"],["unlisted",true,"Unlisted — not available yet"],["invite",true,"Invite-only — not available yet"]],"note":"Only public link access is supported. Private and unlisted access are not enforced."}
+PASS restricted visibility choices unavailable and explicit public link label
+PASS actual local metadata and static cover explicit review
+actual created stream public fields {"status":"ready","privacy":"public","hasThumb":true}
+PASS actual joined host with streamCreate and no broadcast
+PASS actual studio product created and pinned
+PASS actual independent viewer sees current host product with no live media
+PASS actual Watch bag quantity 2
+PASS unconfigured fresh shop correctly presents seller store route, not card checkout
+PASS actual independent guest name session, ready chat but no chat sent
+PASS open bag refreshes readiness while preserving unapplied coupon input and caret
+PASS stock drop below bag quantity disables card checkout
+PASS promo and stock update restores current total and checkout
+MOCK boundary: actual live=false feed only shopCard overridden, payment response fully intercepted
+PASS synthetic checkout failure retains bag
+PASS mock review cancel no funds
+PASS bag quantity removal
+PASS actual host account logout
+COMPLETE 17 errors [] requests [["/api/account","signup",200],["/api/account","logout",200],["/api/account","login",200],["/api/account","streamCreate",200],["/api/studio","join",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/studio","wcartbuy",503],["/api/studio","wfeed",200],["/api/studio","wfeed",200],["/api/account","logout",200]]

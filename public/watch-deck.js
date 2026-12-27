@@ -261,11 +261,36 @@ export function createStreamDeck(app) {
     } else if (wasOpen) $('#wTopBagBtn')?.focus();
   }
 
-  function renderBagDrawer() {
+  let bagPublicKey = null;
+  function publicBagKey(info) {
+    const shop = info?.shop || {}, now = Date.now();
+    return JSON.stringify([!!info?.watch?.shopCard, shop.store || '', shop.items || [],
+      shop.sale?.until > now ? shop.sale : null, shop.bundle || null,
+      (shop.coupons || []).filter(c => c.active !== false && (!c.until || c.until > now))]);
+  }
+  function refreshOpenBag(info) {
+    if ($('#wBagDrawer')?.hidden !== false || publicBagKey(info) === bagPublicKey) return;
+    renderBagDrawer(true);
+  }
+  function renderBagDrawer(refresh = false) {
     bindBagUi();
     const body = $('#wBagDrawerBody');
     const info = W.info;
     if (!body || !info) return;
+    bagPublicKey = publicBagKey(info);
+    const prior = refresh && body.contains(document.activeElement) ? document.activeElement : null;
+    const oldCoupon = $('#wBagCouponIn');
+    const couponDraft = refresh && oldCoupon ? oldCoupon.value : null;
+    const selection = prior === oldCoupon && prior ? [prior.selectionStart, prior.selectionEnd] : null;
+    const focusId = prior?.id, focusKey = prior?.dataset?.bagFocus;
+    const restoreFocus = () => {
+      if (!prior) return;
+      const next = focusId ? document.getElementById(focusId) : focusKey ? [...body.querySelectorAll('[data-bag-focus]')].find(el => el.dataset.bagFocus === focusKey) : null;
+      if (next && !next.disabled) {
+        next.focus({preventScroll:true});
+        if (selection && next === $('#wBagCouponIn')) next.setSelectionRange(...selection);
+      } else if (!prior.isConnected) $('#wBagClose')?.focus({preventScroll:true});
+    };
     const sh = info.shop || {}, items = sh.items || [];
     const sale = sh.sale && sh.sale.until > Date.now() ? sh.sale : null;
     const bag = getBag().filter((x) => items.some((p) => p.id === x.id));
@@ -274,9 +299,10 @@ export function createStreamDeck(app) {
 
     if (!bag.length) {
       const browse = Object.assign(document.createElement('button'), { type:'button', className:'btn primary', textContent:'Browse products' });
+      browse.id = 'wBagBrowse';
       browse.onclick = () => { openBagDrawer(false); $('#wTabShop')?.click(); $('#wTabShop')?.focus(); };
       replaceKids(body, Object.assign(document.createElement('p'), { className: 'wv-mode-empty', textContent: 'Your bag is empty.' }), browse);
-      return;
+      restoreFocus(); return;
     }
 
     const out = [];
@@ -331,10 +357,10 @@ export function createStreamDeck(app) {
         tx.append(sb);
       }
       const q = document.createElement('div'); q.className = 'wv-qty';
-      const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', `One fewer ${p.title}`);
+      const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', `One fewer ${p.title}`); minus.dataset.bagFocus = 'minus:' + p.id;
       minus.onclick = () => { const b = getBag(); const it = b.find((y) => y.id === p.id); if (it) { it.qty -= 1; setBag(b.filter((y) => y.qty > 0)); } };
       const maxQty = stockVal != null ? Math.max(1, Math.min(9, stockVal)) : 9;
-      const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', `One more ${p.title}`);
+      const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', `One more ${p.title}`); plus.dataset.bagFocus = 'plus:' + p.id;
       if (stockVal != null && x.qty >= stockVal) plus.disabled = true;
       plus.onclick = () => {
         const b = getBag();
@@ -346,7 +372,8 @@ export function createStreamDeck(app) {
         }
       };
       q.append(minus, Object.assign(document.createElement('span'), { className: 'num', textContent: String(x.qty) }), plus);
-      li.append(skuThumb(p), tx, q, ...(cardBag ? [] : [buyLink(p, sale, 'Checkout', 'btn sm primary')]));
+      li.append(skuThumb(p), tx, q);
+      if (!cardBag) { const checkout=buyLink(p, sale, 'Checkout', 'btn sm primary'); checkout.dataset.bagFocus='seller:'+p.id; li.append(checkout); }
       return li;
     }));
     out.push(ul);
@@ -387,7 +414,7 @@ export function createStreamDeck(app) {
     }
 
     // Coupon input + auto-best-deal status
-    if (activeCoupons.length || sh.bundle?.active || enteredRaw) {
+    if (activeCoupons.length || sh.bundle?.active || enteredRaw || couponDraft) {
       const cpBox = document.createElement('div');
       cpBox.className = 'wv-bag-coupon';
       const row = document.createElement('div');
@@ -399,7 +426,7 @@ export function createStreamDeck(app) {
       inp.maxLength = 20;
       inp.placeholder = 'Coupon code';
       inp.setAttribute('aria-label', 'Coupon code');
-      inp.value = enteredRaw;
+      inp.value = couponDraft ?? enteredRaw;
       const applyBtn = document.createElement('button');
       applyBtn.type = 'button';
       applyBtn.id = 'wBagCouponApply';
@@ -472,24 +499,24 @@ export function createStreamDeck(app) {
     out.push(sum);
 
     const passCode = appliedPromo?.kind === 'coupon' ? appliedPromo.code : '';
-    const hasSoldOut = bag.some((x) => {
+    const hasInsufficientStock = bag.some((x) => {
       const p = items.find((q) => q.id === x.id);
-      return p && p.stock != null && p.stock !== '' && Number(p.stock) === 0;
+      return p && p.stock != null && p.stock !== '' && Number(p.stock) < x.qty;
     });
     if (cardBag) {
       const pay = document.createElement('button'); pay.type = 'button'; pay.className = 'btn primary block wv-bag-pay'; pay.id = 'wBagPay';
-      pay.disabled = hasSoldOut;
-      pay.textContent = hasSoldOut ? 'Remove sold-out item to checkout' : known ? `Pay ${fmtPrice(totalRounded, sym)} · Express Checkout` : 'Pay for the bag';
+      pay.disabled = hasInsufficientStock;
+      pay.textContent = hasInsufficientStock ? 'Adjust quantity to available stock' : known ? `Pay ${fmtPrice(totalRounded, sym)} · Express Checkout` : 'Pay for the bag';
       pay.onclick = () => { openBagDrawer(false); checkoutBag(bag, totalRounded, () => { setBag([]); W.bagCoupon = ''; store.set('bagCoupon', ''); }, passCode); };
       out.push(pay, Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: 'Card, Apple Pay or Google Pay right here. Best eligible discount is enforced at checkout.' }));
     } else {
       out.push(Object.assign(document.createElement('p'), { className: 'wv-bag-note', textContent: `Checkout opens ${sh.store || 'the seller’s store'}${passCode ? ` with code ${passCode}` : sale?.code ? ` with code ${sale.code} copied` : ''}.` }));
     }
 
-    const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn sm ghost'; clr.textContent = 'Clear bag';
+    const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn sm ghost'; clr.textContent = 'Clear bag'; clr.id = 'wBagClear';
     clr.onclick = () => setBag([]);
     out.push(clr);
-    replaceKids(body, ...out);
+    replaceKids(body, ...out); restoreFocus();
   }
 
   // ---------------------------------------------------------------- Shopper: Linked Product Q&A Tab
@@ -886,7 +913,7 @@ export function createStreamDeck(app) {
 
   return {
     MODE_CFG, renderInteractive, scrollToMode, buyWithCode, skuThumb, salePriceOf,
-    renderShopDrop, renderCatalogue, renderShopQa, openBagDrawer, renderBagDrawer,
+    renderShopDrop, renderCatalogue, renderShopQa, openBagDrawer, renderBagDrawer, refreshOpenBag,
     awardXp, placeWager, wagerRow, settleWagers, renderArena, renderGamerDeck
   };
 }

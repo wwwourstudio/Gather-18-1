@@ -121,13 +121,13 @@ export function createBroadcast(app) {
   }
   function renderUpcoming() {
     const ul = $('#upList');
-    const rows = S.streams.filter((x) => x.status === 'scheduled' || (x.status === 'live' && Date.now() - x.when < 6 * 3600e3));
+    const rows = S.streams.filter((x) => x.status === 'scheduled' || (['ready','live'].includes(x.status) && Date.now() - x.when < 6 * 3600e3));
     $('#upEmpty').hidden = true; // "Plan a stream for later" already says it
     replaceKids(ul, ...rows.map((st) => {
       const li = document.createElement('li'); li.className = 'up-item';
       const top = document.createElement('div'); top.className = 'up-top';
       const t = document.createElement('b'); t.textContent = st.title; t.title = st.title;
-      const badge = document.createElement('span'); badge.className = 'pill caps up-badge' + (st.status === 'live' ? ' live' : ''); badge.textContent = st.status === 'live' ? 'Live' : fmtLocal(st.when);
+      const badge = document.createElement('span'); badge.className = 'pill caps up-badge'; badge.textContent = ['ready','live'].includes(st.status) ? 'Studio ready' : fmtLocal(st.when);
       top.append(t, badge);
       const meta = document.createElement('p'); meta.className = 'up-meta';
       meta.textContent = `${st.invites.length ? st.invites.length + ' invited' : 'No invites'}${st.mail?.scheduled ? ` · ${st.mail.scheduled} reminders` : ''}`;
@@ -300,7 +300,7 @@ export function createBroadcast(app) {
     const el = $('#wReadySummary');
     if (!el) return;
     const qual = $('#wOptQuality')?.value || S.prefs.quality || '720';
-    const priv = { public: 'Public', unlisted: 'Unlisted', invite: 'Invite-only' }[$('#wOptPrivacy')?.value || 'public'] || 'Public';
+    const priv = $('#wOptPrivacy')?.value === 'public' ? 'Public link access' : 'Choose watch visibility';
     const destCount = app.liveDests().filter((d) => d.on).length;
     const bits = [`${qual}p`, priv];
     if ($('#wOptCountdown')?.checked) bits.push('3m countdown');
@@ -326,7 +326,24 @@ export function createBroadcast(app) {
     const sp = store.get('streamPrefs', {});
     if ($('#wOptAutoRec')) $('#wOptAutoRec').checked = !!sp.autoRec;
     if ($('#wOptCountdown')) $('#wOptCountdown').checked = !!sp.countdown;
-    if ($('#wOptPrivacy')) $('#wOptPrivacy').value = sp.privacy || 'public';
+    if ($('#wOptPrivacy')) {
+      const choice = $('#wOptPrivacy');
+      for (const option of choice.options) {
+        if (option.value !== 'public') {
+          option.disabled = true;
+          option.textContent = option.value === 'unlisted' ? 'Unlisted — not available yet' : 'Invite-only — not available yet';
+        } else option.textContent = 'Public — anyone with the link';
+      }
+      choice.value = sp.privacy && sp.privacy !== 'public' ? '' : 'public';
+      // A previously chosen restricted visibility must not silently switch to public.
+      if (!$('#wVisibilityNotice')) {
+        const note = document.createElement('small');
+        note.id = 'wVisibilityNotice'; note.className = 'hint';
+        note.textContent = 'Only public link access is supported. Private and unlisted access are not enforced.';
+        choice.insertAdjacentElement('afterend', note);
+        choice.setAttribute('aria-describedby', note.id);
+      }
+    }
     if ($('#wOptQuality')) $('#wOptQuality').value = String(S.prefs.quality || store.get('quality', '720'));
     $('#wDone').hidden = true; $('#wSteps').hidden = false;
     wErr('');

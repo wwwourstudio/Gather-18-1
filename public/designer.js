@@ -370,6 +370,7 @@ export function createDesigner(app) {
   }
 
   function saveWizDefaults(quiet = false) {
+    if ($('#wOptPrivacy')?.value !== 'public') { wErr('Choose public link access. Private and unlisted access are not available yet.'); return false; }
     const title = $('#wTitle').value.trim();
     const hashtags = parseHashtags($('#wTags')?.value || '');
     const notifyPrefs = {
@@ -396,6 +397,7 @@ export function createDesigner(app) {
     store.set('destTemplates', app.liveDests().map((d) => ({ kind: d.kind, url: d.url, watch: d.watch, on: d.on })));
     if (acct.user) pushSettings();
     if (!quiet) toast(acct.user ? 'Stream defaults saved to your account.' : 'Stream defaults saved locally.');
+    return true;
   }
   $('#wSaveDefaults')?.addEventListener('click', () => saveWizDefaults(false));
 
@@ -424,7 +426,7 @@ export function createDesigner(app) {
     }
     busy($('#wGo'));
     try {
-      saveWizDefaults(true);
+      if (!saveWizDefaults(true)) return;
       const imgs = savedBrandImgs();
       const logoAsset = imgs.logo ? 'local-brand-logo' : '';
       const overlayAsset = imgs.overlay ? 'local-brand-overlay' : '';
@@ -445,7 +447,7 @@ export function createDesigner(app) {
         const startNow = async () => {
           let code = newCode(), id = null;
           if (acct.user) {
-            try { const r = await acctApi('streamCreate', body); code = r.stream.studio; id = r.stream.id; } catch {}
+            const r = await acctApi('streamCreate', body); code = r.stream.studio; id = r.stream.id;
           }
           S.pendingStream = { code, id, title };
           $('#wizDlg').close();
@@ -453,7 +455,7 @@ export function createDesigner(app) {
         };
         if (S.requireAccount && !acct.user) {
           $('#wizDlg').close();
-          return needAccountThen(() => { openWizard('now'); startNow(); });
+          return needAccountThen(() => { openWizard('now'); if ($('#wOptPrivacy')?.value === 'public') startNow().catch(e => wErr(e.message)); else wErr('Choose public link access before creating a show.'); });
         }
         await startNow();
       }

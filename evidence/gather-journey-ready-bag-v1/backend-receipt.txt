@@ -1,0 +1,19 @@
+Actual Node process-memory account + stream handler readout (two separate fixture runs, external fetch disabled, NO_STORE_PERSIST=1, GATHER_RELAY=off):
+PASS unsupported visibility refused invite
+PASS unsupported visibility refused unlisted
+PASS unsupported visibility refused invalid
+PASS no rejected draft created
+PASS immediate ready and explicit public
+PASS actual backend storage retains public
+PASS studio join lifecycle not broadcast
+PASS unsupported restricted update not retained
+PASS ended stream cannot restart by lifecycle
+PASS future schedule unchanged
+PASS schedule cancellation unchanged
+
+Independent additional same actual account/stream handlers, separate synthetic memory process:
+PASS real owner logout invalidates account session
+PASS fresh second owner sees empty own drafts
+PASS original owner account returns same durable-memory metadata after login
+
+14 total PASS. No actual external network, data or media; no real payment/provider.

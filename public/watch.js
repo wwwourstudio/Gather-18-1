@@ -1779,6 +1779,7 @@ function renderShopUI(info) {
   renderShopDrop(info);
   renderCatalogue(info);
   renderShopQa(info);
+  deck?.refreshOpenBag?.(info);
 }
 
 function renderDealsBar(info) {
