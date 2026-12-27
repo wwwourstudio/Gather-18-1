@@ -1,7 +1,6 @@
-// The watch chat never starts empty, and viewers can ask Sam. The first message is the streamer's welcome, then
-// Sam's hello and one-tap starters. "@Sam …" goes to Sam (wsam); this test server has no house AI key, so the
-// viewer gets a clear "not switched on" answer and their question stays in the box. (The answer path itself, with
-// a key, is covered by calling lib/ai.js viewerAnswer with a stubbed provider at the end.)
+// Viewer chat must never impersonate the host or advertise a disconnected AI. A real host-authored description is
+// shown as the welcome; legacy @Sam is explicitly unavailable and keeps the signed-in viewer’s draft. Ordinary
+// viewer chat and existing room controls remain functional, and legacy provider settings cannot dispatch externally.
 const { chromium } = require('playwright');
 const path = require('node:path');
 const SP = process.argv[2] || '/tmp';
@@ -30,19 +29,29 @@ const signUp = async (page, name) => {
 
     const v = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); v.on('pageerror', (e) => errs.push('viewer: ' + e.message));
     await v.goto(`${BASE}/w/${code}`);
+    await v.waitForFunction(() => !document.querySelector('#wv').classList.contains('sk-wait') && document.querySelector('#wText')?.readOnly, null, { timeout: 15000 });
+    check('no fabricated welcome, Sam greeting or suggestions for an empty host description', !(await v.$('#wMsgs li[data-id="pin-welcome"], #wMsgs li[data-id="pin-sam"], #wMsgs li.starters')));
+    check('disconnected AI has no advertised Ask Sam action', !(await v.isVisible('#wSamBtn')));
+    check('Chat, Show tools and People remain available', await v.isVisible('#wTabChat') && await v.isVisible('#wTabStage') && await v.isVisible('#wTabPulse'));
+    // This synthetic host explicitly authors a welcome using the existing Watch state endpoint.
+    const host = await a.evaluate(() => ({ studio: window.__gather.studio, id: window.__gather.id, tok: window.__gather.tok }));
+    const welcome = 'Welcome to Alex’s show. Ask me a question in chat.';
+    const authored = await a.request.post(BASE + '/api/studio?action=send', { data: { ...host, ops: [{ type: 'state', state: { watch: { about: welcome } } }] } });
+    check('the actual host can author a welcome', authored.ok());
     await v.waitForSelector('#wMsgs li[data-id="pin-welcome"]', { timeout: 15000 });
-    const first = await v.evaluate(() => [...document.querySelectorAll('#wMsgs > li')].slice(0, 3).map((li) => li.dataset.id || li.className));
-    check('the chat opens with the streamer’s welcome, then Sam, then starters', first[0] === 'pin-welcome' && first[1] === 'pin-sam' && /starters/.test(first[2]), first.join(' | '));
-    check('the welcome is from the host', /Alex Host/.test(await v.textContent('#wMsgs li[data-id="pin-welcome"]')) && await v.isVisible('#wMsgs li[data-id="pin-welcome"] .wv-host-pill'));
-    check('tabs read Chat, Live, People', (await v.$$eval('.wv-tabs [role="tab"]:not([hidden]) > span, .wv-tabs [role="tab"]:not([hidden]):not(:has(span))', (els) => els.map((e) => e.textContent.trim()))).join(',') === 'Chat,Live,People');
-
-    await v.click('#wSamBtn');
-    check('Ask Sam puts @Sam in the box', /^@Sam /.test(await v.inputValue('#wText')));
+    check('only the authored welcome is attributed to the host', (await v.textContent('#wMsgs li[data-id="pin-welcome"]')).includes(welcome) && /Alex Host/.test(await v.textContent('#wMsgs li[data-id="pin-welcome"]')) && await v.isVisible('#wMsgs li[data-id="pin-welcome"] .wv-host-pill') && !(await v.$('#wMsgs li[data-id="pin-sam"], #wMsgs li.starters')));
+    // Signed-out composer is intentionally read-only. Sign in visibly before entering a draft.
+    const attempted = [];
+    v.on('request', (req) => { const u = new URL(req.url()); if (u.pathname === '/api/studio' && ['wsend','wsam'].includes(u.searchParams.get('action'))) attempted.push(u.searchParams.get('action')); });
+    await v.click('#wText'); await signUp(v, 'Jordan');
+    await v.waitForFunction(() => !document.querySelector('#wText').readOnly, null, { timeout: 10000 });
     await v.fill('#wText', '@Sam what is this show?'); await v.click('#wSend');
-    await signUp(v, 'Jordan');
     const err = await v.waitForFunction(() => { const e = document.querySelector('#wErr'); return e && !e.hidden && e.textContent; }, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => '');
-    check('without a house AI key, the viewer is told Sam isn’t on, and keeps their question', /Dojo is not connected/.test(err) && /@Sam what is this show\?/.test(await v.inputValue('#wText')), err);
-    check('the thinking dots go away', !(await v.$('#wMsgs li[data-id="sam-thinking"]')));
+    check('unavailable legacy AI is explained without sending or losing the draft', /Dojo is not connected/.test(err) && /@Sam what is this show\?/.test(await v.inputValue('#wText')) && attempted.length === 0, err);
+    check('no fabricated thinking dots', !(await v.$('#wMsgs li[data-id="sam-thinking"]')));
+    await v.fill('#wText', 'Hello Alex, ordinary viewer chat.'); await v.click('#wSend');
+    await v.waitForFunction(() => [...document.querySelectorAll('#wMsgs li')].some(li => li.textContent.includes('Hello Alex, ordinary viewer chat.')), null, { timeout: 15000 });
+    check('ordinary viewer chat still goes to the room exactly once', attempted.filter(a => a === 'wsend').length === 1 && await v.locator('#wMsgs li').filter({ hasText: 'Hello Alex, ordinary viewer chat.' }).count() === 1);
     await v.screenshot({ path: SP + '/sam-chat.png', clip: { x: 1050, y: 88, width: 390, height: 812 } });
 
     // Legacy provider configuration never restores external dispatch.
