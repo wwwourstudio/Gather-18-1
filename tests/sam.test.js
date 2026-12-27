@@ -41,28 +41,20 @@ const signUp = async (page, name) => {
     await v.fill('#wText', '@Sam what is this show?'); await v.click('#wSend');
     await signUp(v, 'Jordan');
     const err = await v.waitForFunction(() => { const e = document.querySelector('#wErr'); return e && !e.hidden && e.textContent; }, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => '');
-    check('without a house AI key, the viewer is told Sam isn’t on, and keeps their question', /isn’t switched on/.test(err) && /@Sam what is this show\?/.test(await v.inputValue('#wText')), err);
+    check('without a house AI key, the viewer is told Sam isn’t on, and keeps their question', /Dojo is not connected/.test(err) && /@Sam what is this show\?/.test(await v.inputValue('#wText')), err);
     check('the thinking dots go away', !(await v.$('#wMsgs li[data-id="sam-thinking"]')));
     await v.screenshot({ path: SP + '/sam-chat.png', clip: { x: 1050, y: 88, width: 390, height: 812 } });
 
-    // The answer path with a key: lib/ai.js viewerAnswer against a stubbed provider.
-    process.env.HOUSE_AI_PROVIDER = 'openai'; process.env.HOUSE_AI_KEY = 'sk-test-123456789';
-    delete require.cache[require.resolve(path.join(__dirname, '../lib/ai.js'))];
-    const realFetch = global.fetch; let seen;
-    global.fetch = async (url, opts) => { seen = { url, body: JSON.parse(opts.body) }; return { ok: true, json: async () => ({ choices: [{ message: { content: 'It’s a show about building in public.' } }] }) }; };
-    const text = await require(path.join(__dirname, '../lib/ai.js')).viewerAnswer({ question: 'what is this show?', ctx: { title: 'Building in public', host: 'Alex Host', about: 'We build live' } });
-    global.fetch = realFetch;
-    check('with a key, Sam answers from the show’s facts (system prompt carries them)', /building in public/i.test(text) && /Building in public/.test(seen.body.messages[0].content) && /Alex Host/.test(seen.body.messages[0].content), text);
-
-    // @Sam recap: the last 10 minutes and an instruction to sum them up.
+    // Legacy provider configuration never restores external dispatch.
+    process.env.HOUSE_AI_PROVIDER = 'openai'; process.env.HOUSE_AI_KEY = 'synthetic-fixture';
     const ai = require(path.join(__dirname, '../lib/ai.js'));
-    check('recap questions are recognised', ['@Sam recap', 'what did I miss?', 'catch me up', 'can you sum it up'].every(ai.isRecap) && !ai.isRecap('what is this show?'));
-    global.fetch = async (url, opts) => { seen = { url, body: JSON.parse(opts.body) }; return { ok: true, json: async () => ({ choices: [{ message: { content: 'They talked about the launch, then took questions.' } }] }) }; };
-    const caps = Array.from({ length: 30 }, (_, i) => `caption line ${i}`);
-    await ai.viewerAnswer({ question: 'what did I miss?', ctx: { title: 'Launch day', host: 'Alex Host', recap: true, captions: caps, chat: ['Jordan (super chat $5): congrats!'] } });
-    global.fetch = realFetch;
-    const sys = seen.body.messages[0].content;
-    check('a recap prompt asks for a summary of the last 10 minutes, with all of it', /asked for a recap/.test(sys) && /caption line 29/.test(sys) && /super chat \$5/.test(sys) && seen.body.max_tokens === 450, sys.slice(-300));
+    let called = false; const realFetch = global.fetch;
+    global.fetch = async () => { called = true; throw new Error('unexpected transport'); };
+    try {
+      await require('node:assert/strict').rejects(ai.viewerAnswer({question:'what did I miss?'}),{status:503});
+      check('legacy setup cannot send Sam requests externally', !called);
+      check('recap questions are recognised', ['@Sam recap', 'what did I miss?', 'catch me up', 'can you sum it up'].every(ai.isRecap) && !ai.isRecap('what is this show?'));
+    } finally { global.fetch = realFetch; }
 
     check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } catch (e) { check('suite ran', false, e.stack || e.message); }

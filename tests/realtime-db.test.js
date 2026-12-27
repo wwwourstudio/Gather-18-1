@@ -73,7 +73,7 @@ const crypto = require('node:crypto');
   };
   const rVision = fakeRes();
   await handleAI({ headers: {}, socket: {} }, rVision, { mode: 'vision', image: 'data:image/jpeg;base64,/9j/' });
-  check('handleAI vision rejects unauthenticated callers with 401', rVision.statusCode === 401);
+  check('handleAI vision unavailable before any request processing', rVision.statusCode === 503);
 
   assert.ok(passed >= 8);
   console.log(`All ${passed} realtime, db, webhook & auth checks passed.`);

@@ -22,18 +22,18 @@ async function testServerValidation() {
     const res = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v; }, end(s) { this.body = s || ''; } };
     return res;
   };
-  // Unauthenticated request must fail 401/403
+  // All AI requests fail 503 until Dojo qualifies
   const r1 = mockRes();
   await handleAI({ headers: {} }, r1, { mode: 'scene-build', prompt: 'Solo + Chat' });
-  check('server rejects unauthenticated scene-build', r1.statusCode === 401 || r1.statusCode === 403, `status=${r1.statusCode}`);
+  check('server rejects unauthenticated scene-build', r1.statusCode === 503, `status=${r1.statusCode}`);
 
   const r2 = mockRes();
   await handleAI({ headers: {} }, r2, { mode: 'magic-clips', title: 'Test' });
-  check('server rejects unauthenticated magic-clips', r2.statusCode === 401 || r2.statusCode === 403, `status=${r2.statusCode}`);
+  check('server rejects unauthenticated magic-clips', r2.statusCode === 503, `status=${r2.statusCode}`);
 
   const r3 = mockRes();
   await handleAI({ headers: {} }, r3, { mode: 'director-eval', scenes: [] });
-  check('server rejects unauthenticated director-eval', r3.statusCode === 401 || r3.statusCode === 403, `status=${r3.statusCode}`);
+  check('server rejects unauthenticated director-eval', r3.statusCode === 503, `status=${r3.statusCode}`);
 }
 
 async function testBrowserE2E() {

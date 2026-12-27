@@ -82,7 +82,7 @@ export function createBroadcast(app) {
     $$('#capStyle button').forEach((b) => { b.classList.toggle('on', b.dataset.cs === (c.style || 'bar')); b.disabled = !host; });
     $('#capSize').value = c.size || 26; $('#capSize').disabled = !host;
     $('#capOpts').hidden = !c.on;
-    $('#capNote').textContent = (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'Each person’s browser transcribes their own mic. Works best in Chrome and Edge.' : 'This browser can’t transcribe speech. Guests on Chrome or Edge will still be captioned.';
+    $('#capNote').textContent = 'Automatic Dojo captions unavailable. Manual broadcasting remains available.';
     if ($('#autoGridChk')) {
       $('#autoGridChk').checked = ag; $('#autoGridChk').disabled = !host;
       $('#autoGridHint').textContent = ag ? 'Switches to Grid automatically when 3 or more people are on stage' : 'Off: suggests switching layouts without changing automatically';
@@ -251,7 +251,7 @@ export function createBroadcast(app) {
 
   function syncWizAiBar() {
     const src = aiImageSource();
-    if ($('#wAiStatus')) { $('#wAiStatus').textContent = src ? src.label : 'Add an AI key'; $('#wAiStatus').classList.toggle('warn', !src); }
+    if ($('#wAiStatus')) { $('#wAiStatus').textContent = src ? src.label : 'Dojo unavailable'; $('#wAiStatus').classList.toggle('warn', !src); }
   }
 
   function renderKitVisualPreviews() {

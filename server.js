@@ -33,7 +33,8 @@ const { importBrandFromUrl } = require('./lib/brand-import');
 const accountHandler = require('./api/account');
 const { translate } = require('./lib/translate');
 const { enforceUsGeo } = require('./lib/geo');
-const { createGeminiLiveBridge, redactSecrets } = require('./lib/gemini');
+const { redactSecrets } = require('./lib/gemini');
+const { status: dojoStatus } = require('./lib/dojo-ai');
 const realtime = require('./lib/realtime');
 const pay = require('./lib/pay');
 const verifyMod = require('./lib/verify');
@@ -289,6 +290,9 @@ const gatherServer = http.createServer(async (req, res) => {
       json(res, 200, out);
     });
   }
+  if (u.pathname === '/api/ai' && req.method === 'GET') {
+    return json(res, 200, dojoStatus());
+  }
   if (u.pathname === '/api/ai' && req.method === 'POST') {
     return readJsonBody(req, res, 3 * 1024 * 1024, (body) => handleAI(req, res, body));
   }
@@ -472,7 +476,6 @@ const gatherServer = http.createServer(async (req, res) => {
 process.on('uncaughtException', (e) => console.error('Uncaught error (server kept running):', redactSecrets(e?.message || e)));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection (server kept running):', redactSecrets(e?.message || e)));
 
-const geminiLive = createGeminiLiveBridge();
 const roomBridge = realtime.createRoomWebSocketBridge({ authenticate: verifyStudioAuth });
 let builtInRelay = null;
 
@@ -480,7 +483,6 @@ function shutdown(sig) {
   console.log(`[server] ${sig} received, shutting down gracefully`);
   try { roomBridge.closeAll(); } catch {}
   try { realtime.closeAllSse(); } catch {}
-  try { geminiLive.closeAll?.(); } catch {}
   gatherServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
@@ -493,20 +495,9 @@ gatherServer.on('upgrade', async (req, socket, head) => {
   if (p === '/ws/room') {
     roomBridge.handleUpgrade(req, socket, head);
   } else if (p === '/ws/gemini-live') {
-    const ctx = await verifyStudioAuth({
-      studio: u.searchParams.get('studio'),
-      wsToken: u.searchParams.get('wsToken') || u.searchParams.get('token'),
-      id: u.searchParams.get('id'),
-      tok: u.searchParams.get('tok'),
-      vid: u.searchParams.get('vid'),
-      vtok: u.searchParams.get('vtok'),
-    }).catch(() => null);
-    if (!ctx && process.env.ALLOW_WS_UNAUTH !== '1') {
-      try { socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); } catch {}
-      socket.destroy();
-      return;
-    }
-    geminiLive.handleUpgrade(req, socket, head);
+    // Never upgrade an AI stream while Dojo is unqualified; no microphone payload is accepted.
+    try { socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); } catch {}
+    socket.destroy();
   } else if (p.startsWith('/relay/') && builtInRelay) {
     builtInRelay.handleUpgrade(req, socket, head, p.slice('/relay'.length));
   } else {

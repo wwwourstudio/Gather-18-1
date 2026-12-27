@@ -34,22 +34,8 @@ export function createDesigner(app) {
     refs: [], prompt: {}, style: { cover: 'Cinematic studio', backdrop: 'Cozy studio', logo: 'Monogram', overlay: 'Corner brackets' },
     results: { cover: [], backdrop: [], logo: [], overlay: [] }, pick: { cover: null, backdrop: null, logo: null, overlay: null }, busy: false,
   };
-  function aiImageSource() {
-    const prov = store.get('aiImgProv', 'gemini'), key = store.get('aiKey:' + prov, '');
-    if (key && AI_IMG_PROVS.includes(prov)) return { provider: prov, apiKey: key, label: `${AI_NAME[prov] || prov} · your key` };
-    const g = store.get('aiKey:gemini', '');
-    if (g) return { provider: 'gemini', apiKey: g, label: 'Gemini · your key' };
-    if (S.houseImages) return { provider: 'gemini', apiKey: '', label: `Gemini · built-in (${S.houseImages.daily} a day)` };
-    return null;
-  }
-  /** Text (titles, hashtags, descriptions): your AI key, else a Gemini key, else the built-in Google key. */
-  function activeWizAi() {
-    const prov = S.aiProv || store.get('aiProv', 'gemini'), key = store.get('aiKey:' + prov, '');
-    if (key) return { prov, key };
-    const g = store.get('aiKey:gemini', '');
-    if (g) return { prov: 'gemini', key: g };
-    return { prov: 'gemini', key: '', house: !!S.houseImages };
-  }
+  function aiImageSource() { return null; }
+  function activeWizAi() { return { prov: 'dojo', key: '', house: false }; }
   const imgToDataUrl = (src, max = 768) => new Promise((resolve) => {
     const go = (im) => { const w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(w0, h0)); const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); resolve(c.toDataURL('image/jpeg', 0.84)); };
     if (typeof src === 'string') loadImg(src).then(go).catch(() => resolve('')); else go(src);
@@ -83,7 +69,7 @@ export function createDesigner(app) {
   /** The image engine everything uses: returns a ready-to-use data URL for the target. */
   async function designImage(t, prompt, refs = []) {
     const src = aiImageSource();
-    if (!src) throw Object.assign(new Error('Add a Gemini key (free at aistudio.google.com) to design with AI. ChatGPT and Grok keys work too.'), { needKey: true });
+    if (!src) throw new Error('Dojo visual generation is not connected yet. Use a manual template or upload.');
     const finalPrompt = t === 'logo' ? `${prompt}. Strict 1:1 square icon/emblem layout, centered composition with balanced padding, crisp vector-style edges.` : prompt;
     const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'image', provider: src.provider, apiKey: src.apiKey, prompt: finalPrompt, purpose: AID_TARGETS[t].purpose, ...(refs.length ? { refs } : {}) }) });
     const j = await res.json().catch(() => ({}));
@@ -143,9 +129,9 @@ export function createDesigner(app) {
       b.setAttribute('aria-label', `Result ${i + 1}`); b.innerHTML = `<img alt="" src="${d}">`; b.onclick = () => { AID.pick[t] = d; aidRender(); };
       return b;
     }));
-    $('#aidWho').textContent = src ? src.label : 'No AI key yet';
+    $('#aidWho').textContent = src ? src.label : 'Dojo unavailable';
     $('#aidWho').classList.toggle('warn', !src);
-    $('#aidGo').disabled = AID.busy;
+    $('#aidGo').disabled = AID.busy || !src;
     $('#aidGo').querySelector('span').textContent = AID.busy ? 'Designing…' : pick ? `Generate another ${AID_TARGETS[t].label.toLowerCase()}` : `Generate ${AID_TARGETS[t].label.toLowerCase()}`;
     $('#aidTemplate').hidden = !!src;
     $('#aidUse').disabled = !pick || AID.busy;
@@ -157,14 +143,13 @@ export function createDesigner(app) {
     aidKeys(!!keys || false);
     aidRender();
     if (!$('#aidDlg').open) $('#aidDlg').showModal();
-    setTimeout(() => (keys ? $('#aidKey') : $('#aidPrompt')).focus(), 60);
+    setTimeout(() => $('#aidPrompt').focus(), 60);
   }
-  function aidKeys(open) {
-    $('#aidKeyBar').hidden = !open; $('#aidKeyBtn').setAttribute('aria-expanded', String(open));
-    if (!open) return;
-    const prov = store.get('aiImgProv', 'gemini');
-    $('#aidProv').value = prov; $('#aidKey').value = store.get('aiKey:' + prov, '');
-    $('#aidKeyNote').textContent = prov === 'gemini' ? 'Get a free Gemini key at aistudio.google.com/apikey. Kept in memory for this session only.' : 'Kept in memory for this session only.';
+  function aidKeys() {
+    $('#aidKeyBar').hidden = true;
+    $('#aidKeyBtn').hidden = true;
+    $('#aidKeyBtn').setAttribute('aria-expanded', 'false');
+    $('#aidKey').value = '';
   }
   async function aidAddFiles(files) {
     for (const f of [...files].filter((x) => x.type.startsWith('image/')).slice(0, 3 - AID.refs.length)) {
@@ -183,13 +168,6 @@ export function createDesigner(app) {
   $('#aidPrompt').addEventListener('input', () => { AID.prompt[AID.target] = $('#aidPrompt').value; });
   $('#aidPrompt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#aidGo').click(); } });
   $('#aidKeyBtn').addEventListener('click', () => aidKeys($('#aidKeyBar').hidden));
-  $('#aidProv').addEventListener('change', () => { store.set('aiImgProv', $('#aidProv').value); aidKeys(true); aidRender(); syncWizAiBar(); });
-  $('#aidKeySave').addEventListener('click', () => {
-    const prov = $('#aidProv').value, key = $('#aidKey').value.trim();
-    if (!key) return toast('Paste your key first.', { err: true });
-    store.set('aiImgProv', prov); store.set('aiKey:' + prov, key);
-    aidKeys(false); aidRender(); syncWizAiBar(); toast(`${AI_NAME[prov] || prov} key active for this session only.`);
-  });
   $('#aidGo').addEventListener('click', async () => {
     const t = AID.target;
     const prompt = [$('#aidPrompt').value.trim() || aidPromptFor(t), AID.style[t] ? `Style: ${AID.style[t]}` : '', $('#aidBrand').checked && S.state.brand.color ? `Accent colour ${S.state.brand.color}` : ''].filter(Boolean).join('. ');
@@ -230,7 +208,7 @@ export function createDesigner(app) {
 
   async function generateWizKit(withVisuals) {
     const { prov, key, house } = activeWizAi();
-    if (!key && !house) { wizDesigner('cover', { keys: true }); return toast('Add an AI key (a free Gemini key works) to write titles and make the kit.', { err: true }); }
+    if (!key && !house) return toast('Dojo is not connected yet. Write the title and description manually.', { err: true });
     const btn = withVisuals ? $('#wAiKitBtn') : $('#wAiCopyBtn');
     busy(btn);
     try {

@@ -62,16 +62,17 @@ const SP = process.argv[2];
   await b.waitForFunction(() => window.__gather.state.ads.on && window.__gather.state.ads.items.length === 1 && window.__gather.state.elements.some(e => e.type === 'callin' && e.url.includes('/w/')), null, { timeout: 8000 });
   await a.click('#panelSeg [data-panel="solid"]'); await b.waitForFunction(() => window.__gather.state.brand.panel === 'solid', null, { timeout: 5000 });
   console.log('6 watch-link card, sponsor ad and solid panels synced');
-  // 7 AI producer (provider mocked)
-  await a.click('[data-tab="ai"]'); await a.evaluate(() => { document.querySelector('details[data-sec="ai-advanced"]').open = true; }); await a.fill('#aiKey', 'sk-test'); await a.fill('#aiName', 'Sam');
-  const nd = (evs) => evs.map((e) => JSON.stringify(e)).join('\n') + '\n';
-  await a.route('**/api/ai', (r) => r.fulfill({ status: 200, contentType: 'application/x-ndjson', body: nd([{ t: 'text', d: 'Switching to Solo and pulling up the dog video.' }, { t: 'action', a: { type: 'scene', name: 'Solo' } }, { t: 'action', a: { type: 'banner', text: 'Dogs running', sub: 'via YouTube' } }, { t: 'action', a: { type: 'open', url: 'https://www.youtube.com/results?search_query=dog+running', label: 'Dog running' } }, { t: 'done' }]) }));
-  await a.evaluate(() => localStorage.setItem('gather:aiVoice', '"off"'));
-  console.log('  AI hidden from the stage until asked for:', await a.isHidden('#cmdBar'));
-  await a.click('#aiDock'); await a.fill('#cmdInput', 'switch to solo and pull up the dog running video'); await a.press('#cmdInput', 'Enter');
-  await b.waitForFunction(() => window.__gather.state.layout === 'solo' && window.__gather.state.banner?.text === 'Dogs running', null, { timeout: 8000 });
-  console.log('7 Sam switched scene + banner on guest; offers to open:', await a.textContent('#cmdShow'));
-  await a.waitForTimeout(500); await a.screenshot({ path: SP + '/r5-sam.png' });
+  // 7 Dojo unavailable: existing composer remains, no automatic scene action.
+  await a.click('[data-tab="ai"]');
+  await a.evaluate(() => { document.querySelector('details[data-sec="ai-advanced"]').open = true; });
+  if (!(await a.isDisabled('#aiKey'))) console.log('FAIL legacy key control enabled');
+  const before=await b.evaluate(()=>JSON.stringify({layout:window.__gather.state.layout,banner:window.__gather.state.banner}));
+  await a.click('#aiDock'); const draft='switch to solo';
+  await a.fill('#cmdInput',draft);await a.press('#cmdInput','Enter');
+  if ((await a.inputValue('#cmdInput'))!==draft) console.log('FAIL Dojo refusal lost command');
+  const after=await b.evaluate(()=>JSON.stringify({layout:window.__gather.state.layout,banner:window.__gather.state.banner}));
+  if (before!==after) console.log('FAIL unavailable Dojo changed stage');
+  console.log('7 Dojo unavailable, command retained, stage unchanged');
   console.log('errors A', a.errs, 'B', b.errs, 'C', c.errs);
   await browser.close();
 })().catch(e => { console.log('FAIL', e.message.split('\n').slice(0, 4).join(' | ')); process.exit(1); });

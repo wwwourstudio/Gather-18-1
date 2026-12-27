@@ -12,9 +12,9 @@ export function createProducer(app) {
   } = app;
   // ---------------------------------------------------------------- AI producer: name it, talk to it, it runs the show
   S.aiName = store.get('aiName', 'Sam');
-  S.aiWake = store.get('aiWake', false);
+  S.aiWake = false;
   S.aiStatus = 'idle';
-  const AI_STATE = { idle: 'Ready', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' };
+  const AI_STATE = { idle: 'Dojo unavailable', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' };
   function setAiStatus(st) {
     S.aiStatus = st;
     for (const id of ['#cmdBar', '#aiDock', '#aiHead']) $(id).dataset.status = st;
@@ -26,28 +26,20 @@ export function createProducer(app) {
     const host = isHost();
     $('#cmdInput').placeholder = `Ask ${S.aiName}…`;
     $('#aiInput').placeholder = `Message ${S.aiName}…`;
-    $('#aiWakeHint').textContent = `Say “Hey ${S.aiName}, …” and it acts. Chrome or Edge.`;
+    $('#aiWakeHint').textContent = 'Dojo wake word unavailable.';
     for (const id of ['#cmdName', '#aiTitle', '#aiDockName']) $(id).textContent = S.aiName;
     $('#aiDock').hidden = !host || !S.studio;
     if (!host || !S.studio) setCmd(false);
     if (document.activeElement !== $('#aiName')) $('#aiName').value = S.aiName;
-    $('#aiWake').checked = !!S.aiWake;
+    $('#aiWake').checked = false;
+    $('#aiWake').disabled = true;
     const v = voiceMode();
     $$('#aiVoiceSeg button').forEach((b) => b.classList.toggle('on', b.dataset.voice === v));
     $('#aiVoiceNameRow').hidden = !['gemini', 'gemini-podcast', 'openai'].includes(v);
     $('#aiVoiceTest').hidden = v === 'off';
     renderVoiceNames();
     $('#aiVoiceName').value = voiceName();
-    $('#aiVoiceNote').textContent =
-      v === 'gemini'
-        ? 'Google Gemini 3.8 Flash Lite TTS. Everyone in the stream and recording hears it.'
-        : v === 'gemini-podcast'
-          ? 'Google Gemini 3.8 Flash Expressive TTS. Warm podcast co-host delivery on air.'
-          : v === 'openai'
-            ? (store.get('aiKey:openai', '') || S.houseVoice ? 'Natural stream voice heard by everyone.' : 'Add a ChatGPT key under Advanced, or switch to Gemini voice.')
-            : v === 'browser'
-              ? 'Your device’s own voice. Only you hear it.'
-              : `${S.aiName} replies without speaking.`;
+    $('#aiVoiceNote').textContent = 'Dojo voice unavailable. Manual broadcasting is unchanged.';
   }
   $('#aiName').addEventListener('input', (e) => {
     S.aiName = e.target.value.trim().slice(0, 20) || 'Sam';
@@ -55,7 +47,7 @@ export function createProducer(app) {
     window.gatherCloud?.updateProfilePrefs?.({ aiName: S.aiName }).catch(() => {});
     renderProducerUI(); renderAILog();
   });
-  $('#aiWake').onchange = (e) => { S.aiWake = e.target.checked; store.set('aiWake', S.aiWake); syncCaptions(); toast(S.aiWake ? `Say “Hey ${S.aiName}” and then what you need.` : 'Wake word off.'); };
+  $('#aiWake').onchange = (e) => { S.aiWake = false; e.target.checked = false; toast('Dojo wake word is not connected yet.', { err: true }); };
   $$('#aiVoiceSeg button').forEach((b) => b.addEventListener('click', () => {
     store.set('aiVoice', b.dataset.voice);
     window.gatherCloud?.updateProfilePrefs?.({ aiVoice: b.dataset.voice }).catch(() => {});
@@ -67,12 +59,7 @@ export function createProducer(app) {
     window.gatherCloud?.updateProfilePrefs?.({ aiVoiceName: e.target.value }).catch(() => {});
   };
   // Gemini 3.8 TTS is the default stream voice when available; falls back to browser voice otherwise.
-  function voiceMode() {
-    const saved = store.get('aiVoice', null);
-    if (saved) return saved;
-    if (S.houseVoice?.provider === 'gemini') return 'gemini';
-    return S.houseVoice ? 'openai' : 'gemini';
-  }
+  function voiceMode() { return 'off'; }
   function geminiVoiceMode() {
     const m = voiceMode();
     return m === 'gemini' || m === 'gemini-podcast' || (m === 'openai' && !store.get('aiKey:openai', '') && S.houseVoice?.provider === 'gemini');
@@ -104,12 +91,9 @@ export function createProducer(app) {
   $('#aiDock').onclick = () => setCmd($('#cmdBar').hidden);
   $('#cmdClose').onclick = () => setCmd(false);
   $('#cmdBar').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); setCmd(false); } });
-  $('#cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#cmdInput').value; $('#cmdInput').value = ''; askProducer(v); });
-  function pushToTalk(target) {
-    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return toast('Talking to your AI needs Chrome or Edge. You can type instead.', { err: true });
-    speechHub.ptt = !speechHub.ptt; speechHub.target = target;
-    setAiStatus(speechHub.ptt ? 'listening' : 'idle');
-    syncCaptions();
+  $('#cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#cmdInput').value; askProducer(v); });
+  function pushToTalk() {
+    toast('Dojo voice is not connected yet.', { err: true });
   }
   $('#cmdMic').onclick = () => pushToTalk('#cmdInput');
   $('#aiMic').onclick = () => pushToTalk('#aiInput');
@@ -182,131 +166,17 @@ export function createProducer(app) {
     return m ? m[1] : t.slice(0, 260);
   }
   async function askProducer(text) {
-    text = String(text || '').trim();
-    if (!text || S.ai.busy) return;
+    if (!String(text || '').trim()) return;
     if (!isHost()) return toast('Only the host can direct the AI.', { err: true });
-    const own = store.get('aiKey:' + S.aiProv, ''), house = !own && !!S.houseAI && !!S.studio;
-    const prov = house ? S.houseAI.provider : S.aiProv, key = own;
-    if (!key && !house) { setTab('ai'); setAiSetup(true); return toast(`Add your ${AI_NAME[prov]} key so ${S.aiName} can help.`, { err: true }); }
-    const history = S.ai.items.filter((i) => i.done && !i.error && (i.role === 'user' || i.role === 'assistant')).slice(-10).map((i) => ({ role: i.role, text: i.text }));
-    // a fresh answer takes over the AI window, unless the host pins an older one again
-    for (const it of S.ai.items) if (it.pinned) upsertAI({ id: it.id, pinned: false });
-    const ans = { id: uid(), role: 'assistant', text: '', provider: prov, done: false, actions: [] };
-    upsertAI({ id: uid(), role: 'user', text, provider: prov, done: true });
-    upsertAI(ans);
-    S.ai.busy = true; setAiStatus('thinking');
-    $('#cmdReply').textContent = ''; $('#cmdReply').classList.remove('err'); replaceKids($('#cmdActs')); $('#cmdShow').hidden = true;
-    let reply = '';
-    const fail = (msg) => { upsertAI({ ...ans, text: msg, error: true, done: true }); $('#cmdReply').textContent = msg; $('#cmdReply').classList.add('err'); };
-    try {
-      const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(house ? { mode: 'agent', house: true, reasoning: S.aiTier || 'fast', ...creds(), messages: [...history, { role: 'user', text }], ctx: producerCtx() } : { mode: 'agent', provider: prov, apiKey: key, reasoning: S.aiTier || 'fast', model: store.get('aiModel:' + prov, ''), messages: [...history, { role: 'user', text }], ctx: producerCtx() }) });
-      if (res.headers.get('X-AI-Left') != null) { S.houseLeft = Number(res.headers.get('X-AI-Left')); renderAIPanel(); }
-      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `The AI request failed (${res.status}).`); }
-      const reader = res.body.getReader(), dec = new TextDecoder();
-      let buf = '', failed = '';
-      const onEvent = async (ev) => {
-        if (ev.t === 'text') { reply += ev.d; ans.text = reply; upsertAI({ id: ans.id, text: reply }); $('#cmdReply').textContent = plainMd(reply); }
-        else if (ev.t === 'sources' && Array.isArray(ev.sources)) { ans.sources = ev.sources; upsertAI({ id: ans.id, sources: ev.sources }); }
-        else if (ev.t === 'action' && ev.a) { ans.actions = [...ans.actions, ev.a]; upsertAI({ id: ans.id, actions: ans.actions }); $('#cmdActs').append(actChip(ev.a, false)); await runActions([ev.a]); }
-        else if (ev.t === 'error') failed = ev.message || 'The AI request failed.';
-      };
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (value) buf += dec.decode(value, { stream: true });
-        let n;
-        while ((n = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, n).trim(); buf = buf.slice(n + 1); if (line) { try { await onEvent(JSON.parse(line)); } catch (e) { if (!(e instanceof SyntaxError)) throw e; } } }
-        if (done) break;
-      }
-      if (failed) throw new Error(failed);
-      if (!reply.trim()) reply = ans.actions.length ? 'Done.' : '(No answer came back.)';
-      upsertAI({ id: ans.id, text: reply, sources: ans.sources || [], done: true });
-      $('#cmdReply').textContent = plainMd(reply);
-      S.ai.busy = false;
-      await speak(spokenPart(reply));
-    } catch (e) {
-      fail(e.message === 'Failed to fetch' ? 'Could not reach the AI. Check your connection and try again.' : e.message);
-      toast(e.message, { err: true });
-    } finally { S.ai.busy = false; if (S.aiStatus === 'thinking') setAiStatus('idle'); else renderAIPanel(); }
+    toast('Dojo is not connected yet. Your draft is retained; use the manual studio controls.', { err: true });
+    return false;
   }
-  // Stage Vision: capture the current live stage canvas and analyze it with Gemini 4 Hydrogen
-  async function askStageVision(customPrompt = '') {
-    if (S.ai.busy) return;
-    if (!isHost()) return toast('Only the host can use stage vision.', { err: true });
-    const stageCanvas = app.getCanvas?.();
-    if (!stageCanvas || !stageCanvas.width) return toast('Enter the studio first to inspect the live stage.', { err: true });
-    const tmp = document.createElement('canvas');
-    tmp.width = 640; tmp.height = 360;
-    tmp.getContext('2d').drawImage(stageCanvas, 0, 0, tmp.width, tmp.height);
-    const image = tmp.toDataURL('image/jpeg', 0.78);
-    const prompt = String(customPrompt || '').trim() || 'Look at my live stage right now and give quick visual feedback or a talking point.';
-    const ans = { id: uid(), role: 'assistant', text: '', provider: 'gemini', done: false, actions: [] };
-    upsertAI({ id: uid(), role: 'user', text: `[Stage Vision] ${prompt}`, provider: 'gemini', done: true });
-    upsertAI(ans);
-    S.ai.busy = true; setAiStatus('thinking');
-    try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'vision', ...(creds?.() || {}), wsToken: S.wsToken || '', image, prompt, studioContext: producerCtx().now }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Stage vision failed.');
-      const text = j.text || 'I checked the live stage.';
-      upsertAI({ id: ans.id, text, done: true });
-      S.ai.busy = false;
-      await speak(spokenPart(text));
-    } catch (e) {
-      upsertAI({ ...ans, text: e.message || 'Stage vision failed.', error: true, done: true });
-      toast(e.message || 'Stage vision failed.', { err: true });
-    } finally {
-      S.ai.busy = false;
-      if (S.aiStatus === 'thinking') setAiStatus('idle'); else renderAIPanel();
-    }
+  async function askStageVision() {
+    toast('Dojo stage vision is not connected yet.', { err: true });
+    return false;
   }
   // Voice out: Gemini 3.8 TTS or OpenAI voice goes into the stream mix; browser voice is host-only.
-  async function speak(text) {
-    const mode = voiceMode();
-    if (mode === 'off' || !text) return;
-    setAiStatus('speaking');
-    try {
-      if (mode === 'gemini' || mode === 'gemini-podcast' || mode === 'openai') {
-        const useGemini = mode === 'gemini' || mode === 'gemini-podcast' || (!store.get('aiKey:openai', '') && S.houseVoice?.provider === 'gemini');
-        const key = useGemini ? store.get('aiKey:gemini', '') : store.get('aiKey:openai', '');
-        const house = !key && S.studio ? { studio: S.studio, id: S.id, tok: S.tok } : null;
-        if (!useGemini && !key && !S.houseVoice) throw new Error('Add a ChatGPT key under Advanced, or switch to Gemini voice.');
-        const res = await fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'tts',
-            ...(creds?.() || {}),
-            wsToken: S.wsToken || '',
-            provider: useGemini ? (mode === 'gemini-podcast' ? 'gemini-podcast' : 'gemini') : 'openai',
-            expressive: mode === 'gemini-podcast',
-            apiKey: key || undefined,
-            house: house || undefined,
-            text,
-            voice: voiceName(),
-          }),
-        });
-        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'The voice request failed.'); }
-        const ctx = audioCtx();
-        const buf = await ctx.decodeAudioData(await res.arrayBuffer());
-        const src = ctx.createBufferSource(); src.buffer = buf;
-        const gn = ctx.createGain(); src.connect(gn); gn.connect(ctx.destination);
-        const an = ctx.createAnalyser(); an.fftSize = 512; gn.connect(an); S.aiAnalyser = an;
-        const mix = mixInMedia(gn); syncMedia();
-        await new Promise((r) => { src.onended = r; src.start(); });
-        mix.dispose(); syncMedia(); S.aiAnalyser = null;
-      } else if ('speechSynthesis' in window) {
-        await deviceSpeak(text);
-      }
-    } catch (e) { toast(e.message, { err: true }); }
-    finally { if (S.aiStatus === 'speaking') setAiStatus('idle'); }
-  }
-  // The device's own voice, made as good as it can be: the most natural English voice it has (Edge's "Natural"
-  // neural voices, Chrome's Google voices, Apple's enhanced/premium ones), a lively pace, and one sentence at a time
-  // (Chrome cuts a long utterance off after about 15 seconds).
+  async function speak() { return false; }
   function bestDeviceVoice() {
     const all = speechSynthesis.getVoices().filter((x) => /^en(-|_|$)/i.test(x.lang));
     const score = (x) => (/natural|neural/i.test(x.name) ? 50 : 0) + (/premium|enhanced/i.test(x.name) ? 40 : 0) + (/^google/i.test(x.name) ? 30 : 0)
@@ -360,8 +230,8 @@ export function createProducer(app) {
   function speechWanted() {
     if (speechHub.permDenied) return { caps: false, ai: false, any: false, lang: 'en-US' };
     const c = S.state.captions || {};
-    const caps = !!(S.studio && c.on && S.local.micOn && S.local.audio);
-    const ai = !!S.studio && isHost() && (S.aiWake || speechHub.ptt); // never listen outside a studio
+    const caps = false; // Browser recognition is not a qualified Dojo path.
+    const ai = false; // never listen outside a studio
     return { caps, ai, any: caps || ai, lang: c.on ? (c.lang || 'en-US') : 'en-US' };
   }
   function syncCaptions() {

@@ -11,7 +11,7 @@ export function createAssistant(app) {
   // The host's own Claude, ChatGPT, Gemini or Grok key. Answers stream into the AI panel; any answer can be put on
   // stage (the AI window shows the pinned answer, or the latest one). Guests receive the conversation read-only.
   S.ai = { items: [], busy: false };
-  S.aiProv = store.get('aiProv', 'gemini');
+  S.aiProv = 'dojo';
   const AI_DEFAULT_MODEL = { claude: 'claude-opus-5-5', openai: 'gpt-5.5', gemini: 'gemini-4-hydrogen', grok: 'grok-4.7' };
   const aiSync = new Map(); // id -> timer, so streaming answers reach guests a few times a second, not per token
   function upsertAI(item, local = true) {
@@ -148,26 +148,23 @@ export function createAssistant(app) {
   }
   function renderAIPanel() {
     const host = isHost();
-    $$('#aiProv button').forEach((b) => { const on = b.dataset.prov === S.aiProv; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    const key = store.get('aiKey:' + S.aiProv, '');
-    if (document.activeElement !== $('#aiKey')) $('#aiKey').value = key;
-    $('#aiModel').placeholder = AI_DEFAULT_MODEL[S.aiProv];
-    if (document.activeElement !== $('#aiModel')) $('#aiModel').value = store.get('aiModel:' + S.aiProv, '');
-    $('#aiKeyLabel').textContent = `${AI_NAME[S.aiProv]} API key`;
-    $('#aiKeyHelp').innerHTML = { claude: 'Get one at <b>console.anthropic.com</b>. Includes live web search.', openai: 'Get one at <b>platform.openai.com</b>.', gemini: 'Get one at <b>aistudio.google.com</b>. Includes Google Search.', grok: 'Get one at <b>console.x.ai</b>.' }[S.aiProv];
-    // Setup opens by itself until there's a key (or a free allowance); after that it folds into the settings button.
-    const house = !key && S.houseAI;
-    if (host && !key && !house && !S.aiSetupSeen) { S.aiSetupSeen = true; setAiSetup(true, false); }
-    const state = { idle: 'ready', listening: 'listening…', thinking: 'thinking…', speaking: 'speaking' }[S.aiStatus];
-    $('#aiSub').textContent = !host ? 'The host’s producer and researcher' : key ? `${AI_NAME[S.aiProv]} · ${state}` : house ? `Free allowance · ${S.houseLeft ?? S.houseAI.daily} left today · ${state}` : `Add a ${AI_NAME[S.aiProv]} key to start`;
-    $('#aiHouseNote').hidden = !S.houseAI;
-    if (S.houseAI) $('#aiHouseNote').textContent = `No key? You get ${S.houseAI.daily} free requests a day per studio. Your own key has no limit.`;
-    $('#aiInput').disabled = !host; $('#aiAsk').disabled = !host || S.ai.busy;
+    S.aiProv = 'dojo';
+    $('#aiProv button')?.setAttribute('aria-checked', 'true');
+    $('#aiKey').value = '';
+    $('#aiModel').value = '';
+    $('#aiKey').disabled = true;
+    $('#aiModel').disabled = true;
+    $('#aiKeyLabel').textContent = 'External API keys disabled';
+    $('#aiKeyHelp').textContent = 'Dojo is not connected yet. Manual studio controls remain available.';
+    $('#aiSub').textContent = 'Dojo — not connected';
+    $('#aiHouseNote').hidden = true;
+    $('#aiInput').disabled = !host;
+    $('#aiAsk').disabled = !host || S.ai.busy;
     if (S.ai.busy) $('#aiAsk').setAttribute('aria-busy', 'true'); else $('#aiAsk').removeAttribute('aria-busy');
     $('#aiHostNote').hidden = host;
     $('#chatFilterAi').textContent = S.aiName;
     $('#samBtn')?.setAttribute('aria-label', 'Ask ' + S.aiName); $('#samBtn')?.setAttribute('data-tip', 'Ask ' + S.aiName);
-    $('#aiInput').placeholder = `Ask ${S.aiName} or tell it what to do…`;
+    $('#aiInput').placeholder = 'Dojo unavailable — keep your draft';
     const chatHintEl = $('#chatHint');
     if (chatHintEl) {
       const scope = S.chatScope || (S.state?.chatOpts?.defaultScope === 'guests' ? 'guests' : 'every');
@@ -184,7 +181,7 @@ export function createAssistant(app) {
   // The AI tab is its settings; talking to it happens in the live chat.
   function setAiSetup(open, focus = true) {
     if (!open) return;
-    if (focus) { setTab('ai'); (store.get('aiKey:' + S.aiProv, '') ? $('#aiName') : $('#aiKey')).focus(); }
+    if (focus) { setTab('ai'); $('#aiName').focus(); }
   }
   $('#aiSetupBtn').onclick = () => setTab('ai');
   $('#aiSetupDone').onclick = () => { setTab('chat'); const t = $('#chatInput'); t.value = '@' + (S.aiName || 'Sam') + ' '; t.focus(); };
@@ -200,11 +197,8 @@ export function createAssistant(app) {
     }
     const body = $('#msgs').parentElement; body.scrollTop = body.scrollHeight;
   }));
-  $$('#aiProv button').forEach((b) => b.addEventListener('click', () => { S.aiProv = b.dataset.prov; store.set('aiProv', S.aiProv); renderAIPanel(); }));
-  $('#aiKey').addEventListener('change', (e) => { store.set('aiKey:' + S.aiProv, e.target.value.trim()); toast(e.target.value.trim() ? `${AI_NAME[S.aiProv]} key active for this session only.` : 'Key cleared.'); renderAIPanel(); });
-  $('#aiModel').addEventListener('change', (e) => store.set('aiModel:' + S.aiProv, e.target.value.trim()));
   $('#aiClear').onclick = () => { S.ai.items = []; renderAILog(); if (S.studio && isHost()) wsSend({ type: 'ai', item: { id: 'clear', role: 'system', text: '', done: true } }); };
-  $('#aiForm').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#aiInput'); const v = t.value; t.value = ''; autoGrow(t); askProducer(v); });
+  $('#aiForm').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#aiInput'); const v = t.value; askProducer(v); });
 
   return { upsertAI, stageAnswer, actChip, renderAILog, renderAIPanel, setAiSetup };
 }

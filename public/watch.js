@@ -1355,7 +1355,7 @@ function renderWelcome(info) {
   wrap?.remove(); box.querySelector('li[data-id="pin-sam"]')?.remove(); box.querySelector('li.starters')?.remove();
   wrap = msgEl({ id: 'pin-welcome', name: host, text, ts: Date.now(), host: true, av: info.host?.av || '' });
   wrap.classList.add('welcome'); wrap.dataset.k = key;
-  const sam = info.watch?.sam === false ? null : msgEl({ id: 'pin-sam', name: 'Sam', ai: true, text: `Hi! I’m Sam, ${host.split(' ')[0]}’s AI co-host. Ask me anything with @Sam: what you missed, the links, or how to join the show.`, ts: Date.now() });
+  const sam = info.watch?.sam === false ? null : msgEl({ id: 'pin-sam', name: 'Sam', ai: true, text: 'Dojo is not connected yet. Ask the host in regular chat.', ts: Date.now() });
   sam?.classList.add('welcome', 'w2');
   const starters = document.createElement('li'); starters.className = 'starters';
   const chip = (label, fill, send) => {
@@ -1363,7 +1363,7 @@ function renderWelcome(info) {
     b.onclick = () => { $('#wText').value = fill; $('#wText').focus(); if (send) $('#wCompose').requestSubmit(); };
     return b;
   };
-  starters.append(chip('👋 Say hi', 'Hi! 👋', true), chip('🔥 Let’s go!', 'Let’s go! 🔥', true), ...(sam ? [chip('✦ Ask Sam', '@Sam ', false), chip('What did I miss?', '@Sam what did I miss?', true)] : []));
+  starters.append(chip('👋 Say hi', 'Hi! 👋', true), chip('🔥 Let’s go!', 'Let’s go! 🔥', true));
   box.prepend(...[wrap, sam, starters].filter(Boolean));
 }
 
@@ -2267,18 +2267,8 @@ function meterOn(stream, sel) {
     return { id, ac };
   } catch { return null; }
 }
-function transcribeOn(onText) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  try {
-    const sr = new SR();
-    sr.continuous = true; sr.interimResults = true; sr.lang = navigator.language || 'en-US';
-    sr.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; onText(t.trim().slice(0, 400)); };
-    sr.onerror = () => {};
-    sr.start();
-    return sr;
-  } catch { return null; }
-}
+// No external browser recognition. Manual voice messages still use their existing recording path.
+function transcribeOn() { return null; }
 function voiceOpen() {
   voiceReset(); showErr('#wVoiceErr', '');
   if (sess?.name && !$('#wVoiceName').value) $('#wVoiceName').value = sess.name;
@@ -3663,44 +3653,13 @@ $('#wRoomLeave')?.addEventListener('click', () => leaveWatchRoom(false));
 })();
 
 // ---- Live Translation (captions + chat) ----
-W.lang = store.get('lang', '');
-const TR_CACHE = new Map();
-async function translateText(text, lang) {
-  if (!lang || !text || text.length < 2) return text;
-  const key = `${lang}::${text}`;
-  if (TR_CACHE.has(key)) return TR_CACHE.get(key);
-  const p = fetch('/api/translate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ texts: [text.slice(0, 320)], lang }),
-  }).then((r) => r.ok ? r.json() : { translations: [text] }).then((d) => d.translations?.[0] || d.text || text).catch(() => text);
-  TR_CACHE.set(key, p);
-  return p;
-}
-function applyLiveTranslation(el, originalText) {
-  const lang = W.lang;
-  if (!lang || !el || !originalText) return;
-  el.dataset.origText = originalText;
-  translateText(originalText, lang).then((tr) => {
-    if (W.lang === lang && el.isConnected && tr && tr !== originalText) {
-      el.textContent = tr;
-      el.title = `Original: ${originalText}`;
-    }
-  });
-}
+// Dojo translation is unqualified. Display the original, never silently label it as translated.
+W.lang = '';
+function applyLiveTranslation() {}
 if ($('#wLangSel')) {
-  $('#wLangSel').value = W.lang || '';
-  $('#wLangSel').addEventListener('change', (e) => {
-    W.lang = e.target.value || '';
-    store.set('lang', W.lang);
-    toast(W.lang ? `Live translation on (${W.lang})` : 'Showing original language');
-    for (const el of $$('#wMsgs .wv-mt')) {
-      const orig = el.dataset.origText || el.textContent;
-      if (!W.lang) { if (el.dataset.origText) el.textContent = el.dataset.origText; el.title = ''; }
-      else applyLiveTranslation(el, orig);
-    }
-    if (W.info) renderCaps(W.info);
-  });
+  $('#wLangSel').value = '';
+  $('#wLangSel').disabled = true;
+  $('#wLangSel').title = 'Dojo translation unavailable; showing originals';
 }
 
 // ---- Super Chat "Moments" (shareable shout-out replay card) ----

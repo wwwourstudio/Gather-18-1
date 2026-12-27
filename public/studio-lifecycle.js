@@ -160,42 +160,11 @@ export function initStudioLifecycle(ctx) {
     } catch {}
   }
 
-  $('#docUploadBtn')?.addEventListener('click', () => $('#docFileInput')?.click());
+  $('#docUploadBtn')?.addEventListener('click', () => toast('Dojo document analysis is not connected yet. Existing indexed documents remain available.', { err: true }));
   $('#docRefreshBtn')?.addEventListener('click', refreshDocs);
   $('#docFileInput')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
-    if (!S.studio) return toast('Enter a studio first to index Knowledge Base docs.', { err: true });
-    if (file.size > 6_000_000) return toast('Document must be under 6 MB.', { err: true });
-    const btn = $('#docUploadBtn');
-    if (btn) btn.disabled = true;
-    try {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const rd = new FileReader();
-        rd.onload = () => resolve(String(rd.result || ''));
-        rd.onerror = () => reject(new Error('Could not read file'));
-        rd.readAsDataURL(file);
-      });
-      const r = await fetch('/api/upload-doc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...authPayload(),
-          fileName: file.name,
-          mimeType: file.type || 'text/plain',
-          dataBase64: dataUrl,
-        }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Document analysis failed.');
-      toast(`Indexed “${file.name}” for AI lookup.`);
-      await refreshDocs();
-    } catch (err) {
-      toast(err.message || 'Document upload failed.', { err: true });
-    } finally {
-      if (btn) btn.disabled = false;
-    }
+    toast('Dojo document analysis unavailable. No file was read or uploaded.', { err: true });
   });
 
   // ------------------------------------------------------------------ 4. Pre-Show Deep Research Brief
@@ -203,80 +172,7 @@ export function initStudioLifecycle(ctx) {
   let lastResearch = null;
 
   $('#researchBtn')?.addEventListener('click', async () => {
-    const prompt = String($('#researchPrompt')?.value || '').trim();
-    if (!prompt) return toast('Enter a topic to research before the show.', { err: true });
-    if (!S.studio) return toast('Enter a studio first to run Deep Research.', { err: true });
-    const btn = $('#researchBtn');
-    const out = $('#researchOut');
-    const pinBtn = $('#researchPinBtn');
-    btn.disabled = true;
-    btn.textContent = 'Starting…';
-    clearTimeout(researchTimer);
-    if (out) {
-      out.hidden = false;
-      out.textContent = 'Starting Deep Research brief…';
-    }
-    if (pinBtn) pinBtn.hidden = true;
-    try {
-      const r = await fetch('/api/research', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...authPayload(), prompt }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Research failed to start.');
-      const interactionId = j.interactionId || j.id;
-      if (!interactionId) {
-        if (out && j.report) out.textContent = j.report;
-        btn.disabled = false;
-        btn.textContent = 'Run Deep Research';
-        return;
-      }
-      const poll = async (attempt = 0) => {
-        if (attempt > 45) {
-          btn.disabled = false;
-          btn.textContent = 'Run Deep Research';
-          if (out) out.textContent = 'Research is still running in the background. Try again shortly.';
-          return;
-        }
-        try {
-          const qp = new URLSearchParams({
-            interactionId,
-            studio: S.studio,
-            wsToken: S.wsToken || '',
-            uid: S.id || '',
-            tok: S.tok || '',
-          });
-          const pr = await fetch('/api/research?' + qp.toString());
-          const pj = await pr.json().catch(() => ({}));
-          if (!pr.ok) throw new Error(pj.error || 'Poll failed');
-          if (pj.status === 'completed' || pj.report) {
-            lastResearch = pj;
-            if (out) out.textContent = pj.report || '(Completed with no text output)';
-            if (pinBtn) pinBtn.hidden = !pj.report;
-            btn.disabled = false;
-            btn.textContent = 'Run Deep Research';
-            toast('Deep Research brief ready.');
-            return;
-          }
-          if (pj.status === 'failed') {
-            throw new Error(pj.error || 'Deep Research failed.');
-          }
-          if (out) out.textContent = `Researching sources… (${attempt * 3}s)`;
-          researchTimer = setTimeout(() => poll(attempt + 1), 3000);
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = 'Run Deep Research';
-          if (out) out.textContent = err.message || 'Research error.';
-        }
-      };
-      researchTimer = setTimeout(() => poll(1), 2500);
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = 'Run Deep Research';
-      if (out) out.textContent = err.message || 'Could not start Deep Research.';
-      toast(err.message || 'Could not start Deep Research.', { err: true });
-    }
+    toast('Dojo research is not connected yet.', { err: true });
   });
 
   $('#researchPinBtn')?.addEventListener('click', () => {
@@ -301,39 +197,7 @@ export function initStudioLifecycle(ctx) {
   let generatedMusicName = 'ai-soundtrack.wav';
 
   $('#aiMusicBtn')?.addEventListener('click', async () => {
-    const prompt = String($('#aiMusicPrompt')?.value || '').trim();
-    if (!prompt) return toast('Describe the soundtrack or music cue.', { err: true });
-    if (!S.studio) return toast('Enter a studio first to generate music.', { err: true });
-    const btn = $('#aiMusicBtn');
-    const dur = $('#aiMusicDur')?.value === 'full' ? 'full' : 'clip';
-    btn.disabled = true;
-    btn.textContent = 'Composing…';
-    try {
-      const r = await fetch('/api/music', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...authPayload(), prompt, duration: dur }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Music generation failed.');
-      const url = j.audioDataUrl;
-      if (!url) throw new Error('No audio returned.');
-      const resp = await fetch(url);
-      generatedMusicBlob = await resp.blob();
-      generatedMusicName = `lyria-${Date.now().toString(36)}.wav`;
-      const aud = $('#aiMusicAudio');
-      if (aud) {
-        aud.src = url;
-        aud.hidden = false;
-      }
-      if ($('#aiMusicUseBtn')) $('#aiMusicUseBtn').hidden = false;
-      toast('Lyria-3 track ready. Click “Play on stage” to mix into the broadcast.');
-    } catch (err) {
-      toast(err.message || 'Music generation failed.', { err: true });
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Compose with Lyria 3';
-    }
+    toast('Dojo music generation is not connected yet.', { err: true });
   });
 
   $('#aiMusicUseBtn')?.addEventListener('click', async () => {
@@ -347,40 +211,7 @@ export function initStudioLifecycle(ctx) {
   let generatedVideoDataUrl = '';
 
   $('#omniVidBtn')?.addEventListener('click', async () => {
-    const prompt = String($('#omniVidPrompt')?.value || '').trim();
-    if (!prompt) return toast('Describe the B-roll or backdrop video.', { err: true });
-    if (!S.studio) return toast('Enter a studio first to generate stage video.', { err: true });
-    const btn = $('#omniVidBtn');
-    btn.disabled = true;
-    btn.textContent = 'Rendering…';
-    try {
-      const r = await fetch('/api/video', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...authPayload(),
-          prompt,
-          aspectRatio: S.state?.aspect === '9:16' ? '9:16' : '16:9',
-          durationSec: 6,
-          resolution: '720p',
-        }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Video generation failed.');
-      generatedVideoDataUrl = j.videoDataUrl || '';
-      const vid = $('#omniVidPrev');
-      if (vid && generatedVideoDataUrl) {
-        vid.src = generatedVideoDataUrl;
-        vid.hidden = false;
-      }
-      if ($('#omniVidUseBtn')) $('#omniVidUseBtn').hidden = !generatedVideoDataUrl;
-      toast('Omni 1.2 Flash clip ready.');
-    } catch (err) {
-      toast(err.message || 'Video generation failed.', { err: true });
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Generate B-roll';
-    }
+    toast('Dojo video generation is not connected yet.', { err: true });
   });
 
   $('#omniVidUseBtn')?.addEventListener('click', async () => {

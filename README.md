@@ -7,12 +7,12 @@ host-controlled layouts, banners, a scrolling ticker, branding, studio chat and 
 
 - **Scenes:** one-click scene strip (number keys 1–9) with presets for interviews, panels, presentations, AI research and chat. Build your own on the stage by dragging and resizing elements, and save them as scenes.
 - **Presenting:** share a screen (with its sound), play a video file, or present PDF slides with ← / →. Cameras stay live on a second track, and the stage switches to a presentation scene by itself.
-- **On-air AI:** research live with your own Claude, ChatGPT, Gemini or Grok API key, and put the answer on screen as it streams. Claude and Gemini can search the web.
+- **On-air AI:** Dojo is the sole AI runtime boundary; it is not connected or qualified for Gather yet. Manual producer, chat and stage controls remain available.
 - **Platform chat:** Twitch and Rumble chat in studio chat and in the on-stage overlay, with host moderation (hide, time out, block).
 - **Support links:** PayPal, Venmo, Cash App, Stripe, Ko-fi, Patreon and Buy Me a Coffee as scannable QR cards on stage.
 - **Accounts:** email + password (scrypt), nickname and photo, password change and reset, and settings that follow you between devices.
 - **Start a stream:** go live now or schedule up to 29 days ahead, with emailed invites, a calendar file, and reminders a day and 15 minutes before. Scheduled studios keep the host seat for their owner.
-- **Thumbnails:** design one from your camera and headline, generate an AI background with your own ChatGPT, Gemini or Grok key, or upload your own.
+- **Thumbnails:** design one from your camera and headline, choose a local manual template or upload your own. Dojo image generation is unavailable until qualified.
 - **Camera and mic:** AI noise removal (RNNoise), echo cancellation, gain, light correction, background blur or replacement (MediaPipe), and a chroma-key green screen.
 - **Live captions** in 14 languages, **vertical 9:16** scenes for TikTok, Reels and Shorts, a guest view without host controls, and searchable help that jumps to the exact setting.
 - **Profile photos** for guests whose camera is off, banners, a ticker, brand colours and stage backgrounds, and recording to a local video file.
@@ -84,9 +84,11 @@ Camera and screen capture need **HTTPS or localhost**.
 An idle participant costs about one Redis command per second. A one-hour session with six people
 uses roughly 25–30k commands. Studios expire after six hours without activity.
 
-### On-air AI keys
+### Dojo AI (not connected)
 
-Each host pastes their own provider key in the AI panel. It is kept in that browser's local storage and sent with each question through `/api/ai` to the provider; gather never stores or logs it. Claude requests use the official Anthropic SDK with web search and server-side refusal fallback.
+The existing `/api/ai` route returns a no-store `gather.dojo.v1` status on GET. AI execution returns a structured 503 `dojo_unavailable` in this release. No external AI credentials, SDK dispatch, fallback provider, microphone capture, automatic browser transcription or translation are authorized through the AI path. Existing manual creation, stage, chat, media, graphics/branding controls and authorized document list/removal remain separate. Browser source control locations are retained. No external AI credentials need to be entered.
+
+The missing next prerequisite is a separately qualified Gather-scoped Dojo runtime and actual typed capability receipts for assistant, producer, visual, voice, research/document, translation and generation. The existing Axiom proof fixture is not a Gather chat or image generator. Do not enable a capability by renaming a provider or trusting a client-supplied claim.
 
 ### Third-party code
 

@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const SP = process.argv[2];
 const fakeSR = () => {
   // Headless Chromium has no speech service; this stands in so the caption pipeline can be exercised.
-  window.SpeechRecognition = class { constructor() { this.lang = 'en-US'; } start() { setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'Welcome everyone to episode twelve' }], { isFinal: true })] }), 600); } stop() {} };
+  window.SpeechRecognition = class { constructor() { this.lang = 'en-US'; } start() { window.__syntheticSpeechStarts=(window.__syntheticSpeechStarts||0)+1; setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'Welcome everyone to episode twelve' }], { isFinal: true })] }), 600); } stop() {} };
 };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'] });
@@ -65,9 +65,9 @@ const fakeSR = () => {
   await b.waitForFunction(() => [...(window.__gather.state.captions?.on ? [1] : [])].length, null, { timeout: 5000 });
   await a.waitForFunction(() => window.__gather.state.captions.on);
   await a.waitForTimeout(1800);
-  const hostId = await a.evaluate(() => window.__gather.id);
-  await b.waitForFunction((id) => window.__cap.lines.get(id)?.text?.includes('episode twelve'), hostId, { timeout: 8000 });
-  console.log('5 host caption reached the guest:', await b.evaluate((id) => JSON.stringify(window.__cap.lines.get(id)), hostId));
+  if (await a.evaluate(()=>!!window.__syntheticSpeechStarts)) console.log('FAIL unqualified browser recognition started');
+  if (!/Dojo captions unavailable/.test(await a.textContent('#capNote'))) console.log('FAIL caption unavailable status missing');
+  console.log('5 caption settings still sync without unqualified browser recognition');
   await a.waitForTimeout(400);
   await a.screenshot({ path: SP + '/r4-host.png' });
   await b.screenshot({ path: SP + '/r4-guest.png' });

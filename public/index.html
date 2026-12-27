@@ -606,7 +606,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <div class="composer-actions">
               <div class="composer-tools">
                 <button type="button" class="icon-btn sm comp-mic" id="aiMic" aria-label="Talk instead of typing" aria-pressed="false" data-tip="Speak to Sam"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-mic"/></svg></button>
-                <button type="button" class="icon-btn sm comp-vision" id="aiVisionBtn" aria-label="Ask Sam to inspect live stage" data-tip="Stage Vision (Gemini)"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-eye"/></svg></button>
+                <button type="button" class="icon-btn sm comp-vision" id="aiVisionBtn" aria-label="Ask Sam to inspect live stage" data-tip="Stage Vision (Dojo unavailable)"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-eye"/></svg></button>
               </div>
               <button class="send-btn" id="aiAsk" aria-label="Send"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-arrow-up"/></svg></button>
             </div>
@@ -620,7 +620,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
       <section class="panel ai-panel host-only" data-panel="ai" hidden>
         <header class="panel-head ai-head" data-status="idle" id="aiHead">
           <i class="orb" aria-hidden="true"></i>
-          <div class="ai-title"><h2 id="aiTitle">Sam</h2><p id="aiSub">Your producer and researcher</p></div>
+          <div class="ai-title"><h2 id="aiTitle">Sam</h2><p id="aiSub">Dojo — not connected</p></div>
           <button type="button" class="icon-btn sm host-only" id="aiSetupBtn" aria-expanded="false" aria-controls="aiSetup" aria-label="AI settings" data-tip="AI settings"><svg class="i" aria-hidden="true"><use href="/icons.svg#i-sliders-horizontal"/></svg></button>
         </header>
         <div class="panel-body ai-body">
@@ -637,7 +637,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   </div>
                 </div>
                 <label class="toggle-row">
-                  <span><b>Gemini transcript &amp; chat cues</b><small>Analyze spoken cues and viewer Q&amp;A to time scene cuts.</small></span>
+                  <span><b>Dojo transcript &amp; chat cues</b><small>Analyze spoken cues and viewer Q&amp;A to time scene cuts.</small></span>
                   <input type="checkbox" class="toggle sm" id="dirAiCues" role="switch" checked>
                 </label>
                 <div class="row">
@@ -667,16 +667,16 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </details>
 
             <details class="psec" data-sec="ai-tier" open>
-              <summary><b>Gemini 4 Mode &amp; Safety</b><span class="hint">reasoning &amp; moderation</span></summary>
+              <summary><b>Dojo Mode &amp; Safety</b><span class="hint">reasoning &amp; moderation</span></summary>
               <div class="psec-body form">
                 <div class="fld"><span>Reasoning depth</span>
-                  <div class="seg block sm" id="aiTierSeg" role="radiogroup" aria-label="Gemini 4 tier">
+                  <div class="seg block sm" id="aiTierSeg" role="radiogroup" aria-label="Dojo tier">
                     <button type="button" role="radio" data-tier="fast" aria-checked="true">Flash</button>
                     <button type="button" role="radio" data-tier="pro" aria-checked="false">Pro</button>
                     <button type="button" role="radio" data-tier="deep" aria-checked="false">Deep Think</button>
                   </div>
                 </div>
-                <label class="toggle-row"><span><b>Strict AI moderation</b><small>Screen incoming viewer questions via Gemini Decision triage.</small></span><input type="checkbox" class="toggle sm" id="aiStrictMod" role="switch"></label>
+                <label class="toggle-row"><span><b>Strict AI moderation</b><small>Screen incoming viewer questions via Dojo triage (unavailable).</small></span><input type="checkbox" class="toggle sm" id="aiStrictMod" role="switch"></label>
               </div>
             </details>
 
@@ -704,16 +704,16 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               <summary><b>Sam assistant &amp; voice</b><span class="hint">name, voice &amp; notes</span></summary>
               <div class="psec-body form">
                 <label class="fld"><span>Assistant name</span><input id="aiName" maxlength="20" placeholder="Sam"></label>
-                <div class="fld"><span>Voice</span><div class="seg block" id="aiVoiceSeg"><button type="button" data-voice="gemini">Gemini</button><button type="button" data-voice="gemini-podcast">Podcast</button><button type="button" data-voice="browser">Me</button><button type="button" data-voice="off">Off</button></div></div>
+                <div class="fld"><span>Voice</span><div class="seg block" id="aiVoiceSeg"><button type="button" data-voice="off" disabled>Dojo voice unavailable</button></div></div>
                 <div class="row2" id="aiVoiceNameRow"><label class="fld"><span>Stream voice</span><select id="aiVoiceName"><option value="Zephyr">Zephyr · warm co-host</option><option value="Kore">Kore · crisp studio</option><option value="Puck">Puck · upbeat lively</option><option value="Charon">Charon · calm steady</option><option value="Fenrir">Fenrir · deep broadcast</option></select></label></div>
                 <div class="row" id="aiVoiceTestRow"><button type="button" class="btn sm" id="aiVoiceTest">Test voice</button><p class="hint" id="aiVoiceNote" style="margin:0"></p></div>
               </div>
             </details>
 
             <details class="psec" data-sec="gemini-live" open>
-              <summary><b>Gemini Live Co-Host</b><span class="hint" id="gemLiveBadge">Ready</span></summary>
+              <summary><b>Dojo Live Co-Host</b><span class="hint" id="gemLiveBadge">Unavailable</span></summary>
               <div class="psec-body form">
-                <div class="seg block sm" id="gemLiveMode" role="tablist" aria-label="Gemini Live mode">
+                <div class="seg block sm" id="gemLiveMode" role="tablist" aria-label="Dojo Live mode">
                   <button type="button" role="tab" data-glmode="cohost" class="on" aria-selected="true">Voice + Video</button>
                   <button type="button" role="tab" data-glmode="translate" aria-selected="false">Live Translate</button>
                   <button type="button" role="tab" data-glmode="transcribe" aria-selected="false">Live Captions</button>
@@ -738,12 +738,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   </select>
                 </label>
                 <label class="toggle-row">
-                  <span><b>Send to stage captions</b><small>Show Gemini Live transcripts &amp; translations on stage</small></span>
+                  <span><b>Send to stage captions</b><small>Show Dojo transcript &amp; translations on stage</small></span>
                   <input type="checkbox" class="toggle sm" id="gemLiveStageCap" role="switch" checked>
                 </label>
                 <div class="row">
-                  <button type="button" class="btn sm primary grow" id="gemLiveBtn">Start Gemini Live</button>
-                  <button type="button" class="btn sm" id="gemVisionSnapBtn" data-tip="Analyze current stage canvas with Gemini Vision">Inspect stage</button>
+                  <button type="button" class="btn sm primary grow" id="gemLiveBtn" disabled>Dojo live unavailable</button>
+                  <button type="button" class="btn sm" id="gemVisionSnapBtn" data-tip="Analyze current stage canvas with Dojo vision">Inspect stage</button>
                 </div>
                 <div class="gl-log" id="gemLiveLog" hidden></div>
               </div>
@@ -757,19 +757,11 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <button type="button" class="btn primary block" id="aiSetupDone">Talk to your AI in the chat</button>
               </div>
             </details>
-            <details class="psec" data-sec="ai-advanced"><summary><b>Advanced · Use my own key</b><span class="hint">optional</span></summary><div class="psec-body form">
-              <div class="fld"><span>Provider</span>
-                <div class="seg block" role="radiogroup" aria-label="AI provider" id="aiProv">
-                  <button type="button" role="radio" data-prov="gemini">Gemini</button>
-                  <button type="button" role="radio" data-prov="claude">Claude</button>
-                  <button type="button" role="radio" data-prov="openai">ChatGPT</button>
-                  <button type="button" role="radio" data-prov="grok">Grok</button>
-                </div>
-              </div>
-              <label class="fld"><span id="aiKeyLabel">API key</span><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Leave blank to use built-in Gemini"></label>
-              <p class="hint"><span id="aiKeyHelp"></span> Kept in memory for this tab session only (cleared on reload/close); never saved to browser storage or our servers.</p>
+            <details class="psec" data-sec="ai-advanced"><summary><b>Dojo AI connection</b><span class="hint">Unavailable</span></summary><div class="psec-body form">
+              <div class="fld"><span>Provider</span><div class="seg block" role="radiogroup" aria-label="AI provider" id="aiProv"><button type="button" role="radio" data-prov="dojo" aria-checked="true" disabled>Dojo</button></div></div>
+              <p class="hint" id="aiKeyHelp">Dojo is not connected yet. Manual studio controls remain available.</p>
+              <div hidden><span id="aiKeyLabel">External API keys disabled</span><input id="aiKey" type="password" disabled><input id="aiModel" disabled></div>
               <p class="hint" id="aiHouseNote" hidden></p>
-              <label class="fld"><span>Model ID <em>leave blank for default</em></span><input id="aiModel" spellcheck="false"></label>
             </div></details>
 
             <details class="psec" data-sec="smart-highlights" open>
@@ -832,7 +824,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                   </div>
                 </div>
                 <pre class="srt-preview num" id="srtPreview" hidden></pre>
-                <p class="hint empty-note" id="srtEmpty">Spoken live captions, Gemini Live transcripts, studio chat, and AI co-host replies sync here automatically.</p>
+                <p class="hint empty-note" id="srtEmpty">Spoken live captions, Dojo transcript, studio chat, and AI co-host replies sync here automatically.</p>
                 <div class="row">
                   <button type="button" class="btn sm primary grow" id="srtDownloadBtn" disabled>Export .srt</button>
                   <button type="button" class="btn sm" id="srtCopyBtn" disabled>Copy SRT</button>
@@ -1144,7 +1136,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
           </div>
 
           <details class="psec" data-sec="stage-render">
-            <summary><b>WebGPU Grade &amp; Omni Video</b><span class="hint" id="wgpuStatus">Standby</span></summary>
+            <summary><b>WebGPU Grade &amp; Dojo Video</b><span class="hint" id="wgpuStatus">Standby</span></summary>
             <div class="psec-body form">
               <label class="toggle-row"><span><b>WebGPU stage color grade</b><small>Real-time WGSL 3D LUT, HDR PQ tonemap &amp; sharpen overlay.</small></span><input type="checkbox" class="toggle sm" id="wgpuEnable" role="switch"></label>
               <div class="row2">
@@ -1164,7 +1156,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 </div>
               </div>
               <hr>
-              <label class="fld"><span>Omni 1.2 Flash B-roll video</span><input class="input sm" id="omniVidPrompt" maxlength="200" placeholder="Slow-motion neon studio bokeh backdrop…"></label>
+              <label class="fld"><span>Dojo B-roll video (unavailable)</span><input class="input sm" id="omniVidPrompt" maxlength="200" placeholder="Slow-motion neon studio bokeh backdrop…"></label>
               <div class="row">
                 <button type="button" class="btn sm primary grow" id="omniVidBtn">Generate B-roll</button>
                 <button type="button" class="btn sm" id="omniVidUseBtn" hidden>Present on stage</button>
@@ -1885,12 +1877,12 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             <div class="row between"><p class="hint">Plays into the studio mix and ducks automatically when anyone speaks.</p><button type="button" class="btn link" id="musicDuckSettings">Ducking settings</button></div>
           </div></details>
           <details class="psec" data-sec="ai-music" open>
-            <summary><b>Lyria-3 AI Music Generator</b><span class="hint">custom show soundtrack</span></summary>
+            <summary><b>Dojo AI Music Generator</b><span class="hint">custom show soundtrack</span></summary>
             <div class="psec-body form">
               <label class="fld"><span>Mood or style prompt</span><input class="input sm" id="aiMusicPrompt" maxlength="200" placeholder="Warm lo-fi synthwave broadcast intro bed, 96 BPM"></label>
               <div class="row2">
                 <select class="input sm" id="aiMusicDur" aria-label="Track length"><option value="clip">30s Clip (Fast)</option><option value="full">Full Track (Pro)</option></select>
-                <button type="button" class="btn sm primary" id="aiMusicBtn">Compose with Lyria 3</button>
+                <button type="button" class="btn sm primary" id="aiMusicBtn">Compose with Dojo (unavailable)</button>
               </div>
               <audio id="aiMusicAudio" controls hidden style="width:100%"></audio>
               <button type="button" class="btn sm primary" id="aiMusicUseBtn" hidden>Play on stage</button>
@@ -2938,9 +2930,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
             </label>
             <label class="fld"><span>Default AI producer engine</span>
               <select id="acAudAi">
-                <option value="gemini">Gemini (Built-in)</option>
-                <option value="claude">Claude</option>
-                <option value="openai">ChatGPT</option>
+                <option value="dojo">Dojo (not connected)</option>
               </select>
             </label>
           </div>
@@ -3068,8 +3058,8 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
   <div class="modal-card glass raised aid-card">
     <header class="aid-head">
       <span class="aid-ic" aria-hidden="true"><svg class="i"><use href="/icons.svg#i-sparkles"/></svg></span>
-      <div class="aid-hd"><h2 id="aidH">AI designer</h2><span class="wiz-ai-who" id="aidWho">Gemini</span></div>
-      <button type="button" class="wiz-link" id="aidKeyBtn" aria-expanded="false" aria-controls="aidKeyBar">Key</button>
+      <div class="aid-hd"><h2 id="aidH">AI designer</h2><span class="wiz-ai-who" id="aidWho">Dojo unavailable</span></div>
+      <button type="button" class="wiz-link" id="aidKeyBtn" hidden aria-expanded="false" aria-controls="aidKeyBar">Key</button>
       <form method="dialog"><button class="icon-btn sm modal-close" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form>
     </header>
     <div class="aid-body">
@@ -3093,7 +3083,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
         <label class="toggle-inline"><input type="checkbox" class="toggle sm" id="aidBrand" checked><span>Use my brand colour</span></label>
         <div class="aid-keybar" id="aidKeyBar" hidden>
           <div class="wiz-ai-keyrow">
-            <select class="input sm" id="aidProv" aria-label="Image AI"><option value="gemini">Gemini</option><option value="openai">ChatGPT</option><option value="grok">Grok</option></select>
+            <select class="input sm" id="aidProv" aria-label="Image AI"><option value="dojo">Dojo</option></select>
             <input class="input sm" id="aidKey" type="password" autocomplete="off" spellcheck="false" placeholder="Your API key">
             <button type="button" class="btn sm" id="aidKeySave">Save</button>
           </div>
@@ -3235,7 +3225,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
               </div>
               <div class="wiz-ak-row">
                 <button type="button" class="btn sm wiz-kit-btn" id="wAiKitBtn"><svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-sparkles"/></svg>Make my whole kit</button>
-                <span class="wiz-ai-who" id="wAiStatus">Gemini</span>
+                <span class="wiz-ai-who" id="wAiStatus">Dojo unavailable</span>
               </div>
             </div>
 
@@ -3495,13 +3485,13 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
     <div class="mc-head">
       <div>
         <h2 id="magicClipsH">Post-Show Magic Clips</h2>
-        <p class="sub" id="mcSub">Gemini ranks your sharpest moments and burns synced vertical captions for TikTok, Reels, and Shorts.</p>
+        <p class="sub" id="mcSub">Dojo ranking is unavailable; manual moments remain available and burns synced vertical captions for TikTok, Reels, and Shorts.</p>
       </div>
-      <button type="button" class="btn primary sm" id="mcAnalyzeBtn">Rank with Gemini</button>
+      <button type="button" class="btn primary sm" id="mcAnalyzeBtn">Rank with Dojo (unavailable)</button>
     </div>
     <div class="mc-summary" id="mcSummary" hidden></div>
     <ul class="mc-list" id="mcList"></ul>
-    <p class="hint empty-note" id="mcEmpty">No ranked clips yet. Record or mark highlights during your show, then click Rank with Gemini.</p>
+    <p class="hint empty-note" id="mcEmpty">No ranked clips yet. Record or mark highlights during your show, then click Rank with Dojo (unavailable).</p>
     <div class="row between mc-foot">
       <button type="button" class="btn sm primary" id="mcBuildReelBtn" disabled>Build Highlight Reel</button>
       <button type="button" class="btn sm ghost" value="cancel" data-close>Close</button>

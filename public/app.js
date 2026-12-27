@@ -4100,7 +4100,7 @@ function drawMediaEl(e, t = performance.now()) {
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, r.x + 24, r.y + 26.5);
   }
 }
-const AI_NAME = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini', grok: 'Grok' };
+const AI_NAME = { dojo: 'Dojo', claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini', grok: 'Grok' };
 function plainMd(t) {
   return String(t).replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
 }
@@ -6294,8 +6294,8 @@ $('#chatForm').addEventListener('submit', (e) => {
   // "@Sam …" in the chat goes to your AI instead (host or producer).
   const at = canProduce() && !S.pendingChatFile && new RegExp('^@' + (S.aiName || 'Sam').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[\\s,:]*', 'i').exec(v);
   if (at && v.length > at[0].length) {
-    $('#chatInput').value = ''; autoGrow($('#chatInput'));
-    $('#aiInput').value = v.slice(at[0].length); $('#aiForm').requestSubmit(); return;
+    // Dojo unavailable: never discard or move the host’s chat draft.
+    askProducer(v.slice(at[0].length)); return;
   }
   const scope = canProduce() ? (S.chatScope || S.state.chatOpts?.defaultScope || 'every') : 'guests';
   wsSend({ type: 'chat', text: v, scope, ...(S.pendingChatFile ? { file: S.pendingChatFile } : {}) });

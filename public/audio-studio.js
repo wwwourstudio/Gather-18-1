@@ -650,7 +650,7 @@ export function initAudioStudio(api) {
     </details>
 
     <details class="psec" data-sec="ai-voiceover">
-      <summary><b>AI Intro &amp; Voiceover</b><span class="hint">scripts · auto-duck</span></summary>
+      <summary><b>AI Intro &amp; Voiceover</b><span class="hint">Dojo unavailable · manual scripts</span></summary>
       <div class="psec-body form">
         <div class="as-vo-presets" id="asVoPresets">
           ${VO_PRESETS.map((v) => `<button type="button" class="as-qchip" data-vop="${v.id}">${v.label}</button>`).join('')}
@@ -665,8 +665,8 @@ export function initAudioStudio(api) {
               <option value="shimmer">Crisp sponsor read</option>
             </select>
           </label>
-          <label class="fld"><span>Browser voice</span>
-            <select class="input sm" id="asVoVoice"><option value="">System default</option></select>
+          <label class="fld"><span>Dojo voice unavailable</span>
+            <select class="input sm" id="asVoVoice" disabled><option value="">System default</option></select>
           </label>
         </div>
         <div class="row2">
@@ -1028,57 +1028,8 @@ export function initAudioStudio(api) {
   $('#asVoRate', wrap).oninput = (e) => { $('#asVoRateVal', wrap).textContent = `${Number(e.target.value).toFixed(2)}×`; };
   $('#asVoPitch', wrap).oninput = (e) => { $('#asVoPitchVal', wrap).textContent = Number(e.target.value).toFixed(2); };
 
-  const speakScript = async (onAir) => {
-    const text = $('#asVoText', wrap).value.trim();
-    if (!text) return api.toast('Type or pick a voiceover script first.');
-    const voiceStyle = $('#asVoStyle', wrap).value;
-    const voiceName = $('#asVoVoice', wrap).value;
-    const rate = Number($('#asVoRate', wrap).value) || 1;
-    const pitch = Number($('#asVoPitch', wrap).value) || 1;
-    const duck = $('#asVoDuck', wrap).checked;
-
-    const playBtn = $('#asVoPlay', wrap);
-    const prevBtn = $('#asVoPreview', wrap);
-    const stopBtn = $('#asVoStop', wrap);
-    playBtn.disabled = true;
-    prevBtn.disabled = true;
-    stopBtn.hidden = false;
-    const playLabel = $('span', playBtn);
-    if (onAir && playLabel) playLabel.textContent = 'On air…';
-    if (!onAir) prevBtn.textContent = 'Previewing…';
-
-    try {
-      if (onAir && duck) {
-        const estMs = Math.max(2500, Math.min(15000, Math.round((text.split(/\s+/).length / 2.4) * 1000 / rate) + 800));
-        api.duckMusicTemporarily?.(estMs);
-      }
-      if (onAir && api.speakOnAir && !voiceName && rate === 1 && pitch === 1) {
-        await api.speakOnAir(text, voiceStyle);
-      } else if ('speechSynthesis' in window) {
-        speechSynthesis.cancel();
-        await new Promise((res) => {
-          const u = new SpeechSynthesisUtterance(text);
-          const allVoices = speechSynthesis.getVoices?.() || [];
-          if (voiceName) {
-            const match = allVoices.find((v) => v.name === voiceName);
-            if (match) u.voice = match;
-          }
-          const styleRate = voiceStyle === 'onyx' ? 1.06 : voiceStyle === 'nova' ? 0.94 : 1.0;
-          const stylePitch = voiceStyle === 'onyx' ? 0.86 : voiceStyle === 'nova' ? 1.08 : 1.0;
-          u.rate = Math.max(0.5, Math.min(2, rate * styleRate));
-          u.pitch = Math.max(0.5, Math.min(2, pitch * stylePitch));
-          u.onend = res;
-          u.onerror = res;
-          speechSynthesis.speak(u);
-        });
-      }
-    } finally {
-      playBtn.disabled = false;
-      prevBtn.disabled = false;
-      stopBtn.hidden = true;
-      if (playLabel) playLabel.textContent = 'Play on air';
-      prevBtn.textContent = 'Preview';
-    }
+  const speakScript = async () => {
+    api.toast('Dojo voiceover is not connected yet. Your script remains available to read manually.', { err: true });
   };
 
   $('#asVoPlay', wrap).onclick = () => speakScript(true);

@@ -48,7 +48,7 @@ export function createAccount(app) {
     applyingSync = false;
     S.audioFx = { echo: true, ns: true, agc: true, ai: false, gain: 1, duck: true, duckLevel: 0.2, duckRelease: 'normal', autoMute: true, autoMuteSec: 30, ...store.get('audioFx', {}) };
     S.videoFx = { effect: 'none', preset: 'natural', bright: 0, contrast: 1, sat: 1, warmth: 0, tint: 0, shadows: 0, highlights: 0, gamma: 1, sharpen: 0, vignette: 0, shadowTint: [0, 0, 0], hiTint: [0, 0, 0], key: '#00ff00', tol: 0.1, spill: 0.85, edge: 0.1, blur: 1, fps: 30, mirror: true, ...store.get('videoFx', {}) };
-    S.aiProv = store.get('aiProv', 'claude');
+    S.aiProv = 'dojo';
     applyTheme(store.get('theme', 'dark'));
     if (!S.studio) S.state = localState();
     renderAll(); renderPresets(); renderBgFx(); renderAudioFxUI?.(); window.__gatherRenderVideoFxUI?.();
@@ -237,7 +237,7 @@ export function createAccount(app) {
       if ($('#acAudVoice')) $('#acAudVoice').checked = wp.voice !== false;
       if ($('#acAudSounds')) $('#acAudSounds').checked = wp.sounds !== false;
       if ($('#acAudSlow')) $('#acAudSlow').value = String(wp.slow || '0');
-      if ($('#acAudAi')) $('#acAudAi').value = S.aiProv || store.get('aiProv', 'gemini') || 'gemini';
+      if ($('#acAudAi')) $('#acAudAi').value = 'dojo';
       if ($('#acNotifEmail')) $('#acNotifEmail').checked = np.email !== false;
       if ($('#acNotifRemind')) $('#acNotifRemind').checked = np.r24h !== false || np.r15m !== false;
 
@@ -452,7 +452,7 @@ export function createAccount(app) {
       const startMic = $('#acPrefMic')?.checked !== false;
       const startCam = $('#acPrefCam')?.checked !== false;
       const nsOn = $('#acPrefNoise')?.checked !== false;
-      const aiProv = $('#acAudAi')?.value || 'gemini';
+      const aiProv = 'dojo';
 
       S.prefs.quality = qual;
       S.prefs.startMic = startMic;

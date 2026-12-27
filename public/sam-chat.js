@@ -9,7 +9,7 @@ export function createSamChat(app) {
   const said = new Set(); // one-time notes already posted this session
   let lastNote = 0, lastQuestion = 0, lastChat = Date.now(), wasLive = false, quietSaid = 0;
 
-  const on = () => isHost() && store.get('samNotes', true);
+  const on = () => false; // Dojo is not connected. No automated AI-labelled notes.
   const name = () => S.aiName || 'Sam';
   const hostName = () => (S.name || store.get('name', '') || '').split(/\s+/)[0] || 'there';
 
@@ -115,7 +115,7 @@ export function createSamChat(app) {
 
   /** Automatically welcome a guest in the shared chat as soon as they enter the studio. */
   function onGuestJoin(peer) {
-    if (!isHost() || !S.studio || !peer) return;
+    if (!on() || !S.studio || !peer) return;
     const guestName = String(peer.name || 'Guest').trim() || 'Guest';
     const key = 'welcome:' + (peer.id || guestName.toLowerCase());
     if (said.has(key)) return;

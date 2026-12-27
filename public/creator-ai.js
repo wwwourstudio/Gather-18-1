@@ -232,7 +232,7 @@ export function initCreatorAI(api) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setDirStatus(manual ? (data?.error || 'Director could not reach Gemini') : `Ready · ${dirMode === 'auto' ? 'Auto-Cut' : 'Suggest'}`, manual ? 'is-err' : '');
+        setDirStatus(manual ? (data?.error || 'Dojo is not connected') : `Ready · ${dirMode === 'auto' ? 'Auto-Cut' : 'Suggest'}`, manual ? 'is-err' : '');
         if (manual && data?.error) toast?.(data.error, { err: true });
         return null;
       }
@@ -296,7 +296,7 @@ export function initCreatorAI(api) {
       return null;
     }
     if (sbBtn) { sbBtn.disabled = true; sbBtn.textContent = 'Building…'; }
-    setSbStatus('Designing scene layout with Gemini…', 'is-active');
+    setSbStatus('Checking Dojo connection…', 'is-active');
     try {
       const st = api.getState?.() || {};
       const res = await fetch('/api/ai', {
@@ -343,7 +343,7 @@ export function initCreatorAI(api) {
       if (typeof window.__gatherQuickScene === 'function') {
         try {
           window.__gatherQuickScene(promptText);
-          setSbStatus('Gemini was unavailable, so a quick layout was built from your words. Drag anything to fine-tune.', 'is-active');
+          setSbStatus('Dojo is unavailable; a deterministic local layout was applied to your explicit request. Drag anything to fine-tune.', 'is-active');
           return { fallback: true };
         } catch {}
       }

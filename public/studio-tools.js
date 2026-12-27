@@ -6120,8 +6120,8 @@ function initGeminiLive(api) {
         toggleBtn.classList.remove('primary');
         toggleBtn.classList.add('danger');
       } else {
-        if (badgeEl) badgeEl.textContent = 'Ready';
-        toggleBtn.textContent = 'Start Gemini Live';
+        if (badgeEl) badgeEl.textContent = 'Unavailable';
+        toggleBtn.textContent = 'Dojo live unavailable';
         toggleBtn.classList.remove('danger');
         toggleBtn.classList.add('primary');
       }
