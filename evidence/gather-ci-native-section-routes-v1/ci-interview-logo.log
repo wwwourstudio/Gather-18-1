@@ -1,0 +1,4 @@
+PASS 1600 actual signed-in host, no live broadcast
+BASE LOGO false
+PASS exact Interview Logo native row becomes visible and selects same stage element
+PASS no runtime errors

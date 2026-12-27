@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { openStudioSection } = require('./studio-section-navigation.cjs');
 const SP = process.argv[2];
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -38,6 +39,7 @@ const SP = process.argv[2];
   console.log('3 position on 8px grid:', onGrid(after.x, 1280) && onGrid(after.y, 720));
   // 4 Alt-drag stacks deliberately
   // layers that paint nothing yet (no logo set, no banner shown) appear on the stage once picked in Layers
+  await openStudioSection(a, 'layouts', 'layers');
   const pick = async (type) => { await a.click(`#elList .el-row[data-id="${(await el(type)).id}"] .el-pick`); await a.waitForTimeout(150); };
   await pick('logo');
   const logoBox = await rect(await box('logo'));

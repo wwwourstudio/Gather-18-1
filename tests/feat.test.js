@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { openStudioSection } = require('./studio-section-navigation.cjs');
 const SP = process.argv[2];
 let pages = []; // for the timing dump on failure
 (async () => {
@@ -59,12 +60,12 @@ let pages = []; // for the timing dump on failure
   });
   console.log('template synced to guest:', await b.evaluate(() => window.__gather.state.elements.map(e => e.type).join(',')));
   // 2. text element + edit
-  await a.click('[data-add="text"]'); await a.fill('#elProps textarea', 'Episode 12: Building in public');
+  await openStudioSection(a, 'layouts', 'add'); await a.click('[data-add="text"]'); await openStudioSection(a, 'layouts', 'layers'); await a.fill('#elProps textarea', 'Episode 12: Building in public');
   // 10 s: under a full parallel run in a GPU-less sandbox the guest's poll can lag; this checks the sync, not its speed.
   await b.waitForFunction(() => window.__gather.state.elements.some(e => e.type === 'text' && e.text === 'Episode 12: Building in public'), null, { timeout: 10000, polling: 100 });
   console.log('text edit synced');
   // 3. image upload
-  await a.click('[data-add="image"]'); await a.setInputFiles('#elProps input[data-upload]', SP + '/logo.png');
+  await openStudioSection(a, 'layouts', 'add'); await a.click('[data-add="image"]'); await openStudioSection(a, 'layouts', 'layers'); await a.setInputFiles('#elProps input[data-upload]', SP + '/logo.png');
   await a.waitForFunction(() => window.__gather.state.elements.some(e => e.type === 'image' && e.asset && !e.asset.startsWith('local-')), null, { timeout: 8000, polling: 100 });
   await b.waitForFunction(() => { const e = window.__gather.state.elements.find(e => e.type === 'image'); return e && window.__gather.assets.get(e.asset)?.img; }, null, { timeout: 8000, polling: 100 });
   console.log('image uploaded and loaded by guest');
@@ -75,11 +76,11 @@ let pages = []; // for the timing dump on failure
   await b.waitForFunction(([x]) => { const e = window.__gather.state.elements.find(e => e.type === 'image'); return Math.abs(e.x - x) > 0.05; }, before, { timeout: 10000, polling: 100 });
   console.log('drag synced:', before, '->', await b.evaluate(() => { const e = window.__gather.state.elements.find(e => e.type === 'image'); return [+e.x.toFixed(3), +e.y.toFixed(3)]; }));
   // 5. countdown timer
-  await a.click('[data-add="timer"]'); await a.selectOption('#elProps select[data-k="mode"]', 'countdown'); await a.click('#elProps [data-count="5"]');
+  await openStudioSection(a, 'layouts', 'add'); await a.click('[data-add="timer"]'); await openStudioSection(a, 'layouts', 'layers'); await a.selectOption('#elProps select[data-k="mode"]', 'countdown'); await a.click('#elProps [data-count="5"]');
   await b.waitForFunction(() => window.__gather.state.elements.some(e => e.type === 'timer' && e.mode === 'countdown' && e.target > Date.now()), null, { timeout: 10000, polling: 100 });
   console.log('countdown synced');
   // 6. chat -> feature on stage
-  await a.click('[data-add]'); // no-op guard
+  await openStudioSection(a, 'layouts', 'add'); await a.click('[data-add]'); // no-op guard
   await a.click('#editToggle'); // done editing
   await b.fill('#chatInput', 'Can you explain how the relay keeps it free?'); await b.press('#chatInput', 'Enter');
   await a.click('[data-tab="chat"]');

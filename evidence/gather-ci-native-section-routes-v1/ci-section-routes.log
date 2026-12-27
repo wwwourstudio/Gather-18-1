@@ -1,0 +1,24 @@
+PASS 1600 actual signed-in host, no live broadcast
+PASS genuine separately joined guest
+BASE banner 1600 false
+PASS 1600 existing banner controls reachable and guest state synced
+BASE font 1600 false
+PASS 1600 existing font selection synced
+PASS 1600 moved banner style still native and synced
+BASE add 1600 false
+PASS 1600 existing text add and layer inspector edit synced
+PASS 1600 rundown actual deck selected, crew hidden
+PASS 1600 actual People deck reveals genuine same guest crew control
+PASS 1600 no runtime errors
+PASS 390 actual signed-in host, no live broadcast
+PASS genuine separately joined guest
+BASE banner 390 false
+PASS 390 existing banner controls reachable and guest state synced
+BASE font 390 false
+PASS 390 existing font selection synced
+PASS 390 moved banner style still native and synced
+BASE add 390 false
+PASS 390 existing text add and layer inspector edit synced
+PASS 390 rundown actual deck selected, crew hidden
+PASS 390 actual People deck reveals genuine same guest crew control
+PASS 390 no runtime errors

@@ -34,6 +34,9 @@ const SP = process.argv[2];
   console.log('3 wheel swaps deck to:', await a.evaluate(() => window.__gather.deck), '| page did not scroll:', await a.evaluate(() => document.querySelector('.studio').scrollTop === 0));
   await a.screenshot({ path: SP + '/r5-people.png' });
   // 4 mute + lock + knock + admit
+  // Wheel cycling now includes Run of show; explicitly use the native People tab.
+  await a.click('.deck-tabs button[data-deck="people"]');
+  await a.waitForSelector('#peopleDeckLayer.on');
   await a.hover('#crewList .crew-card:nth-child(2)'); await a.click('#crewList .crew-card:nth-child(2) .ct-mute');
   await b.waitForFunction(() => !window.__gather.local.micOn, null, { timeout: 6000 });
   console.log('4 host muted guest:', true);
