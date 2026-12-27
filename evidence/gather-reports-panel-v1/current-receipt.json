@@ -1,0 +1,365 @@
+{
+  "checks": 110,
+  "results": [
+    {
+      "width": 320,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 320,
+        "bodyOverflow": 67,
+        "navOverflow": 0,
+        "monitorHeight": 166.5,
+        "monitorWidth": 296,
+        "transportOverflow": 79,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 320,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 300,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 205.875,
+        "monitorWidth": 366,
+        "transportOverflow": 9,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 370,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 418.5,
+        "monitorWidth": 744,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 748,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 178.875,
+        "monitorWidth": 318,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 2,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 322,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 178.875,
+        "monitorWidth": 318,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 2,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 322,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    }
+  ]
+}

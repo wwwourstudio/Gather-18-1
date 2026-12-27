@@ -1,0 +1,82 @@
+/* Clips and Analytics only: concise rail cards, no runtime/data/action changes. */
+#side .panel:is([data-panel="highlights"],[data-panel="analytics"]) > .panel-body {
+  padding: 9px 10px 14px !important;
+  gap: 9px !important;
+  min-width: 0;
+  container: reports-panel / inline-size;
+}
+#side .panel[data-panel="highlights"] .hl-preview-block { gap: 7px; }
+#side .panel[data-panel="highlights"] .hl-monitor:has(.hl-monitor-empty:not([hidden])) {
+  aspect-ratio: auto;
+  height: 116px;
+}
+#side .panel[data-panel="highlights"] .hl-monitor-empty { padding: 9px; gap: 4px; }
+#side .panel[data-panel="highlights"] .hl-monitor-empty span { max-width: 35ch; line-height: 1.3; }
+#side .panel[data-panel="highlights"] .hl-timeline-wrap { gap: 6px; }
+#side .panel[data-panel="highlights"] .hl-timeline { height: 14px; }
+#side .panel[data-panel="highlights"] .hl-timeline:focus-visible { outline-offset: 2px; }
+#side .panel[data-panel="highlights"] .hl-transport {
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px;
+}
+#side .panel[data-panel="highlights"] .hl-transport-btns { grid-row: 1; grid-column: 1; }
+#side .panel[data-panel="highlights"] .hl-transport-opts { grid-row: 1; grid-column: 2; }
+#side .panel[data-panel="highlights"] .hl-timecode { grid-row: 2; grid-column: 1 / -1; text-align: left; }
+#side .panel[data-panel="highlights"] .hl-transport :is(.icon-btn,.btn) { min-width: 0; padding-inline: 6px; }
+#side .panel[data-panel="highlights"] .hl-play-btn { min-width: 65px; }
+#side .panel[data-panel="highlights"] .hl-section { padding: 9px !important; gap: 7px !important; min-width: 0; }
+#side .panel[data-panel="highlights"] .hl-sec-head { flex-wrap: wrap; gap: 5px; }
+#side .panel[data-panel="highlights"] .hl-sec-title { flex-wrap: wrap; gap: 4px; }
+#side .panel[data-panel="highlights"] .hl-sec-title h3 { white-space: normal; overflow-wrap: anywhere; }
+#side .panel[data-panel="highlights"] .hl-sec-acts { flex-wrap: wrap; }
+#side .panel[data-panel="highlights"] .hl-sec-acts .btn { padding-inline: 7px; }
+#side .panel[data-panel="highlights"] .hl-dropzone { min-height: 48px; padding: 4px; }
+#side .panel[data-panel="highlights"] .hl-drop-empty { min-height: 40px; padding: 4px; }
+#side .panel[data-panel="highlights"] :is(.hl-seq-opts,.hl-overlay-row,.hl-export-foot,.hl-export-prog-top) { flex-wrap: wrap; gap: 6px; }
+#side .panel[data-panel="highlights"] .hl-opt-fld { flex: 1 1 150px; min-width: 0; }
+#side .panel[data-panel="highlights"] .hl-export-subrow .btn { white-space: normal; min-height: 34px; height: auto; }
+#side .panel[data-panel="highlights"] .hl-export-hint { white-space: normal; overflow: visible; flex: 1 1 138px; }
+#side .panel[data-panel="highlights"] :is(.hl-seq-item,.hl-bin-item) { flex-wrap: wrap; gap: 5px; min-width: 0; }
+#side .panel[data-panel="highlights"] :is(.hl-seq-info,.hl-bin-info) { flex: 1 1 95px; min-width: 0; }
+#side .panel[data-panel="highlights"] :is(.hl-item-title,.hl-item-meta) { white-space: normal; overflow-wrap: anywhere; }
+#side .panel[data-panel="highlights"] .hl-seq-acts { margin-inline-start: auto; }
+#side .panel[data-panel="highlights"] .hl-seq-acts .icon-btn { width: 30px; height: 30px; }
+#side .panel[data-panel="analytics"] .an-root { gap: 9px; min-width: 0; }
+#side .panel[data-panel="analytics"] .an-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px;
+  align-items: stretch;
+}
+#side .panel[data-panel="analytics"] .an-range-seg {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-auto-flow: row;
+  min-width: 0;
+}
+#side .panel[data-panel="analytics"] .an-range-seg button { min-width: 0; padding: 0 5px; min-height: 32px; }
+#side .panel[data-panel="analytics"] .an-csv-btn { padding-inline: 7px; min-height: 32px; }
+#side .panel[data-panel="analytics"] .an-kpis { gap: 5px !important; overflow: visible; }
+#side .panel[data-panel="analytics"] .an-kpi { padding: 6px 5px !important; gap: 3px; min-width: 0; text-align: center; }
+#side .panel[data-panel="analytics"] :is(.an-kpi-lbl,.an-kpi-sub,.an-kpi-val) { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+#side .panel[data-panel="analytics"] .an-kpi-val { font-size: clamp(15px,4cqi,18px); line-height: 1.15; }
+#side .panel[data-panel="analytics"] .an-sec { gap: 6px; padding-top: 8px; min-width: 0; }
+#side .panel[data-panel="analytics"] .an-sec-head { gap: 5px; flex-wrap: wrap; }
+#side .panel[data-panel="analytics"] .an-sec-meta { white-space: normal; overflow-wrap: anywhere; }
+#side .panel[data-panel="analytics"] .an-chart-box { min-width: 0; padding: 3px !important; }
+#side .panel[data-panel="analytics"] .an-ledger-row { padding: 7px; gap: 6px; }
+#side .panel[data-panel="analytics"] .an-ledger-copy { overflow-wrap: anywhere; }
+#side .panel[data-panel="analytics"] .an-ledger-amt { white-space: normal; overflow-wrap: anywhere; max-width: 42%; text-align: right; }
+#side .panel:is([data-panel="highlights"],[data-panel="analytics"]) :is(button,input,select,summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@container reports-panel (min-width: 360px) {
+  #side .panel[data-panel="highlights"] .hl-transport { grid-template-columns: auto minmax(0,1fr) auto; }
+  #side .panel[data-panel="highlights"] .hl-timecode { grid-column: 2; grid-row: 1; text-align: center; }
+  #side .panel[data-panel="highlights"] .hl-transport-opts { grid-column: 3; }
+}
+@media (pointer: coarse) {
+  #side .panel[data-panel="highlights"] :is(.hl-transport button,.hl-seq-acts button,.hl-sec-acts button,.hl-bin-add) { min-height: 44px; min-width: 44px; }
+  #side .panel[data-panel="analytics"] :is(.an-range-seg button,.an-csv-btn) { min-height: 44px; }
+}

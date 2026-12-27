@@ -1,0 +1,380 @@
+{
+  "schema": "gather.reports-panel.inert.v1",
+  "sourceCommit": "04d9d17a2eb628eeb6293ca89319256107988fe3",
+  "targetPanelHTMLExact": true,
+  "analyticsBundle": "6308d76766f0e4ad213c4827c55e89dfe0af5c89",
+  "smartHighlightsSource": "a450d193afa0be3059af2ab0a9cf1ef37c7a3015",
+  "currentCascade": [
+    "3021198379151bf43b18831713c023bcfee0bc49",
+    "f66754cbbbc2cb66760b6354c50bc1e006237a6c",
+    "73e97c5162a1670acfa5880ac1742c64894190e0",
+    "7c38b17f151f34b419507c230de81ffdb3d45030",
+    "59fd0bde31b7d3c50e039119985a51145bd23135",
+    "7f5c88523eba282d764987b6a029a720ef1c9a7f"
+  ],
+  "scope": "Actual target authored panel DOM; full currently linked styles in production order; actual analytics bundle mounted with synthetic metadata; exact source clip row templates inert only. No real media, playback/recording, account/payment, backend or network. CSV actual download synthetic only. Nonempty preview geometry only, no drawing. No deployment.",
+  "browser": "Chromium 131.0.6778.0",
+  "checks": 110,
+  "results": [
+    {
+      "width": 320,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 320,
+        "bodyOverflow": 67,
+        "navOverflow": 0,
+        "monitorHeight": 166.5,
+        "monitorWidth": 296,
+        "transportOverflow": 79,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 320,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 300,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 320,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 205.875,
+        "monitorWidth": 366,
+        "transportOverflow": 9,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 370,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 390,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 418.5,
+        "monitorWidth": 744,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 768,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 748,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 768,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 178.875,
+        "monitorWidth": 318,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 2,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 322,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "baseline",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 178.875,
+        "monitorWidth": 318,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 2,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    },
+    {
+      "width": 1920,
+      "kind": "candidate",
+      "clips": {
+        "panel": "highlights",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 116,
+        "monitorWidth": 322,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 19,
+        "buttons": [],
+        "allDisabled": 8
+      },
+      "analytics": {
+        "panel": "analytics",
+        "bodyWidth": 342,
+        "bodyOverflow": 0,
+        "navOverflow": 0,
+        "monitorHeight": 0,
+        "monitorWidth": 0,
+        "transportOverflow": 0,
+        "kpiClip": 0,
+        "ids": 1,
+        "buttons": [
+          "Session",
+          "30m",
+          "15m",
+          "Export CSV"
+        ],
+        "allDisabled": 0
+      },
+      "errors": []
+    }
+  ]
+}
