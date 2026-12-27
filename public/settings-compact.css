@@ -1,0 +1,30 @@
+/* Settings is a local studio control, including anonymous in-room sessions. Account-only controls stay unchanged. */
+body:not(.pre) #userMenuPop #umStudioSettings.um-signed-only {display:flex!important;}
+#settingsDlg .settings-tabs {display:flex;flex-direction:column;gap:3px;min-width:0;}
+#settingsDlg .set-nav {min-width:0;}
+#settingsDlg .settings-find {display:grid;gap:5px;min-width:0;margin:0 0 8px;}
+#settingsDlg .settings-find label {font-size:12px;font-weight:600;color:var(--ink-2);}
+#settingsDlg #settingsFind {min-width:0;width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font:inherit;}
+#settingsDlg #settingsFind:focus-visible {outline:2px solid var(--accent-text);outline-offset:2px;}
+#settingsDlg .settings-find-results {display:grid;gap:4px;max-height:180px;overflow:auto;}
+#settingsDlg .settings-find-results[hidden],#settingsDlg #settingsFindNone[hidden] {display:none!important;}
+#settingsDlg .settings-find-results .btn {width:100%;text-align:left;white-space:normal;line-height:1.2;min-height:36px;justify-content:flex-start;}
+#settingsDlg #settingsFindNone {font-size:12px;margin:0;}
+@media(max-width:720px) {
+ #settingsDlg .set-nav {display:grid!important;grid-template-columns:minmax(0,1fr);gap:7px!important;padding:10px 12px!important;overflow:visible!important;}
+ #settingsDlg .set-nav h2 {padding-right:48px!important;}
+ #settingsDlg .settings-find {margin:0;}
+ #settingsDlg #settingsFind {min-height:40px;}
+ #settingsDlg .settings-tabs {flex-direction:row;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:3px;}
+ #settingsDlg .settings-tabs .set-nav-btn {flex:none;min-height:44px;}
+ #settingsDlg .settings-find-results {max-height:120px;}
+}
+
+/* All in-room users need local settings and help, even without signing in. */
+@media(max-width:900px){
+ body:not(.pre) .top-actions > #settingsTop,
+ body:not(.pre) .top-actions > #helpTop {
+  display:inline-grid!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;margin:0!important;flex:none!important;
+ }
+ body:not(.pre) .top-actions > #helpTop::before {display:none!important;}
+}

@@ -1,0 +1,142 @@
+HEADER 320 [true,true]
+PASS 320 actual visible settings and help header
+PASS 320 header actions contained without overlap
+DECK 320 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 320 false
+PASS 320 Help Enter closes dialog without reopening
+PASS 320 run of show Help targets actual rundown
+PASS 320 six original host settings tabs
+TAB 320 general general
+PASS 320 active tab general
+TAB 320 mic mic
+PASS 320 active tab mic
+TAB 320 camera camera
+PASS 320 active tab camera
+TAB 320 background background
+PASS 320 active tab background
+TAB 320 connections connections
+PASS 320 active tab connections
+TAB 320 network network
+PASS 320 active tab network
+PASS 320 keyboard navigation advances settings section
+PASS 320 searches actual field label not just help topics
+PASS 320 Settings search exact echo control focus
+PASS 320 Settings empty results
+PASS 320 clear search without closing dialog
+PASS 320 Help jumps to existing setting
+PASS 320 no external WS/AI/runtime errors
+HEADER 390 [true,true]
+PASS 390 actual visible settings and help header
+PASS 390 header actions contained without overlap
+DECK 390 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 390 false
+PASS 390 Help Enter closes dialog without reopening
+PASS 390 run of show Help targets actual rundown
+PASS 390 six original host settings tabs
+TAB 390 general general
+PASS 390 active tab general
+TAB 390 mic mic
+PASS 390 active tab mic
+TAB 390 camera camera
+PASS 390 active tab camera
+TAB 390 background background
+PASS 390 active tab background
+TAB 390 connections connections
+PASS 390 active tab connections
+TAB 390 network network
+PASS 390 active tab network
+PASS 390 keyboard navigation advances settings section
+PASS 390 searches actual field label not just help topics
+PASS 390 Settings search exact echo control focus
+PASS 390 Settings empty results
+PASS 390 clear search without closing dialog
+PASS 390 Help jumps to existing setting
+PASS genuine local synthetic guest role
+GUEST network results 0
+PASS guest role excludes host-only help result
+GUEST BOTTOM marked background
+PASS guest bottom marks visible background
+PASS guest no local request error
+PASS 390 no external WS/AI/runtime errors
+HEADER 768 [true,true]
+PASS 768 actual visible settings and help header
+PASS 768 header actions contained without overlap
+DECK 768 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 768 false
+PASS 768 Help Enter closes dialog without reopening
+PASS 768 run of show Help targets actual rundown
+PASS 768 six original host settings tabs
+TAB 768 general general
+PASS 768 active tab general
+TAB 768 mic mic
+PASS 768 active tab mic
+TAB 768 camera camera
+PASS 768 active tab camera
+TAB 768 background background
+PASS 768 active tab background
+TAB 768 connections connections
+PASS 768 active tab connections
+TAB 768 network network
+PASS 768 active tab network
+PASS 768 keyboard navigation advances settings section
+PASS 768 searches actual field label not just help topics
+PASS 768 Settings search exact echo control focus
+PASS 768 Settings empty results
+PASS 768 clear search without closing dialog
+PASS 768 Help jumps to existing setting
+PASS 768 no external WS/AI/runtime errors
+HEADER 1280 [true,true]
+PASS 1280 actual visible settings and help header
+PASS 1280 header actions contained without overlap
+DECK 1280 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 1280 false
+PASS 1280 Help Enter closes dialog without reopening
+PASS 1280 run of show Help targets actual rundown
+PASS 1280 six original host settings tabs
+TAB 1280 general general
+PASS 1280 active tab general
+TAB 1280 mic mic
+PASS 1280 active tab mic
+TAB 1280 camera camera
+PASS 1280 active tab camera
+TAB 1280 background background
+PASS 1280 active tab background
+TAB 1280 connections connections
+PASS 1280 active tab connections
+TAB 1280 network network
+PASS 1280 active tab network
+PASS 1280 keyboard navigation advances settings section
+PASS 1280 searches actual field label not just help topics
+PASS 1280 Settings search exact echo control focus
+PASS 1280 Settings empty results
+PASS 1280 clear search without closing dialog
+PASS 1280 Help jumps to existing setting
+PASS 1280 no external WS/AI/runtime errors
+HEADER 1920 [true,true]
+PASS 1920 actual visible settings and help header
+PASS 1920 header actions contained without overlap
+DECK 1920 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 1920 false
+PASS 1920 Help Enter closes dialog without reopening
+PASS 1920 run of show Help targets actual rundown
+PASS 1920 six original host settings tabs
+TAB 1920 general general
+PASS 1920 active tab general
+TAB 1920 mic mic
+PASS 1920 active tab mic
+TAB 1920 camera camera
+PASS 1920 active tab camera
+TAB 1920 background background
+PASS 1920 active tab background
+TAB 1920 connections connections
+PASS 1920 active tab connections
+TAB 1920 network network
+PASS 1920 active tab network
+PASS 1920 keyboard navigation advances settings section
+PASS 1920 searches actual field label not just help topics
+PASS 1920 Settings search exact echo control focus
+PASS 1920 Settings empty results
+PASS 1920 clear search without closing dialog
+PASS 1920 Help jumps to existing setting
+PASS 1920 no external WS/AI/runtime errors
+TOTAL 94

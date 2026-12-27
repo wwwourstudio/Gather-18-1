@@ -1,0 +1,34 @@
+HEADER 390 [true,true]
+PASS 390 actual visible settings and help header
+PASS 390 header actions contained without overlap
+DECK 390 {"selected":"rundown","focused":"","closed":false}
+HELP OPEN 390 false
+PASS 390 Help Enter closes dialog without reopening
+PASS 390 run of show Help targets actual rundown
+PASS 390 six original host settings tabs
+TAB 390 general general
+PASS 390 active tab general
+TAB 390 mic mic
+PASS 390 active tab mic
+TAB 390 camera camera
+PASS 390 active tab camera
+TAB 390 background background
+PASS 390 active tab background
+TAB 390 connections connections
+PASS 390 active tab connections
+TAB 390 network network
+PASS 390 active tab network
+PASS 390 keyboard navigation advances settings section
+PASS 390 searches actual field label not just help topics
+PASS 390 Settings search exact echo control focus
+PASS 390 Settings empty results
+PASS 390 clear search without closing dialog
+PASS 390 Help jumps to existing setting
+PASS genuine local synthetic guest role
+GUEST network results 0
+PASS guest role excludes host-only help result
+GUEST BOTTOM marked background
+PASS guest bottom marks visible background
+PASS guest no local request error
+PASS 390 no external WS/AI/runtime errors
+TOTAL 22

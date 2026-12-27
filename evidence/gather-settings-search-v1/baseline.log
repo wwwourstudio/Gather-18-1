@@ -1,0 +1,23 @@
+HEADER 390 [false,false]
+PASS baseline mobile hides help and settings
+HEADER 1280 [true,true]
+DECK 1280 {"selected":"scenes","focused":"helpSearch","closed":false}
+HELP OPEN 1280 true
+PASS 1280 baseline Enter reopens Help
+PASS 1280 baseline exact false destination
+PASS 1280 six original host settings tabs
+TAB 1280 general general
+TAB 1280 mic mic
+TAB 1280 camera camera
+TAB 1280 background background
+TAB 1280 connections connections
+TAB 1280 network network
+PASS 1280 Help jumps to existing setting
+PASS genuine local synthetic guest role
+GUEST network results 1
+PASS baseline guest sees ineligible network help
+GUEST BOTTOM marked network
+PASS baseline guest bottom marks hidden network
+PASS guest no local request error
+PASS 1280 no external WS/AI/runtime errors
+TOTAL 10
