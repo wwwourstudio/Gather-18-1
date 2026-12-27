@@ -1023,13 +1023,15 @@ function sendReact(e) {
   }
   clearTimeout(W.comboHide); W.comboHide = setTimeout(() => { c.hidden = true; }, 1300);
 
-  W.pendingReacts = (W.pendingReacts || 0) + 1;
+  // Preserve each tapped emoji while keeping the existing five-per-window cap.
+  W.pendingReacts ||= [];
+  if (W.pendingReacts.length < 5) W.pendingReacts.push(e);
   if (W.reactT) return;
   W.reactT = setTimeout(async () => {
     W.reactT = null;
-    const n = Math.min(5, W.pendingReacts);
-    W.pendingReacts = 0;
-    try { await ensureSession(); for (let i = 0; i < n; i++) await api('wsend', { ...creds(), type: 'react', emoji: e }); awardXp(1); } catch {}
+    const pending = W.pendingReacts;
+    W.pendingReacts = [];
+    try { await ensureSession(); for (const emoji of pending) await api('wsend', { ...creds(), type: 'react', emoji }); awardXp(1); } catch {}
   }, 600);
 }
 
@@ -1132,6 +1134,14 @@ $('#wName')?.addEventListener('keydown', (e) => {
 });
 $('#wText').addEventListener('pointerdown', e => { if ($('#wText').readOnly) { e.preventDefault(); $('#wAcctBtn').click(); } });
 $('#wText').addEventListener('keydown', e => { if ($('#wText').readOnly && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); $('#wAcctBtn').click(); } });
+// The feed can deliver the server's message before the POST response. Merge by
+// the real message ID instead of appending the same successful send twice.
+function appendOwnWatchMessage(item) {
+  const log = $('#wMsgs');
+  if (!W.recentChat.some(m => m.id === item.id)) W.recentChat = [...W.recentChat, item].slice(-80);
+  if (!log.querySelector(`[data-id="${cssEsc(item.id)}"]`)) log.append(msgEl(item));
+  log.scrollTop = log.scrollHeight;
+}
 $('#wCompose').addEventListener('submit', async (e) => {
   e.preventDefault();
   if ($('#wText').readOnly) { $('#wAcctBtn').click(); return; }
@@ -1175,10 +1185,9 @@ $('#wCompose').addEventListener('submit', async (e) => {
       id: r.id, name: sess.name, text, ts: Date.now(), q: asking, av: ACCT.av, re,
       ...(qaItem ? { itemId: qaItem.id || '', itemTitle: qaItem.title || '' } : {}),
     };
-    W.recentChat = [...W.recentChat, item].slice(-80);
+    appendOwnWatchMessage(item);
     if (typeof r.xp === 'number') syncUnifiedXp(r.xp, { server: true, bump: true });
     else awardXp(2);
-    $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     renderMoodMeter(W.info);
     if (W.modeType === 'shopping') renderShopQa(W.info);
   } catch (err) {
@@ -1209,10 +1218,9 @@ async function submitQuestion(text, product) {
       id: r.id, name: sess.name, text: cleanText, ts: Date.now(), q: true, av: ACCT.av,
       ...(product ? { itemId: product.id || '', itemTitle: product.title || '' } : {}),
     };
-    W.recentChat = [...W.recentChat, item].slice(-80);
+    appendOwnWatchMessage(item);
     if (typeof r.xp === 'number') syncUnifiedXp(r.xp, { server: true, bump: true });
     else awardXp(2);
-    $('#wMsgs').append(msgEl(item)); $('#wMsgs').scrollTop = $('#wMsgs').scrollHeight;
     renderMoodMeter(W.info);
     renderShopQa(W.info, true);
     toast('Question sent to the host.');
