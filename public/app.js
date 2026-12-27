@@ -19,7 +19,6 @@ import { initChatTools } from './chat-tools.js';
 import { createAutoMoments } from './auto-moments.js';
 import { createLiveChat, classifyChatMessage } from './livechat.js';
 import { createViewerCount } from './viewers.js';
-import { createObsIntegration } from './obs-deck.js?v=20261127c';
 import { createRealtimeClient } from './realtime-client.js';
 import { createOpfsIsoRecorder } from './opfs-iso.js';
 import { createWebGpuStageProcessor } from './webgpu-stage.js';
@@ -4347,6 +4346,7 @@ function setEditing(on) {
   if ($('#editToggle')) $('#editToggle').textContent = editor.on ? 'Done editing' : 'Edit on stage';
   renderEditor();
   evaluateSceneSuggestion();
+  syncCompactDeckForPanel(S.tab);
 }
 const ELABEL = { bounty: 'Bounty board', score: 'Scoreboard', slot: 'Camera', chat: 'Chat box', text: 'Text', image: 'Image', timer: 'Timer', media: 'Presentation', ai: 'AI window', tip: 'Support card', callin: 'Watch link card', shape: 'Colour block', banner: 'Lower third', ticker: 'Ticker', logo: 'Logo', ads: 'Sponsor ads', featured: 'Featured chat', captions: 'Captions' };
 function elName(e) {
@@ -6673,6 +6673,7 @@ function setTab(tab) {
   if (rail === 'chat') { S.unread = 0; $('#chatBadge').hidden = true; }
   if (rail === 'analytics') { ensureAnalyticsPanel(); }
   if (panel !== 'layouts' && editor.on) setEditing(false);
+  syncCompactDeckForPanel(rail);
 }
 
 // ---------------------------------------------------------------- accessibility: roving focus, arrow keys & ARIA state
@@ -7740,7 +7741,7 @@ function drawCallinEl(e) {
 
 // ---------------------------------------------------------------- deck: scenes and people swap under a fixed stage
 S.deck = 'scenes';
-function deckLayers() { return canProduce() ? ['scenes', 'rundown', 'people', 'obs', ...(S.lobby?.length && isHost() ? ['lobby'] : [])] : ['people']; }
+function deckLayers() { return canProduce() ? ['scenes', 'rundown', 'people', ...(S.lobby?.length && isHost() ? ['lobby'] : [])] : ['people']; }
 function setDeck(name) {
   const layers = deckLayers();
   if (!layers.includes(name)) name = layers[0];
@@ -7783,6 +7784,26 @@ function setDeckClosed(closed, { persist = true, fromPeek = false } = {}) {
   }
   if (persist) store.set(deckKey(), closed);
 }
+let compactDeckPrior = null;
+let compactDeckManual = false;
+const compactDeckPhone = matchMedia('(max-width: 900px)');
+function syncCompactDeckForPanel(rail) {
+  const focus = !!S.studio && compactDeckPhone.matches && !editor.on && (rail === 'look' || rail === 'controller');
+  if (focus && compactDeckPrior === null) {
+    compactDeckPrior = document.body.classList.contains('deck-closed');
+    compactDeckManual = false;
+    cancelDeckPeek(false);
+    setDeckClosed(true, { persist: false });
+  } else if (!focus && compactDeckPrior !== null) {
+    if (!compactDeckManual) setDeckClosed(compactDeckPrior, { persist: false });
+    compactDeckPrior = null;
+    compactDeckManual = false;
+  }
+}
+$('#deck')?.addEventListener('click', e => {
+  if (compactDeckPrior !== null && e.target.closest('#deckToggle, .deck-tabs button')) compactDeckManual = true;
+}, true);
+compactDeckPhone.addEventListener('change', () => syncCompactDeckForPanel(S.tab));
 function deckKey() { return matchMedia('(max-width: 900px)').matches ? 'deckClosedPhone' : 'deckClosed'; }
 function openDeck() { if (document.body.classList.contains('deck-closed')) setDeckClosed(false); }
 function scheduleDeckIntroPeek() {
@@ -10258,16 +10279,7 @@ const sharedToolsApi = {
   },
   loadCustomScene: async (sc) => (sc ? loadLayout(sc, { emitEvent: true }) : null),
 };
-// ---------------------------------------------------------------- OBS Studio Integration (extracted to public/obs-deck.js)
-const obsStudio = (() => {
-  try {
-    return createObsIntegration({ $, store, toast, copy, replaceKids, togglePopover, sceneList });
-  } catch (e) {
-    console.warn('obs-integration init:', e);
-    return null;
-  }
-})();
-if (obsStudio) sharedToolsApi.obs = obsStudio;
+// The optional OBS bridge is retired from default Gather studio. Native streaming and existing saved settings remain untouched.
 window.__gatherToolsApi = sharedToolsApi; // the console and the tests reach the studio's own actions here
 
 const audioStudioApi = (() => { try { return initAudioStudio(sharedToolsApi); } catch (e) { console.warn('audio-studio init:', e); return null; } })();

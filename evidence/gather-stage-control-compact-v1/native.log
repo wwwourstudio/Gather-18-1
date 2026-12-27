@@ -1,0 +1,1 @@
+PASS native deck exact host/producer/guest/lobby lists; OBS bridge init absent; mobile close/restore uses persist:false, manual override preserved, desktop and active editor unchanged

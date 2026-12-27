@@ -1,0 +1,513 @@
+[
+  {
+    "tag": "baseline 1280",
+    "stage": {
+      "client": 591,
+      "scroll": 3579,
+      "overflow": 0,
+      "edit": {
+        "y": 12,
+        "h": 190,
+        "w": 318,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 637,
+        "h": 887,
+        "w": 318,
+        "overflow": 0
+      },
+      "add": {
+        "y": 1534,
+        "h": 283,
+        "w": 318,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -233,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -233,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 559,
+      "scroll": 1751,
+      "overflow": 0,
+      "edit": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 383,
+        "h": 86,
+        "w": 266,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 68,
+        "h": 1608,
+        "w": 318,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "baseline 390",
+    "stage": {
+      "client": 124,
+      "scroll": 4016,
+      "overflow": 0,
+      "edit": {
+        "y": 12,
+        "h": 224,
+        "w": 366,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 691,
+        "h": 982,
+        "w": 366,
+        "overflow": 0
+      },
+      "add": {
+        "y": 1683,
+        "h": 533,
+        "w": 366,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -776,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -776,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 56,
+      "scroll": 1746,
+      "overflow": 0,
+      "edit": {
+        "y": -844,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -844,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -844,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 395,
+        "h": 86,
+        "w": 314,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 80,
+        "h": 1577,
+        "w": 366,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "candidate 320",
+    "stage": {
+      "client": 280,
+      "scroll": 1374,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 102,
+        "w": 300,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 229,
+        "h": 789,
+        "w": 300,
+        "overflow": 0
+      },
+      "add": {
+        "y": 117,
+        "h": 49,
+        "w": 300,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -620,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -620,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 246,
+      "scroll": 790,
+      "overflow": 0,
+      "edit": {
+        "y": -654,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -654,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -654,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 171,
+        "h": 93,
+        "w": 266,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 59,
+        "h": 599,
+        "w": 300,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "candidate 390",
+    "stage": {
+      "client": 341,
+      "scroll": 1442,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 102,
+        "w": 370,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 229,
+        "h": 907,
+        "w": 370,
+        "overflow": 0
+      },
+      "add": {
+        "y": 117,
+        "h": 49,
+        "w": 370,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -559,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -559,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 273,
+      "scroll": 728,
+      "overflow": 0,
+      "edit": {
+        "y": -627,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -627,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -627,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 171,
+        "h": 93,
+        "w": 336,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 59,
+        "h": 587,
+        "w": 370,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "candidate 768",
+    "stage": {
+      "client": 251,
+      "scroll": 2928,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 98,
+        "w": 748,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 225,
+        "h": 1545,
+        "w": 748,
+        "overflow": 0
+      },
+      "add": {
+        "y": 113,
+        "h": 49,
+        "w": 748,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -649,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -649,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 219,
+      "scroll": 704,
+      "overflow": 0,
+      "edit": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 167,
+        "h": 89,
+        "w": 714,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 55,
+        "h": 567,
+        "w": 748,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "candidate 1280",
+    "stage": {
+      "client": 557,
+      "scroll": 1365,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 98,
+        "w": 322,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 225,
+        "h": 812,
+        "w": 322,
+        "overflow": 0
+      },
+      "add": {
+        "y": 113,
+        "h": 49,
+        "w": 322,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -267,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -267,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 559,
+      "scroll": 718,
+      "overflow": 0,
+      "edit": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 167,
+        "h": 89,
+        "w": 288,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 55,
+        "h": 595,
+        "w": 322,
+        "overflow": 0
+      }
+    }
+  },
+  {
+    "tag": "candidate 1920",
+    "stage": {
+      "client": 557,
+      "scroll": 1365,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 98,
+        "w": 322,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 225,
+        "h": 812,
+        "w": 322,
+        "overflow": 0
+      },
+      "add": {
+        "y": 113,
+        "h": 49,
+        "w": 322,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -267,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -267,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 559,
+      "scroll": 718,
+      "overflow": 0,
+      "edit": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -265,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 167,
+        "h": 89,
+        "w": 288,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 55,
+        "h": 595,
+        "w": 322,
+        "overflow": 0
+      }
+    }
+  }
+]

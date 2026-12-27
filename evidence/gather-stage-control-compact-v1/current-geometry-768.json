@@ -1,0 +1,75 @@
+[
+  {
+    "tag": "candidate 768",
+    "stage": {
+      "client": 251,
+      "scroll": 2928,
+      "overflow": 0,
+      "edit": {
+        "y": 8,
+        "h": 98,
+        "w": 748,
+        "overflow": 0
+      },
+      "templates": {
+        "y": 225,
+        "h": 1545,
+        "w": 748,
+        "overflow": 0
+      },
+      "add": {
+        "y": 113,
+        "h": 49,
+        "w": 748,
+        "overflow": 0
+      },
+      "transport": {
+        "y": -649,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "deck": {
+        "y": -649,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      }
+    },
+    "control": {
+      "client": 219,
+      "scroll": 704,
+      "overflow": 0,
+      "edit": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "templates": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "add": {
+        "y": -681,
+        "h": 0,
+        "w": 0,
+        "overflow": 0
+      },
+      "transport": {
+        "y": 167,
+        "h": 89,
+        "w": 714,
+        "overflow": 0
+      },
+      "deck": {
+        "y": 55,
+        "h": 567,
+        "w": 748,
+        "overflow": 0
+      }
+    }
+  }
+]

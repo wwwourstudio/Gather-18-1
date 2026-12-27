@@ -1,0 +1,31 @@
+PASS candidate 768 focus closes native deck without writing preference
+PASS candidate 768 collapsed native tabs and reopen control accessible
+PASS candidate 768 leaving focus restores prior open deck
+PASS candidate 768 manual reopen stays open across Stage subviews
+PASS candidate 768 explicit manual reopen retained on exit
+PASS candidate 768 collapsed layer tools and compact edit block
+PASS candidate 768 manual Add first and template precedes advanced sections
+PASS candidate 768 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 768 section add opens with original content
+PASS candidate 768 section layers opens with original content
+PASS candidate 768 section ai-suggest opens with original content
+PASS candidate 768 section stage-render opens with original content
+PASS candidate 768 existing brand kit and palette controls reachable
+PASS candidate 768 original overlay artwork controls reachable
+PASS candidate 768 original rule switch remains with honest title
+PASS candidate 768 transport is first native section, six controls retained, no overflow
+PASS candidate 768 honest native Control header description
+PASS candidate 768 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 768 local workflow buttons preserved behind disclosure
+PASS candidate 768 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 768 actual synthetic participant readable and invite reachable
+PASS candidate 768 participant invite opens correct existing modal
+PASS candidate 768 participant stage unchanged
+PASS candidate 768 rundown compact controls reachable/no horizontal overflow
+PASS candidate 768 actual manual added two segment titles/total
+PASS candidate 768 actual reorder
+PASS candidate 768 actual save and restore preset, original order retained
+PASS candidate 768 actual rundown list remains inside scrollable deck
+PASS candidate 768 native deck scenes restored and OBS never selected
+PASS candidate 768 no external WebSocket, AI POST, runtime errors, or live broadcast
+{"checks":30,"baseApp":"e07f6f3ed6e79ee3c5afecc89be8c51383193b4390193aa2ec3d3a0e03e03ad2","candidateApp":"728574af2c1101f80daabf81a597ea7c17bf53bad104e974e047428595c5a526","index":"ce79f6d026da6a950b0bd38fe35e68dea93bbcfd86bcc173580e2ccf5ea435ed","css":"08afa021bf2f0ccfdc17d195dea5c708faedd7473a20084a7305532f1cfc7dbb","module":"ca5fa979b146975b6b40fe5de66f1106c6b55c0b7567e0b7dc8b4053adf59162"}

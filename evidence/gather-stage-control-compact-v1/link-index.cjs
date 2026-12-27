@@ -1,0 +1,2 @@
+function linkIndex(s){const mark='<script src="/app.js?v=20261219d" type="module"></script>';if(s.split(mark).length!==2)throw Error('app script seam changed');const tail='</head>';if(s.split(tail).length!==2||s.includes('/stage-control-compact.css')||s.includes('/stage-control-compact.js'))throw Error('stylesheet seam changed');return s.replace(tail,'<link rel="stylesheet" href="/stage-control-compact.css?v=1">\n<script type="module" src="/stage-control-compact.js?v=1"></script>\n'+tail)}
+module.exports={linkIndex};

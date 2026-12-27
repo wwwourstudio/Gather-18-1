@@ -1,0 +1,147 @@
+PASS baseline 1280 stage manual templates below initial body
+PASS baseline 1280 existing OBS visible by default
+PASS baseline 390 stage manual templates below initial body
+PASS baseline 390 existing OBS visible by default
+PASS candidate 320 focus closes native deck without writing preference
+PASS candidate 320 collapsed native tabs and reopen control accessible
+PASS candidate 320 leaving focus restores prior open deck
+PASS candidate 320 manual reopen stays open across Stage subviews
+PASS candidate 320 explicit manual reopen retained on exit
+PASS candidate 320 collapsed layer tools and compact edit block
+PASS candidate 320 manual Add first and template precedes advanced sections
+PASS candidate 320 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 320 section add opens with original content
+PASS candidate 320 section layers opens with original content
+PASS candidate 320 section ai-suggest opens with original content
+PASS candidate 320 section stage-render opens with original content
+PASS candidate 320 existing brand kit and palette controls reachable
+PASS candidate 320 original overlay artwork controls reachable
+PASS candidate 320 original rule switch remains with honest title
+PASS candidate 320 transport is first native section, six controls retained, no overflow
+PASS candidate 320 honest native Control header description
+PASS candidate 320 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 320 local workflow buttons preserved behind disclosure
+PASS candidate 320 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 320 actual synthetic participant readable and invite reachable
+PASS candidate 320 participant invite opens correct existing modal
+PASS candidate 320 participant stage unchanged
+PASS candidate 320 rundown compact controls reachable/no horizontal overflow
+PASS candidate 320 actual manual added two segment titles/total
+PASS candidate 320 actual reorder
+PASS candidate 320 actual save and restore preset, original order retained
+PASS candidate 320 actual rundown list remains inside scrollable deck
+PASS candidate 320 native deck scenes restored and OBS never selected
+PASS candidate 320 no external WebSocket, AI POST, runtime errors, or live broadcast
+PASS candidate 390 focus closes native deck without writing preference
+PASS candidate 390 collapsed native tabs and reopen control accessible
+PASS candidate 390 leaving focus restores prior open deck
+PASS candidate 390 manual reopen stays open across Stage subviews
+PASS candidate 390 explicit manual reopen retained on exit
+PASS candidate 390 collapsed layer tools and compact edit block
+PASS candidate 390 manual Add first and template precedes advanced sections
+PASS candidate 390 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 390 section add opens with original content
+PASS candidate 390 section layers opens with original content
+PASS candidate 390 section ai-suggest opens with original content
+PASS candidate 390 section stage-render opens with original content
+PASS candidate 390 existing brand kit and palette controls reachable
+PASS candidate 390 original overlay artwork controls reachable
+PASS candidate 390 original rule switch remains with honest title
+PASS candidate 390 transport is first native section, six controls retained, no overflow
+PASS candidate 390 honest native Control header description
+PASS candidate 390 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 390 local workflow buttons preserved behind disclosure
+PASS candidate 390 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 390 actual synthetic participant readable and invite reachable
+PASS candidate 390 participant invite opens correct existing modal
+PASS candidate 390 participant stage unchanged
+PASS candidate 390 rundown compact controls reachable/no horizontal overflow
+PASS candidate 390 actual manual added two segment titles/total
+PASS candidate 390 actual reorder
+PASS candidate 390 actual save and restore preset, original order retained
+PASS candidate 390 actual rundown list remains inside scrollable deck
+PASS candidate 390 native deck scenes restored and OBS never selected
+PASS candidate 390 no external WebSocket, AI POST, runtime errors, or live broadcast
+PASS candidate 768 focus closes native deck without writing preference
+PASS candidate 768 collapsed native tabs and reopen control accessible
+PASS candidate 768 leaving focus restores prior open deck
+PASS candidate 768 manual reopen stays open across Stage subviews
+PASS candidate 768 explicit manual reopen retained on exit
+PASS candidate 768 collapsed layer tools and compact edit block
+PASS candidate 768 manual Add first and template precedes advanced sections
+PASS candidate 768 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 768 section add opens with original content
+PASS candidate 768 section layers opens with original content
+PASS candidate 768 section ai-suggest opens with original content
+PASS candidate 768 section stage-render opens with original content
+PASS candidate 768 existing brand kit and palette controls reachable
+PASS candidate 768 original overlay artwork controls reachable
+PASS candidate 768 original rule switch remains with honest title
+PASS candidate 768 transport is first native section, six controls retained, no overflow
+PASS candidate 768 honest native Control header description
+PASS candidate 768 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 768 local workflow buttons preserved behind disclosure
+PASS candidate 768 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 768 actual synthetic participant readable and invite reachable
+PASS candidate 768 participant invite opens correct existing modal
+PASS candidate 768 participant stage unchanged
+PASS candidate 768 rundown compact controls reachable/no horizontal overflow
+PASS candidate 768 actual manual added two segment titles/total
+PASS candidate 768 actual reorder
+PASS candidate 768 actual save and restore preset, original order retained
+PASS candidate 768 actual rundown list remains inside scrollable deck
+PASS candidate 768 native deck scenes restored and OBS never selected
+PASS candidate 768 no external WebSocket, AI POST, runtime errors, or live broadcast
+PASS candidate 1280 collapsed layer tools and compact edit block
+PASS candidate 1280 manual Add first and template precedes advanced sections
+PASS candidate 1280 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 1280 section add opens with original content
+PASS candidate 1280 section layers opens with original content
+PASS candidate 1280 section ai-suggest opens with original content
+PASS candidate 1280 section stage-render opens with original content
+PASS candidate 1280 existing brand kit and palette controls reachable
+PASS candidate 1280 original overlay artwork controls reachable
+PASS candidate 1280 original rule switch remains with honest title
+PASS candidate 1280 transport is first native section, six controls retained, no overflow
+PASS candidate 1280 honest native Control header description
+PASS candidate 1280 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 1280 actual local floating remote reuses exact single deck
+PASS candidate 1280 actual dock restores exact same native controls
+PASS candidate 1280 local workflow buttons preserved behind disclosure
+PASS candidate 1280 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 1280 actual synthetic participant readable and invite reachable
+PASS candidate 1280 participant invite opens correct existing modal
+PASS candidate 1280 participant stage unchanged
+PASS candidate 1280 rundown compact controls reachable/no horizontal overflow
+PASS candidate 1280 actual manual added two segment titles/total
+PASS candidate 1280 actual reorder
+PASS candidate 1280 actual save and restore preset, original order retained
+PASS candidate 1280 actual rundown list remains inside scrollable deck
+PASS candidate 1280 native deck scenes restored and OBS never selected
+PASS candidate 1280 no external WebSocket, AI POST, runtime errors, or live broadcast
+PASS candidate 1920 collapsed layer tools and compact edit block
+PASS candidate 1920 manual Add first and template precedes advanced sections
+PASS candidate 1920 keyboard reveals all ten existing disabled layer actions with visible labels
+PASS candidate 1920 section add opens with original content
+PASS candidate 1920 section layers opens with original content
+PASS candidate 1920 section ai-suggest opens with original content
+PASS candidate 1920 section stage-render opens with original content
+PASS candidate 1920 existing brand kit and palette controls reachable
+PASS candidate 1920 original overlay artwork controls reachable
+PASS candidate 1920 original rule switch remains with honest title
+PASS candidate 1920 transport is first native section, six controls retained, no overflow
+PASS candidate 1920 honest native Control header description
+PASS candidate 1920 secondary native floating remote link preserved; director disclosure closed
+PASS candidate 1920 local workflow buttons preserved behind disclosure
+PASS candidate 1920 retired OBS tab and layer inaccessible, no default connection API
+PASS candidate 1920 actual synthetic participant readable and invite reachable
+PASS candidate 1920 participant invite opens correct existing modal
+PASS candidate 1920 participant stage unchanged
+PASS candidate 1920 rundown compact controls reachable/no horizontal overflow
+PASS candidate 1920 actual manual added two segment titles/total
+PASS candidate 1920 actual reorder
+PASS candidate 1920 actual save and restore preset, original order retained
+PASS candidate 1920 actual rundown list remains inside scrollable deck
+PASS candidate 1920 native deck scenes restored and OBS never selected
+PASS candidate 1920 no external WebSocket, AI POST, runtime errors, or live broadcast
+{"checks":146,"baseApp":"e07f6f3ed6e79ee3c5afecc89be8c51383193b4390193aa2ec3d3a0e03e03ad2","candidateApp":"728574af2c1101f80daabf81a597ea7c17bf53bad104e974e047428595c5a526","index":"ce79f6d026da6a950b0bd38fe35e68dea93bbcfd86bcc173580e2ccf5ea435ed","css":"08afa021bf2f0ccfdc17d195dea5c708faedd7473a20084a7305532f1cfc7dbb","module":"ca5fa979b146975b6b40fe5de66f1106c6b55c0b7567e0b7dc8b4053adf59162"}
