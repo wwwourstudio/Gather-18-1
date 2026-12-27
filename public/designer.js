@@ -1,5 +1,5 @@
 import { busy, replaceKids } from './ui.js';
-import { openShowMetadataInterview } from './dojo-show-metadata.js';
+import { formatShowMetadata } from './dojo-show-metadata.js';
 import { staticCoverBackground, COVER_STYLES } from './static-cover.js';
 import { staticBrandSvg, LOGO_STYLES, OVERLAY_STYLES } from './static-brand.js';
 import { googleConfigured, setYouTubeThumbnail } from './google.js';
@@ -271,24 +271,47 @@ export function createDesigner(app) {
   $('#wLogoAiBtn')?.addEventListener('click', () => wizDesigner('logo'));
   $('#wOverlayAiBtn')?.addEventListener('click', () => wizDesigner('overlay'));
 
-  // Use the local deterministic interview, never the retired model kit route.
-  function generateWizKit(withVisuals) {
-    const anchor = withVisuals ? $('#wAiKitBtn')?.closest('.wiz-ai-kit-card') : $('#wTitle')?.closest('.wiz-title-fld');
-    openShowMetadataInterview({
-      anchor, getFormat: () => wiz.streamType || 'live', wholeKit: withVisuals,
-      onApplied: () => { drawThumb(); thumbState(); syncWizAiBar(); toast('Local metadata applied after your review.'); },
-      onVisualReview: () => wizDesigner('cover'),
+  // Optional review of the current draft: do not ask the user to enter the same metadata twice.
+  // The formatter consumes literal fields only; it is not model inference or visual generation.
+  function reviewWizKit() {
+    const anchor = $('#wAiKitBtn')?.closest('.wiz-kit-review');
+    if (!anchor) return;
+    $('#dojo-local-show-interview')?.remove();
+    const read = () => {
+      const topic = $('#wTitle').value.trim(), facts = $('#wDesc').value.trim().split(/\r?\n/).filter(v => v.trim());
+      const tags = $('#wTags').value.trim().split(/[,;\s]+/).filter(Boolean);
+      const headline = $('#wHeadline').value.trim();
+      return { format: wiz.streamType, titleMode:'literal', topic,
+        descriptionMode:facts.length?'facts':'empty', facts,
+        tagMode:tags.length?'literal':'none', tags,
+        headlineMode:headline?'literal':'title', ...(headline?{headline}:{}) };
+    };
+    const before = JSON.stringify(read());
+    let result = formatShowMetadata(read(), true);
+    // A review must match the same six-tag normalization that actual launch uses.
+    if (result.status==='metadata-preview' && JSON.stringify(result.preview.hashtags)!==JSON.stringify(parseHashtags($('#wTags').value))) result={status:'needs-input',message:'Use at most six unique tags with letters A–Z, numbers or underscores.'};
+    const panel = document.createElement('section');
+    panel.id = 'dojo-local-show-interview'; panel.className = 'wiz-block'; panel.setAttribute('aria-label','Review current show kit'); panel.tabIndex=-1;
+    const el = (tag, value, cls) => { const x=document.createElement(tag);x.textContent=value;if(cls)x.className=cls;return x; };
+    panel.append(el('h3','Review current kit'),el('p','Uses your existing fields and cover preview. No AI-generated text or image.','hint'));
+    const status = el('p', result.status==='metadata-preview'?'Review the literal metadata below.':'Edit the existing fields to review: '+(result.message||'Invalid draft.'),'hint');
+    status.setAttribute('role','status'); panel.append(status);
+    if (result.status==='metadata-preview') panel.append(el('pre',`Title: ${result.preview.title}\nDescription: ${result.preview.description||'None'}\nTags: ${result.preview.hashtags.join(', ')||'None'}\nCover headline: ${result.preview.headline}`));
+    const acts = el('div','','row');const use = el('button','Use reviewed details','btn sm'),close=el('button','Close','btn sm ghost');
+    use.type=close.type='button'; use.disabled=result.status!=='metadata-preview'; acts.append(use,close);panel.append(acts);
+    function finish(){panel.remove();$('#wAiKitBtn')?.focus();}
+    close.addEventListener('click',finish);
+    use.addEventListener('click',()=>{
+      if (!panel.isConnected || !$('#wizDlg').open || JSON.stringify(read())!==before) {status.textContent='Draft changed. Close and review the latest fields.';use.disabled=true;return;}
+      if (result.status!=='metadata-preview')return;
+      const p=result.preview;
+      $('#wTitle').value=p.title;$('#wDesc').value=p.description;$('#wTags').value=p.hashtags.join(', ');
+      $('#wHeadline').value=p.headline;$('#wHeadline').dataset.touched='1';
+      drawThumb();thumbState();syncWizAiBar();finish();toast('Reviewed local details applied.');
     });
+    anchor.after(panel);panel.focus();panel.scrollIntoView({block:'nearest'});
   }
-  const copyButton = $('#wAiCopyBtn'), kitButton = $('#wAiKitBtn');
-  if (copyButton?.lastChild?.nodeType === Node.TEXT_NODE) copyButton.lastChild.textContent = 'Prepare copy';
-  if (kitButton?.lastChild?.nodeType === Node.TEXT_NODE) kitButton.lastChild.textContent = 'Prepare show kit';
-  const kitCard = kitButton?.closest('.wiz-ai-kit-card');
-  const kitTitle = kitCard?.querySelector('.wiz-ak-copy b'), kitHelp = kitCard?.querySelector('.wiz-ak-copy small');
-  if (kitTitle) kitTitle.textContent = 'Show kit · local preparation';
-  if (kitHelp) kitHelp.textContent = 'Review locally formatted title, tags and description, then review visual assets separately.';
-  copyButton?.addEventListener('click', () => generateWizKit(false));
-  kitButton?.addEventListener('click', () => generateWizKit(true));
+  $('#wAiKitBtn')?.addEventListener('click',reviewWizKit);
   $('#wizDlg')?.addEventListener('close', () => $('#dojo-local-show-interview')?.remove());
   $('#wLogoPick')?.addEventListener('click', () => $('#wLogoFile').click());
   $('#wLogoFile')?.addEventListener('change', async (e) => {
@@ -431,8 +454,33 @@ export function createDesigner(app) {
   }
   $('#wSaveDefaults')?.addEventListener('click', () => saveWizDefaults(false));
 
+  let launchInProgress=false, pendingWizSignIn=null;
+  function clearWizSignIn() {
+    if (pendingWizSignIn && S.afterSignIn===pendingWizSignIn) S.afterSignIn=null;
+    pendingWizSignIn=null;
+  }
+  $('#acctDlg')?.addEventListener('close',()=>{if(!$('#acctDlg').open)clearWizSignIn();});
+  $('#wizDlg')?.addEventListener('close',clearWizSignIn);
   async function proceedWizLaunch() {
-    wErr('');
+    if (launchInProgress || !$('#wizDlg').open) return;
+    launchInProgress=true; wErr('');
+    try { await S.configP; } catch {}
+    if (!$('#wizDlg').open) {launchInProgress=false;return;}
+    if (!acct.user && (S.requireAccount || wiz.mode==='later')) {
+      // Keep the same draft visible behind account sign-in. Never save, mutate the stage
+      // or replay the submitted body after authentication.
+      const resume=()=>{if(pendingWizSignIn!==resume||!$('#wizDlg').open||!acct.user)return;clearWizSignIn();renderWizard();wErr('');$('#wGo').focus({preventScroll:true});};
+      clearWizSignIn();pendingWizSignIn=resume;
+      try { await needAccountThen(resume,{forceAccount:wiz.mode==='later'}); } catch(err){clearWizSignIn();wErr(err.message);}
+      finally {launchInProgress=false;}
+      return;
+    }
+    if ($('#wOptPrivacy')?.value !== 'public') {
+      if ($('#wProductionFold')) $('#wProductionFold').open=true;
+      $('#wOptPrivacy')?.focus();wErr('Choose public link access. Private and unlisted access are not available yet.');launchInProgress=false;return;
+    }
+    busy($('#wGo'));
+    try {
     const title = $('#wTitle').value.trim() || autoTitle();
     const hashtags = parseHashtags($('#wTags')?.value || '');
     const notifyPrefs = {
@@ -446,16 +494,13 @@ export function createDesigner(app) {
       title, description: $('#wDesc').value.trim(), invites: $('#wInvites').value,
       destinations, streamType: wiz.streamType, hashtags, notifyPrefs,
       thumb, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, duration: Number($('#wDur').value || 60),
-      privacy: $('#wOptPrivacy')?.value || 'public',
+      privacy: $('#wOptPrivacy')?.value,
     };
     if (wiz.mode === 'later') {
-      if (!acct.user) return needAccountThen(() => { $('#wizDlg').showModal(); proceedWizLaunch(); });
       const when = wWhen();
-      if (!when || when < Date.now() + 60e3) return wErr('Pick a start time in the future.');
-      if (when > Date.now() + 29 * 864e5) return wErr('You can schedule up to 29 days ahead.');
+      if (!when || when < Date.now() + 60e3) {wErr('Pick a start time in the future.');return;}
+      if (when > Date.now() + 29 * 864e5) {wErr('You can schedule up to 29 days ahead.');return;}
     }
-    busy($('#wGo'));
-    try {
       if (!saveWizDefaults(true)) return;
       const imgs = savedBrandImgs();
       const logoAsset = imgs.logo ? 'local-brand-logo' : '';
@@ -483,14 +528,10 @@ export function createDesigner(app) {
           $('#wizDlg').close();
           openEnter('create');
         };
-        if (S.requireAccount && !acct.user) {
-          $('#wizDlg').close();
-          return needAccountThen(() => { openWizard('now'); if ($('#wOptPrivacy')?.value === 'public') startNow().catch(e => wErr(e.message)); else wErr('Choose public link access before creating a show.'); });
-        }
         await startNow();
       }
     } catch (err) { wErr(err.message); }
-    finally { busy($('#wGo'), false); }
+    finally { busy($('#wGo'), false); launchInProgress=false; }
   }
   $('#wGo').onclick = proceedWizLaunch;
   $('#wDoneCopy').onclick = () => wiz.done && copy(`${location.origin}/s/${wiz.done.studio}`, 'Invite link copied.');

@@ -311,10 +311,10 @@ export function createAccount(app) {
     $('#acMeterText').textContent = !p ? '' : sc === 0 ? `${8 - p.length} more character${8 - p.length === 1 ? '' : 's'}` : ['', 'Okay', 'Good', 'Strong'][sc];
   });
   /** Starting a studio needs an account (guests don't): hydrate existing token before ever prompting sign-in. */
-  async function needAccountThen(fn) {
+  async function needAccountThen(fn, { forceAccount = false } = {}) {
     if (acct.user) return fn();
     try { await S.configP; } catch {} // a click before the site's settings arrive must not skip the sign-in
-    if (!S.requireAccount || acct.user) return fn();
+    if ((!forceAccount && !S.requireAccount) || acct.user) return fn();
     if (acct.token) {
       try { await acctBootP; } catch {}
       if (!acct.user && acct.token) {
