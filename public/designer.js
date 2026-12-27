@@ -380,7 +380,6 @@ export function createDesigner(app) {
   }
   function drawThumb() {
     const Wt = 1280, Ht = 720, accent = S.state.brand.color || '#3b82f6', F = stageFont();
-    const ink = hexLuminance(accent) > 0.42 ? '#070c1a' : '#ffffff';
     tg.clearRect(0, 0, Wt, Ht);
     if (wiz.upload) { cover(tg, wiz.upload, 0, 0, Wt, Ht); return; }
     if (wiz.aiBg) cover(tg, wiz.aiBg, 0, 0, Wt, Ht);
@@ -393,33 +392,60 @@ export function createDesigner(app) {
       else { cover(tg, wiz.photo, Wt * .48, 0, Wt * .52, Ht); const fade = tg.createLinearGradient(Wt * .48, 0, Wt * .62, 0); fade.addColorStop(0, 'rgba(8,12,24,1)'); fade.addColorStop(1, 'rgba(8,12,24,0)'); tg.fillStyle = fade; tg.fillRect(Wt * .48, 0, Wt * .14, Ht); }
     }
     if (st !== 'center') { const sh = tg.createLinearGradient(0, 0, Wt * .62, 0); sh.addColorStop(0, 'rgba(7,12,26,.82)'); sh.addColorStop(1, 'rgba(7,12,26,0)'); tg.fillStyle = sh; tg.fillRect(0, 0, Wt * .62, Ht); }
-    const maxW = st === 'center' ? Wt - 160 : Wt * .46;
-    let size = 98;
-    tg.font = `900 ${size}px ${F}`;
-    let lines = [];
-    for (;;) {
-      tg.font = `900 ${size}px ${F}`;
-      const words = head.toUpperCase().split(/\s+/); lines = []; let cur = '';
-      for (const w of words) { const test = cur ? cur + ' ' + w : w; if (tg.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; }
-      if (cur) lines.push(cur);
-      if (lines.length <= 4 || size <= 48) break;
-      size -= 8;
+    // Measure actual canvas glyphs. Keep headline and accent out of the right-hand photo
+    // zone; an opaque backing guarantees contrast even with arbitrary user photographs.
+    const center = st === 'center', left = center ? 100 : 64, right = center ? Wt - 100 : 582;
+    const maxW = right - left - 40, maxH = 456;
+    const title = head.toUpperCase() || 'YOUR STREAM TITLE';
+    const glyphs = text => typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text), x => x.segment)
+      : Array.from(text);
+    const wrap = (text,splitLong=false) => {
+      const lines=[]; let cur='';
+      for(const word of text.split(/\s+/)) {
+        const next=cur?cur+' '+word:word;
+        if(tg.measureText(next).width<=maxW){cur=next;continue;}
+        if(cur){lines.push(cur);cur='';}
+        if(!splitLong){cur=word;continue;}
+        for(const g of glyphs(word)){
+          if(cur&&tg.measureText(cur+g).width>maxW){lines.push(cur);cur=g;}
+          else cur+=g;
+        }
+      }
+      if(cur)lines.push(cur);
+      return lines;
+    };
+    let size= center?92:84, lines=[], measures=[], lineHeight=0, block=0;
+    // Fit height AND individual glyph bounds, not merely a fixed number of lines.
+    let fitted=false;
+    for(const splitLong of [false,true]){
+      for(size=center?92:84;size>=(splitLong?12:36);size-=2){
+        tg.font=`900 ${size}px ${F}`;
+        lines=wrap(title,splitLong);measures=lines.map(l=>tg.measureText(l));lineHeight=size*1.13;
+        block=lines.length*lineHeight;
+        if(block<=maxH && measures.every(m=>m.width<=maxW && m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=maxW+8)){fitted=true;break;}
+      }
+      if(fitted)break;
     }
-    const lh = size * 1.04, total = lines.length * lh;
-    tg.textAlign = st === 'center' ? 'center' : 'left'; tg.textBaseline = 'alphabetic';
-    const x0 = st === 'center' ? Wt / 2 : 70, y0 = (Ht - total) / 2 + size * .85;
-    lines.forEach((l, i) => {
-      tg.lineWidth = size * .12; tg.strokeStyle = 'rgba(0,0,0,.6)'; tg.lineJoin = 'round'; tg.strokeText(l, x0, y0 + i * lh);
-      tg.fillStyle = i === lines.length - 1 ? accent : '#ffffff'; tg.fillText(l, x0, y0 + i * lh);
-    });
-    tg.fillStyle = accent; tg.fillRect(st === 'center' ? Wt / 2 - 60 : 72, y0 + (lines.length - 1) * lh + 26, 120, 8);
-    // Subtle stream type pill on thumbnail
-    const typeLbl = { live: 'LIVE SHOW', shopping: 'LIVE SHOPPING', gamer: 'GAMER STREAM' }[wiz.streamType] || 'LIVE SHOW';
-    tg.font = '800 20px Inter, sans-serif';
-    const pw = tg.measureText(typeLbl).width + 32;
-    const px = st === 'center' ? (Wt - pw) / 2 : 70;
-    tg.fillStyle = accent; tg.beginPath(); tg.roundRect(px, 54, pw, 38, 8); tg.fill(); // on the cover canvas (rr() draws on the stage's)
-    tg.fillStyle = ink; tg.fillText(typeLbl, px + 16, 80);
+    // Ordinary wizard metadata is limited to 100 characters. Defensive maxWidth also
+    // protects the canvas if browser font fallback changes after measuring.
+    const x0=center?Wt/2:left+20, top=Math.max(120,(Ht-block)/2-8), y0=top+size*.9;
+    const topPlate=top-18, bottomPlate=Math.min(Ht-45,top+block+48);
+    tg.save();tg.fillStyle='#0b1020';tg.beginPath();tg.roundRect(left,topPlate,right-left,bottomPlate-topPlate,18);tg.fill();
+    tg.fillStyle=accent;tg.fillRect(left+20,topPlate+8,72,6);
+    tg.textAlign=center?'center':'left';tg.textBaseline='alphabetic';tg.font=`900 ${size}px ${F}`;
+    tg.fillStyle='#ffffff';
+    lines.forEach((l,i)=>tg.fillText(l,x0,y0+i*lineHeight,maxW));
+    tg.fillStyle=accent;tg.fillRect(center?x0-48:x0,bottomPlate-20,96,6);
+    // Stream-type badge: white text on a dark backing, with the chosen accent as
+    // punctuation. The source type label semantics are unchanged.
+    const typeLbl={live:'LIVE SHOW',shopping:'LIVE SHOPPING',gamer:'GAMER STREAM'}[wiz.streamType]||'LIVE SHOW';
+    tg.font='800 20px Inter, sans-serif';tg.textAlign='left';
+    const pw=tg.measureText(typeLbl).width+44,px=center?(Wt-pw)/2:left;
+    tg.fillStyle='#0b1020';tg.beginPath();tg.roundRect(px,54,pw,38,8);tg.fill();
+    tg.fillStyle=accent;tg.fillRect(px+10,64,6,18);
+    tg.fillStyle='#ffffff';tg.fillText(typeLbl,px+26,80);
+    tg.restore();
   }
 
   function saveWizDefaults(quiet = false) {

@@ -1,0 +1,17 @@
+PASS Monogram #000000 {"addedLight":5628,"changed":6893,"oldCenterDiff":0,"border":0}
+PASS Monogram #10182a {"addedLight":5653,"changed":6893,"oldCenterDiff":0,"border":0}
+PASS Monogram #280d29 {"addedLight":5640,"changed":6893,"oldCenterDiff":0,"border":0}
+PASS Monogram #313a3d {"addedLight":5678,"changed":6893,"oldCenterDiff":0,"border":0}
+PASS Geometric mark #000000 {"addedLight":4639,"changed":7425,"oldCenterDiff":0,"border":0}
+PASS Geometric mark #10182a {"addedLight":4664,"changed":7425,"oldCenterDiff":0,"border":0}
+PASS Geometric mark #280d29 {"addedLight":4660,"changed":7425,"oldCenterDiff":0,"border":0}
+PASS Geometric mark #313a3d {"addedLight":4719,"changed":7425,"oldCenterDiff":0,"border":0}
+PASS Badge #000000 {"addedLight":4262,"changed":6950,"oldCenterDiff":0,"border":0}
+PASS Badge #10182a {"addedLight":4274,"changed":6950,"oldCenterDiff":0,"border":0}
+PASS Badge #280d29 {"addedLight":4267,"changed":6950,"oldCenterDiff":0,"border":0}
+PASS Badge #313a3d {"addedLight":4303,"changed":6950,"oldCenterDiff":0,"border":0}
+PASS Neon sign #000000 {"addedLight":5768,"changed":6846,"oldCenterDiff":0,"border":0}
+PASS Neon sign #10182a {"addedLight":5768,"changed":6846,"oldCenterDiff":0,"border":0}
+PASS Neon sign #280d29 {"addedLight":5768,"changed":6846,"oldCenterDiff":0,"border":0}
+PASS Neon sign #313a3d {"addedLight":5768,"changed":6846,"oldCenterDiff":0,"border":0}
+PASS 33 actual cold-logo keyline/unchanged styles, external network aborted

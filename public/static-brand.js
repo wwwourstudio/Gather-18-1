@@ -45,7 +45,17 @@ export function staticBrandSvg({target,style,accent,title}) {
       'Badge':`<path d="M84 74H428V298Q405 410 256 470Q107 410 84 298Z" fill="#0b1020" stroke="${accent}" stroke-width="15"/><path d="M130 132H382M130 366H382" stroke="${accent}" stroke-width="9"/>`,
       'Neon sign':`<rect x="58" y="58" width="396" height="396" rx="72" fill="#090d17" stroke="${accent}" stroke-width="29" opacity=".33"/><rect x="58" y="58" width="396" height="396" rx="72" fill="#090d17" stroke="${accent}" stroke-width="10"/><path d="M118 118H198M314 394H394" stroke="${accent}" stroke-width="8" stroke-linecap="round"/>`
     }[style];
-    return svg(512,512,`${decoration}<rect x="115" y="172" width="282" height="168" rx="44" fill="#0b1020"/><text x="256" y="298" text-anchor="middle" font-family="sans-serif" font-size="128" font-weight="800" fill="#fff">${mark}</text>`);
+    // Preserve the exact selected brand colour; add a narrow neutral external keyline
+    // only when that colour cannot distinguish the original silhouette from its dark fill.
+    const lum=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+    const dark=style==='Neon sign'?'#090d17':'#0b1020',a=lum(accent),b=lum(dark),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    const keyline=ratio>=3?'':({
+      'Monogram':`<rect x="53" y="53" width="406" height="406" rx="100" fill="none" stroke="#b9c4d6" stroke-width="26"/>`,
+      'Geometric mark':`<path d="M256 36 463 155 463 357 256 476 49 357 49 155Z" fill="none" stroke="#b9c4d6" stroke-width="23"/>`,
+      'Badge':`<path d="M84 74H428V298Q405 410 256 470Q107 410 84 298Z" fill="none" stroke="#b9c4d6" stroke-width="23"/>`,
+      'Neon sign':`<rect x="43" y="43" width="426" height="426" rx="87" fill="none" stroke="#b9c4d6" stroke-width="4"/>`
+    }[style]);
+    return svg(512,512,`${style==='Neon sign'?'':keyline}${decoration}${style==='Neon sign'?keyline:''}<rect x="115" y="172" width="282" height="168" rx="44" fill="#0b1020"/><text x="256" y="298" text-anchor="middle" font-family="sans-serif" font-size="128" font-weight="800" fill="#fff">${mark}</text>`);
   }
   // Camera-safe: marks occupy edge bands only; the protected central region
   // x=[128,1152], y=[72,648] is transparent. No full-frame outer box.
