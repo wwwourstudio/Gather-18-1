@@ -6331,11 +6331,17 @@ $('#chatForm').addEventListener('submit', (e) => {
   const v = $('#chatInput').value.trim();
   if (!v && !S.pendingChatFile) return;
   if (!S.studio) return toast('Enter a studio to chat.');
-  // "@Sam …" in the chat goes to your AI instead (host or producer).
-  const at = canProduce() && !S.pendingChatFile && new RegExp('^@' + (S.aiName || 'Sam').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[\\s,:]*', 'i').exec(v);
-  if (at && v.length > at[0].length) {
-    // Dojo unavailable: never discard or move the host’s chat draft.
-    askProducer(v.slice(at[0].length)); return;
+  // Literal @Dojo is reserved for a private, typed Producer request. The configured
+  // assistant name remains a host/producer alias; ordinary guest mentions are unchanged.
+  const dojoMention = /^@dojo(?=$|[\s,:])[\s,:]*/i.exec(v);
+  const assistantMention = canProduce() && new RegExp('^@' + (S.aiName || 'Sam').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[\\s,:]*', 'i').exec(v);
+  const at = dojoMention || assistantMention;
+  if (at) {
+    if (S.phase !== 'online' || !S.id || !S.tok || S.host !== S.id) return toast('Only the confirmed studio host can direct Producer.', { err: true });
+    if (S.pendingChatFile) return toast('Producer accepts text commands only. Your draft and attachment are retained.', { err: true });
+    const command = v.slice(at[0].length).trim();
+    if (!command) return toast('Try @Dojo status, open controller, open layouts or open chat.');
+    askProducer(command); return; // Keep the draft; never publish a directed command as ordinary chat.
   }
   const scope = canProduce() ? (S.chatScope || S.state.chatOpts?.defaultScope || 'every') : 'guests';
   wsSend({ type: 'chat', text: v, scope, ...(S.pendingChatFile ? { file: S.pendingChatFile } : {}) });
