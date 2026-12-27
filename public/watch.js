@@ -243,7 +243,9 @@ let realtimeStarted = false;
 function ensureRealtimeForFound(info) {
   if (realtimeStarted || !info?.found || !code) return;
   realtimeStarted = true;
-  ensureSession().then(() => startRealtime()).catch(() => startRealtime());
+  const room = W.code || code;
+  const start = () => { if ((W.code || code) === room) startRealtime(); };
+  ensureSession().then(start).catch(start);
 }
 
 async function poll() {
@@ -266,16 +268,20 @@ async function poll() {
 
 function startRealtime() {
   if (realtimeClient || !code) return;
+  // A short/permanent Watch URL is an alias. The feed resolves the actual room,
+  // and whello's token is bound to that canonical room, not to the alias.
+  const room = W.code || code;
   realtimeClient = createRealtimeClient({
-    code,
+    code: room,
     getCreds: () => ({ wsToken: sess?.wsToken, vid: sess?.vid, vtok: sess?.vtok }),
     onStatus(st) {
+      if ((W.code || code) !== room) return;
       realtimeState = st;
       syncConnBanner();
       if (st === 'ws' || st === 'sse') scheduleNextPoll();
     },
     onEvent(ev) {
-      if (!ev || !ev.type) return;
+      if ((W.code || code) !== room || !ev || !ev.type) return;
       // Viewer no longer renders a 3D product stage.
       if ((ev.type === 'feed' || ev.type === 'wchat') && (Array.isArray(ev.items) || ev.item)) {
         const incoming = Array.isArray(ev.items) ? ev.items : [ev.item];
@@ -425,7 +431,16 @@ function render(info) {
     $$('#wMsgs .sk-row').forEach((r) => r.remove());
     window.gatherBoot?.done();
   }
-  if (info.code && info.code !== W.code) { W.code = info.code; sess = store.get(skey(), null); }
+  if (info.code && info.code !== W.code) {
+    const previousRoom = W.code || code;
+    W.code = info.code;
+    sess = store.get(skey(), null);
+    if (previousRoom !== W.code) {
+      realtimeClient?.close();
+      realtimeClient = null;
+      realtimeStarted = false;
+    }
+  }
 
   const title = info.found ? info.title || 'Live show' : info.ended ? `${info.title || 'The show'} · ended` : info.offline ? `${info.name} · offline` : info.unclaimed ? 'Nobody here yet' : 'Show not found';
   $('#wTitle').textContent = title;

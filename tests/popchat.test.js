@@ -28,7 +28,7 @@ const signUp = async (page, name) => {
     await a.click('[data-tab="chat"]'); await a.click('#chatOptsBtn');
     const [pop] = await Promise.all([ctx.waitForEvent('page'), a.click('#optPopChat')]);
     pop.on('pageerror', (e) => errs.push('popup: ' + e.message));
-    let joins = 0; pop.on('request', (r) => { if (/wrtcJoin/.test(r.postData() || '')) joins++; });
+    let joins = 0, canonicalHello = false; pop.on('websocket', ws => { const u = new URL(ws.url()); if (u.searchParams.get('studio') !== code) return; ws.on('framereceived', frame => { try { const ev = JSON.parse(String(frame.payload)); if (ev.type === 'hello' && ev.studio === code && ev.role === 'viewer') canonicalHello = true; } catch {} }); }); pop.on('request', (r) => { if (new URL(r.url()).searchParams.get('action') === 'wrtcJoin' || /wrtcJoin/.test(r.postData() || '')) joins++; });
     await pop.waitForLoadState();
     check('pop out opens the chat-only watch page', /^\/w\/[\w-]+$/.test(new URL(pop.url()).pathname) && new URL(pop.url()).searchParams.get('chat') === '1', pop.url());
     await pop.waitForTimeout(2500);
@@ -40,9 +40,39 @@ const signUp = async (page, name) => {
 
     const v = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); v.on('pageerror', (e) => errs.push('viewer: ' + e.message));
     await v.goto(`${BASE}/w/${code}`);
+    await v.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    await v.click('#wText'); await signUp(v, 'Jordan');
+    await v.waitForFunction(() => !document.querySelector('#wText').readOnly);
     await v.fill('#wText', 'Hello from a viewer'); await v.click('#wSend');
-    await signUp(v, 'Jordan');
     check('a viewer’s message arrives in the popup', await wait(pop, () => /Hello from a viewer/.test(document.querySelector('#wMsgs')?.textContent || ''), null, 15000));
+    check('short-link popup uses the actual room’s authenticated viewer socket', canonicalHello);
+    // A viewer who is already signed in can open the same public chat separately, without any hidden host action.
+    const signedPop = await v.context().newPage(); signedPop.on('pageerror', e => errs.push('signed popup: ' + e.message));
+    let signedJoins = 0;
+    signedPop.on('request', r => { if (new URL(r.url()).searchParams.get('action') === 'wrtcJoin' || /wrtcJoin/.test(r.postData() || '')) signedJoins++; });
+    await signedPop.goto(BASE + new URL(pop.url()).pathname + '?chat=1');
+    await signedPop.waitForFunction(() => !document.querySelector('#wText').readOnly && document.querySelector('#wAcctLabel')?.textContent === 'Jordan' && [...document.querySelectorAll('#wMsgs li')].some(li => /Hello from a viewer/.test(li.textContent)), null, { timeout: 15000 });
+    // The shared signed-in viewer uses the server’s existing one-second chat rate window.
+    await signedPop.waitForTimeout(1100);
+    await signedPop.fill('#wText', 'Hello from the signed-in chat popup'); await signedPop.click('#wSend');
+    const seenOnce = await wait(v, () => [...document.querySelectorAll('#wMsgs li')].filter(li => /Hello from the signed-in chat popup/.test(li.textContent)).length === 1, null, 10000);
+    check('signed-in popup sends to the same ordinary Watch chat exactly once', seenOnce, await signedPop.textContent('#wErr'));
+    const ownRow = signedPop.locator('#wMsgs li').filter({ hasText: 'Hello from the signed-in chat popup' });
+    await ownRow.first().waitFor({ state: 'visible', timeout: 10000 });
+    const posted = await (await a.request.get(BASE + '/api/studio?action=wfeed&studio=' + code)).json();
+    check('the signed-in popup also renders its own message exactly once', await ownRow.count() === 1 && posted.chat.filter(m => m.text === 'Hello from the signed-in chat popup' && m.name === 'Jordan').length === 1);
+    check('the signed-in popup still pulls no video', signedJoins === 0);
+    for (const [width, height] of [[320,640], [390,844], [768,1024], [1280,800], [1920,1080]]) {
+      await pop.setViewportSize({ width, height });
+      check('chat-only layout fills ' + width + '×' + height, await pop.evaluate(() => {
+        const c = document.querySelector('#wChat').getBoundingClientRect();
+        const text = document.querySelector('#wText').getBoundingClientRect();
+        return c.x === 0 && c.y === 0 && c.width === innerWidth && c.height === innerHeight &&
+          text.bottom <= innerHeight && getComputedStyle(document.querySelector('.wv-top')).display === 'none' &&
+          getComputedStyle(document.querySelector('.wv-opts')).display === 'none' && !document.querySelector('.wv-stagecol').offsetParent;
+      }));
+    }
+    await pop.setViewportSize({ width: 420, height: 760 });
     await pop.screenshot({ path: SP + '/popchat-window.png' });
 
     await a.click('#optPhoneChat');

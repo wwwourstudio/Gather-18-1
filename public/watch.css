@@ -6695,3 +6695,8 @@ html.chat-only .wv:not(.theater) .wv-chat {grid-row:1!important;grid-column:1!im
 
 /* Do not reserve a full rail row when both existing summary controls are hidden. */
 #wRailStrip:has(> #wPinMiniBtn[hidden]):has(> #wHereMiniBtn[hidden]) { display:none; }
+
+/* The existing ?chat=1 popup is Chat only, including the compact mobile viewport. */
+html.chat-only .wv:not(.theater) { grid-template-columns:minmax(0,1fr)!important; grid-template-rows:minmax(0,1fr)!important; }
+html.chat-only .wv:not(.theater) > .wv-top, html.chat-only .wv:not(.theater) > .wv-opts { display:none!important; }
+html.chat-only .wv:not(.theater) .wv-main { grid-column:1!important; grid-row:1!important; }
