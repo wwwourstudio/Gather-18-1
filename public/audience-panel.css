@@ -1,0 +1,196 @@
+/* Audience + shared settings finder: preserve actual controls, dark/light brand and route semantics. */
+.side .panel > .ph-tools .ph-find-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.side .panel .ph-find {
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  min-width: 0;
+}
+.side .panel .ph-find .i { width: 14px; height: 14px; }
+.side .panel .ph-find input[type="search"] {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12px;
+}
+.side .panel .ph-fold-btn {
+  height: 32px;
+  min-height: 32px;
+  padding-inline: 8px;
+}
+/* Shared navigation is now wrap-first, not a masked horizontal strip. Long
+   settings lists scroll vertically inside their own visible bounded region. */
+.side .panel:not([data-panel="chat"]) > .ph-tools {
+  padding: 6px 10px 8px !important;
+  gap: 6px !important;
+}
+.side .panel:not([data-panel="chat"]) .ph-tools :is(.ph-chips,.ph-scroll-nav):not(.aud-seg) {
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 2px !important;
+  max-height: 104px;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+.side .panel:not([data-panel="chat"]) .ph-tools :is(.ph-chips,.ph-scroll-nav):not(.aud-seg)::-webkit-scrollbar { display: block; width: 5px; }
+.side .panel:not([data-panel="chat"]) .ph-tools :is(.ph-chip,.ph-scroll-nav:not(.aud-seg) > button:not([hidden])) {
+  flex: 0 1 auto !important;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 30px !important;
+  height: auto !important;
+  padding: 5px 8px !important;
+  white-space: normal !important;
+  line-height: 1.2 !important;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.side .panel:not([data-panel="chat"]) .ph-tools .ph-chip:focus-visible,
+.side .panel:not([data-panel="chat"]) .ph-tools .ph-scroll-nav > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.side .panel .ph-tools :is(.ph-chips,.ph-scroll-nav)[hidden] { display: none !important; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) > .ph-tools {
+  container: aud-tools / inline-size;
+  padding: 6px 10px 8px !important;
+  gap: 6px !important;
+}
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg {
+  display: grid !important;
+  grid-template-columns: repeat(6,minmax(0,1fr)) !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  width: 100% !important;
+}
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button {
+  grid-column: span 2;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 3px !important;
+  font-size: 11.5px !important;
+}
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button:nth-last-child(-n+2) { grid-column: span 3; }
+@container aud-tools (min-width: 346px) {
+  .side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg { grid-template-columns: repeat(5,minmax(0,1fr)) !important; }
+  .side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button { grid-column: span 1; }
+  .side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button:nth-last-child(-n+2) { grid-column: span 1; }
+}
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.side .panel:is([data-panel="show"],[data-panel="polls"]) > .panel-body {
+  padding: 10px 10px 14px;
+  gap: 9px;
+  min-width: 0;
+}
+.side .panel[data-panel="show"] .watch-sec { gap: 9px; min-width: 0; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .psec > summary { padding: 10px; column-gap: 6px; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .psec > .psec-body { padding: 9px 10px 11px; gap: 9px; min-width: 0; }
+.side .panel[data-panel="show"] .aud-kpis {
+  gap: 0;
+  border: 1px solid var(--sp-line,var(--glass-border));
+  border-radius: 9px;
+  background: var(--sp-field,var(--fill));
+}
+.side .panel[data-panel="show"] .aud-kpi {
+  min-width: 0;
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+.side .panel[data-panel="show"] .aud-kpi + .aud-kpi { border-inline-start: 1px solid var(--sp-line,var(--glass-border)); }
+.side .panel[data-panel="show"] .aud-kpi-lbl { font-size: 10px; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.side .panel[data-panel="show"] .aud-kpi-val { font-size: 15px; overflow-wrap: anywhere; }
+.side .panel[data-panel="show"] .aud-quick-bar {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 5px;
+}
+.side .panel[data-panel="show"] .aud-qbtn {
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  height: auto;
+  padding: 5px 4px;
+  font-size: 11.5px;
+  white-space: normal;
+  text-align: center;
+}
+.side .panel[data-panel="show"] .aud-qbtn span { min-width: 0; overflow-wrap: anywhere; }
+.side .panel[data-panel="show"] .wp-linkrow {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding: 7px;
+  gap: 5px;
+}
+.side .panel[data-panel="show"] .wp-linkrow .wp-url {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  padding: 2px;
+}
+.side .panel[data-panel="show"] .wp-linkrow .icon-btn { width: 100%; min-width: 0; height: 32px; }
+.side .panel[data-panel="show"] .wp-handle-row {
+  display: grid;
+  grid-template-columns: minmax(0,auto) minmax(0,1fr) auto;
+  align-items: center;
+}
+.side .panel[data-panel="show"] .wp-handle-row .wp-host {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline-start: 6px;
+  font-size: 11px;
+}
+.side .panel[data-panel="show"] .wp-handle-row input { min-width: 0; width: 100%; }
+.side .panel[data-panel="show"] .wp-handle-row .btn { padding-inline: 7px; }
+.side .panel[data-panel="show"] .wp-handle-note,
+.side .panel[data-panel="show"] #wpHandleNote { overflow-wrap: anywhere; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) :is(.fld,.row2,.row,.wp-rew-row,.pay-card,.pay-prov,.pay-prov-meta,.poll-choices,.poll-live,.poll-history,.sched-list,.showcase-list,.tip-list,.sc-list) { min-width: 0; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) :is(.fld > span,.toggle-row > span,.pay-card small,.pay-prov-meta small,.hint) { overflow-wrap: anywhere; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .row2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .row:not(.nowrap) { flex-wrap: wrap; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) .row.nowrap { flex-wrap: wrap; }
+.side .panel[data-panel="show"] .wp-rew-add { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 6px; }
+.side .panel[data-panel="show"] .wp-rew-add .wp-rew-cost { width: 100%; }
+.side .panel[data-panel="show"] .wp-rew-add .wp-rew-ic { width: 100%; }
+.side .panel[data-panel="show"] .pay-card { grid-template-columns: auto minmax(0,1fr); }
+.side .panel[data-panel="show"] .pay-card-acts { grid-column: 1 / -1; flex-wrap: wrap; }
+.side .panel[data-panel="polls"] .poll-presets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.side .panel[data-panel="polls"] .poll-launch-row { flex-wrap: wrap; }
+.side .panel:is([data-panel="show"],[data-panel="polls"]) :is(button,input,select,textarea,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .side .panel .ph-find, .side .panel .ph-fold-btn { min-height: 44px; }
+  .side .panel:is([data-panel="show"],[data-panel="polls"]) .ph-tools .aud-seg > button { min-height: 44px !important; }
+  .side .panel[data-panel="show"] .aud-qbtn, .side .panel[data-panel="show"] .wp-linkrow .icon-btn { min-height: 44px; }
+}

@@ -308,6 +308,37 @@ function addFinder(p, secs) {
   if (!isChat && showFind) $('.panel-body', p)?.append(empty);
 
   const input = $('input', find);
+  // The tablists wrap in the compact rail; keyboard users can move between
+  // tabs without horizontal scrolling, including Audience's separate Polls panel.
+  if (navRow?.matches('.aud-seg, .look-seg')) {
+    navRow.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+      const tabs = $$('button[role="tab"]:not([hidden]):not(:disabled)', navRow);
+      const at = tabs.indexOf(e.target);
+      if (at < 0 || !tabs.length) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+        : (at + (['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1) + tabs.length) % tabs.length;
+      const target = tabs[next], attr = navRow.classList.contains('aud-seg') ? 'data-aud' : 'data-look';
+      const value = target.getAttribute(attr);
+      target.click();
+      requestAnimationFrame(() => {
+        const active = $$('button[' + attr + ']').find((b) => b.getAttribute(attr) === value &&
+          b.closest('.panel') && !b.closest('.panel').hidden && b.getClientRects().length);
+        (active || target).focus();
+      });
+    });
+    if (navRow.classList.contains('aud-seg')) {
+      navRow.addEventListener('click', (e) => {
+        if (!e.target.closest('button[data-aud]')) return;
+        // A different audience section must not inherit a stale cross-group filter.
+        for (const panel of $$('.panel[data-panel="show"], .panel[data-panel="polls"]')) {
+          const search = $('.ph-find input', panel);
+          if (search?.value) { search.value = ''; search.dispatchEvent(new Event('input')); }
+        }
+      }, true);
+    }
+  }
   if (isChat && !$('#chatSearchToggle', head)) {
     const sBtn = document.createElement('button');
     sBtn.type = 'button';
