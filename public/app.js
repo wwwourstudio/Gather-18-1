@@ -6359,6 +6359,7 @@ function setPhase(p) {
   $('#statusText').textContent = { offline: 'Offline', connecting: 'Connecting…', online: '', reconnecting: 'Reconnecting…' }[p];
   pill.hidden = p === 'online';
   renderAll();
+  syncCompactDeckForPanel(S.tab);
 }
 function renderAll() {
   renderScorePanel(); renderBountyPanel(); renderBrandKit(); renderHeader(); renderStageUI(); renderCrew(); renderDock(); renderPanels(); renderFeedUI(); renderChatOpts(); renderGuestBrief(); renderLayoutsPanel(); renderAIPanel(); renderTips(); renderBrandPanel(); renderStreamPanel(); renderGuestView(); syncTwitch(); syncCaptions(); renderDeck(); renderRundown(); renderWhisper(); renderCrewLog(); renderSchedule(); renderPresetsUI(); renderAds(); renderProducerUI(); renderGreenRoom(); renderLive(); renderWatchSec();
@@ -6887,7 +6888,7 @@ $('#panelToggle').onclick = () => {
   const closed = document.body.classList.toggle('panel-closed');
   $('#panelToggle').setAttribute('aria-expanded', !closed);
   $('#panelToggle').dataset.tip = closed ? 'Show the panel' : 'Hide the panel';
-  if (closed) $$('.rail-btn').forEach((x) => { x.classList.remove('on'); x.removeAttribute('aria-current'); }); else setTab(S.tab);
+  if (closed) { $$('.rail-btn').forEach((x) => { x.classList.remove('on'); x.removeAttribute('aria-current'); }); syncCompactDeckForPanel(S.tab); } else setTab(S.tab);
 };
 $$('.look-seg [data-look]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.look)));
 $('#helpTop').onclick = () => openDlg('helpDlg');
@@ -7875,7 +7876,7 @@ let compactDeckPrior = null;
 let compactDeckManual = false;
 const compactDeckPhone = matchMedia('(max-width: 900px)');
 function syncCompactDeckForPanel(rail) {
-  const focus = !!S.studio && compactDeckPhone.matches && !editor.on && (rail === 'look' || rail === 'controller');
+  const focus = !!S.studio && compactDeckPhone.matches && !editor.on && !document.body.classList.contains('panel-closed') && ['chat','look','show','gaming','shop','highlights','analytics','ai','controller'].includes(rail);
   if (focus && compactDeckPrior === null) {
     compactDeckPrior = document.body.classList.contains('deck-closed');
     compactDeckManual = false;
@@ -9891,6 +9892,9 @@ $('#brandKit')?.addEventListener('click', (e) => {
 // ---------------------------------------------------------------- side panels: shared headers, finder, smooth sections, new tools
 initPanels({
   isHost: () => canProduce(), toast, setStage, brandImage, playMusicFile: (f) => playBgMusicFile(f),
+  openTab: (t) => { if (canProduce()) setTab(t); },
+  openShowSetup: () => { if (isHost()) openWizard('now'); else toast('Only the host can prepare a show.', { err: true }); },
+  openRundown: () => { if (canProduce()) { setDeck('rundown'); openDeck(); } },
   designer: (t) => {
     if (!canProduce()) return toast('Only the host or producer can use the AI designer.', { err: true });
     const target = t === 'thumb' ? 'cover' : t;

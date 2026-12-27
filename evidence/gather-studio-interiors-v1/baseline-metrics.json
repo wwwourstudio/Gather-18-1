@@ -1,0 +1,3398 @@
+[
+  {
+    "width": 390,
+    "role": "host",
+    "id": "chat",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 167,
+    "bodyHeight": 167,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 65,
+    "all": 52,
+    "rendered": 9,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "layouts",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1047,
+    "bodyHeight": 236,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 111,
+    "rendered": 30,
+    "disabled": 0,
+    "controlIds": [
+      "aiRecapBtn",
+      "archivedToggle",
+      "autoPruneChk",
+      "cloudAuthBtn",
+      "cloudClipsAutoSync",
+      "cloudClipsConnectBtn",
+      "cloudClipsSyncAllBtn",
+      "cloudSignOutBtn",
+      "editToggle",
+      "layoutDesc",
+      "layoutName",
+      "layoutParticipants",
+      "libFile",
+      "libPick",
+      "libUrl",
+      "libUrlAdd",
+      "libUrlName",
+      "omniVidBtn",
+      "omniVidPrompt",
+      "omniVidUseBtn",
+      "opfsRecoverDiscard",
+      "opfsRecoverDl",
+      "resetScene",
+      "restoreAllArchived",
+      "safeGuidesBtn",
+      "saveLayout",
+      "sceneMedia",
+      "wgpuEnable",
+      "wgpuLutSel",
+      "wgpuSharpen",
+      "wgpuTonemap"
+    ],
+    "visibleSection": [
+      {
+        "id": "add",
+        "title": "Add layer to stage",
+        "open": true
+      },
+      {
+        "id": "layers",
+        "title": "Layers & inspector",
+        "open": false
+      },
+      {
+        "id": "templates",
+        "title": "Scene templates",
+        "open": false
+      },
+      {
+        "id": "ai-suggest",
+        "title": "Layout suggestions",
+        "open": false
+      },
+      {
+        "id": "stage-render",
+        "title": "Colour grade & video",
+        "open": false
+      },
+      {
+        "id": "save",
+        "title": "Save scene",
+        "open": false
+      },
+      {
+        "id": "library",
+        "title": "Media library",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "add",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 512
+      },
+      {
+        "id": "layers",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "templates",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ai-suggest",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage-render",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "save",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "library",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "brand",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 938,
+    "bodyHeight": 169,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 106,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "bgAngle",
+      "bgC1",
+      "bgC2",
+      "bgCustomOn",
+      "bgDim",
+      "bgImgAiBtn",
+      "bgImgClear",
+      "bgImgFile",
+      "bgImgPick",
+      "brandKitAi",
+      "brandUrlGo",
+      "brandUrlIn",
+      "btLogoBtn",
+      "btLogoFile",
+      "colorPick",
+      "cwAccentHex",
+      "cwCopyHex",
+      "exportBrandBtn",
+      "fontSel",
+      "importBrandBtn",
+      "importBrandFile",
+      "logoAiBtnLook",
+      "logoClear",
+      "logoCropBtn",
+      "logoFile",
+      "logoPick",
+      "logoSize",
+      "namesChk",
+      "panelColor",
+      "pcHex",
+      "pcOpacity",
+      "resetBrandBtn",
+      "saveMyTheme",
+      "titleInput"
+    ],
+    "visibleSection": [
+      {
+        "id": "brand-kit",
+        "title": "Brand kit",
+        "open": true
+      },
+      {
+        "id": "brand-themes",
+        "title": "Themes & logo palette",
+        "open": false
+      },
+      {
+        "id": "colour",
+        "title": "Stage palette & colour",
+        "open": false
+      },
+      {
+        "id": "bg",
+        "title": "Stage background",
+        "open": false
+      },
+      {
+        "id": "logo",
+        "title": "Brand logo",
+        "open": false
+      },
+      {
+        "id": "text",
+        "title": "Typography & name tags",
+        "open": false
+      },
+      {
+        "id": "banners",
+        "title": "Show title",
+        "open": false
+      },
+      {
+        "id": "panels",
+        "title": "Panels & cards",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "brandKitSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 446
+      },
+      {
+        "id": "brandThemes",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 59
+      },
+      {
+        "id": "colour",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "bg",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "logo",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "text",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "banners",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "panels",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "scene-ai",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 835,
+    "bodyHeight": 239,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 24,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "saiEnabled",
+      "saiRuleShareEnd",
+      "saiRuleShareStart",
+      "saiRuleSolo",
+      "saiRuleThreePlus",
+      "saiRuleTwo",
+      "saiTargetShareStart",
+      "saiTargetSolo",
+      "saiTargetThreePlus",
+      "saiTargetTwo",
+      "saiUndoBtn"
+    ],
+    "visibleSection": [
+      {
+        "id": "scene-ai-rules",
+        "title": "Automatic scene rules",
+        "open": true
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "scene-ai-rules",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 745
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "overlays",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 767,
+    "bodyHeight": 201,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 129,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "adEvery",
+      "adFile",
+      "adPick",
+      "adsSwitch",
+      "animExitSel",
+      "animPreview",
+      "animSel",
+      "animSpeedSel",
+      "bannerHide",
+      "bannerSave",
+      "bannerShow",
+      "bannerSub",
+      "bannerText",
+      "cdAiC1",
+      "cdAiC2",
+      "cdAiExportBtn",
+      "cdAiGenBtn",
+      "cdAiPrompt",
+      "cdAiSpeed",
+      "cdAutoLive",
+      "cdChat",
+      "cdChime",
+      "cdDim",
+      "cdMins",
+      "cdProgress",
+      "cdSecs",
+      "cdStartBtn",
+      "cdStopBtn",
+      "cdSub",
+      "cdTitle",
+      "cdVidClear",
+      "cdVidFile",
+      "cdVidMute",
+      "cdVidPick",
+      "emoteAdd",
+      "emoteAiBtn",
+      "emoteFile",
+      "emoteName",
+      "ovOpacity",
+      "ovVisibleChk",
+      "overlayAiBtnLook",
+      "overlayClear",
+      "overlayFile",
+      "overlayPick",
+      "packResetBtn",
+      "spAddBtn",
+      "spBrand",
+      "spCode",
+      "spExportRep",
+      "spHeadline",
+      "spScript",
+      "spUrl",
+      "tickerHide",
+      "tickerShow",
+      "tickerText"
+    ],
+    "visibleSection": [
+      {
+        "id": "overlay-packs",
+        "title": "Pre-made overlay packs",
+        "open": true
+      },
+      {
+        "id": "countdown",
+        "title": "Countdown & break screens",
+        "open": false
+      },
+      {
+        "id": "stage-overlay",
+        "title": "Stage overlay artwork",
+        "open": false
+      },
+      {
+        "id": "stage",
+        "title": "Banners & ticker",
+        "open": false
+      },
+      {
+        "id": "ads",
+        "title": "Sponsors & ads",
+        "open": false
+      },
+      {
+        "id": "emotes",
+        "title": "Custom emotes",
+        "open": false
+      },
+      {
+        "id": "sponsor-slots",
+        "title": "Sponsor slots & report",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "overlayPacksSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 344
+      },
+      {
+        "id": "countdownSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage-overlay",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ads",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "emoteSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      },
+      {
+        "id": "sponsorSlotsSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "music",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1034,
+    "bodyHeight": 201,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 144,
+    "rendered": 22,
+    "disabled": 0,
+    "controlIds": [
+      "acDeleteBtn",
+      "acEditCat",
+      "acEditClose",
+      "acEditDone",
+      "acEditName",
+      "acEmptyClearSearch",
+      "acEmptyUpload",
+      "acFileInput",
+      "acMoveNext",
+      "acMovePrev",
+      "acRestoreBtn",
+      "acSearch",
+      "acSearchClear",
+      "acStopAll",
+      "acUploadBtn",
+      "acVol",
+      "aiMusicBtn",
+      "aiMusicDur",
+      "aiMusicPrompt",
+      "aiMusicUseBtn",
+      "aiSongBpm",
+      "aiSongDl",
+      "aiSongDur",
+      "aiSongEnergy",
+      "aiSongGen",
+      "aiSongIdea",
+      "aiSongKey",
+      "aiSongPrompt",
+      "asApplyEdit",
+      "asExportEdit",
+      "asFadeIn",
+      "asFadeOut",
+      "asHigh",
+      "asLofi",
+      "asLow",
+      "asMid",
+      "asPreviewEdit",
+      "asRate",
+      "asResetEdit",
+      "asSfxAdd",
+      "asSfxPrompt",
+      "asSfxSaveClip",
+      "asSfxVol",
+      "asSpace",
+      "asTrimE",
+      "asTrimS",
+      "asVoDuck",
+      "asVoPitch",
+      "asVoPlay",
+      "asVoPreview",
+      "asVoRate",
+      "asVoStop",
+      "asVoStyle",
+      "asVoText",
+      "asVoVoice",
+      "musicClear",
+      "musicDuckSettings",
+      "musicFile",
+      "musicLoop",
+      "musicPick",
+      "musicPlay",
+      "musicSeek",
+      "musicVol"
+    ],
+    "visibleSection": [
+      {
+        "id": "music",
+        "title": "Background music",
+        "open": true
+      },
+      {
+        "id": "ai-music",
+        "title": "Dojo AI Music Generator",
+        "open": false
+      },
+      {
+        "id": "audio-clips",
+        "title": "Audio Clips",
+        "open": false
+      },
+      {
+        "id": "ai-song",
+        "title": "AI Song & Beat Maker",
+        "open": false
+      },
+      {
+        "id": "audio-editor",
+        "title": "Audio editor & FX",
+        "open": false
+      },
+      {
+        "id": "sfx-board",
+        "title": "AI Soundboard & SFX",
+        "open": false
+      },
+      {
+        "id": "ai-voiceover",
+        "title": "AI Intro & Voiceover",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "musicSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 487
+      },
+      {
+        "id": "ai-music",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "audioClipsSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-song",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "audio-editor",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "sfx-board",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-voiceover",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "highlights",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 811,
+    "bodyHeight": 41,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 27,
+    "rendered": 25,
+    "disabled": 9,
+    "controlIds": [
+      "hlAddAllBtn",
+      "hlBatchExportBtn",
+      "hlCapture30Btn",
+      "hlClearSeqBtn",
+      "hlExportCancelBtn",
+      "hlExportJsonBtn",
+      "hlExportVideoBtn",
+      "hlImportBtn",
+      "hlImportFile",
+      "hlLoopBtn",
+      "hlMuteBtn",
+      "hlNextBtn",
+      "hlOverlayBtn",
+      "hlOverlayLoopChk",
+      "hlOverlayModeSel",
+      "hlPlayBtn",
+      "hlPrevBtn",
+      "hlShowTitlesChk",
+      "hlTransitionSel"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "analytics",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 793,
+    "bodyHeight": 162,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 6,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "anPanelReportBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "gaming",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 2685,
+    "bodyHeight": 20,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 103,
+    "rendered": 28,
+    "disabled": 0,
+    "controlIds": [
+      "btyAccent",
+      "btyAdd",
+      "btyAuto",
+      "btyClearDone",
+      "btyGoal",
+      "btyMax",
+      "btyMin",
+      "btyProg",
+      "btyReward",
+      "btyText",
+      "btyTitle",
+      "btyWho",
+      "btyWhoOn",
+      "gmCardCancel",
+      "gmCardGo",
+      "gmCardSelect",
+      "gmDuckGame",
+      "gmGameFirst",
+      "gmGameMode",
+      "gmGameTitle",
+      "gmHudOn",
+      "gmScoreManualOverride",
+      "gmScoreScanNow",
+      "gmScoreVisionOn",
+      "gmSourceStop",
+      "gmSquad",
+      "gmStatsReset",
+      "gmTimerReset",
+      "gmTimerSplit",
+      "gmTimerToggle",
+      "queueClear",
+      "queueNext",
+      "scoreAdd",
+      "scoreMap",
+      "scoreName-a",
+      "scoreName-b",
+      "scoreRound",
+      "soGame",
+      "soGo",
+      "soName",
+      "soRaid",
+      "soStop",
+      "soUrl",
+      "wpLobby",
+      "wpLobbyCode",
+      "wpQueue",
+      "wpRig"
+    ],
+    "visibleSection": [
+      {
+        "id": "gaming-source",
+        "title": "Add your game",
+        "open": true
+      },
+      {
+        "id": "gaming-perf",
+        "title": "Performance",
+        "open": false
+      },
+      {
+        "id": "gaming-score",
+        "title": "Scoreboard",
+        "open": false
+      },
+      {
+        "id": "gaming-hud",
+        "title": "Match timer & counters",
+        "open": false
+      },
+      {
+        "id": "gaming-queue",
+        "title": "Challenge queue",
+        "open": false
+      },
+      {
+        "id": "gaming-audio",
+        "title": "Game & mic audio",
+        "open": false
+      },
+      {
+        "id": "gaming-quick",
+        "title": "Quick stream actions",
+        "open": false
+      },
+      {
+        "id": "gaming-lobby",
+        "title": "Lobby & rig",
+        "open": false
+      },
+      {
+        "id": "gaming-bounties",
+        "title": "Bounties",
+        "open": false
+      },
+      {
+        "id": "gaming-shoutout",
+        "title": "Shoutout & raid",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "gmSourceSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 174
+      },
+      {
+        "id": "gaming-perf",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-score",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-hud",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-queue",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-audio",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-quick",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-lobby",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-bounties",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      },
+      {
+        "id": "gaming-shoutout",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 262
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "show",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 555,
+    "bodyHeight": 75,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 126,
+    "rendered": 18,
+    "disabled": 0,
+    "controlIds": [
+      "audQuickClearFeat",
+      "audQuickCopy",
+      "audQuickHype",
+      "audQuickQr",
+      "audQuickWelcome",
+      "autoClipsSw",
+      "autoGridChk",
+      "autoShortsBtn",
+      "autoStage",
+      "capLang",
+      "capSize",
+      "capSwitch",
+      "goalTestConfetti",
+      "hsMin",
+      "hsOn",
+      "hsSec",
+      "markMomentBtn",
+      "overlaySwitch",
+      "schedAddBtn",
+      "schedAt",
+      "schedMins",
+      "schedTitle",
+      "studioMuteChk",
+      "studioMuteSec",
+      "wpAbout",
+      "wpBadge",
+      "wpBounties",
+      "wpCap",
+      "wpCard",
+      "wpCardGo",
+      "wpCardRefresh",
+      "wpChat",
+      "wpCopy",
+      "wpDirect",
+      "wpGoalLabel",
+      "wpGoalTarget",
+      "wpHandle",
+      "wpHandleSave",
+      "wpHashtags",
+      "wpLinks",
+      "wpMin",
+      "wpNextDesc",
+      "wpNextSave",
+      "wpNextTitle",
+      "wpNextWhen",
+      "wpNoticeAdd",
+      "wpNoticeBody",
+      "wpNoticeCta",
+      "wpNoticeHead",
+      "wpNoticeImgBtn",
+      "wpNoticeImgClear",
+      "wpNoticeImgFile",
+      "wpNoticeKind",
+      "wpNoticeUrl",
+      "wpOpen",
+      "wpPin",
+      "wpReacts",
+      "wpRewAdd",
+      "wpRewCost",
+      "wpRewIcon",
+      "wpRewLabel",
+      "wpRewardsSwitch",
+      "wpSpotBullets",
+      "wpSpotHead",
+      "wpSpotLinks",
+      "wpSpotSave",
+      "wpStreamType",
+      "wpSupers",
+      "wpVoice",
+      "wsExportBtn"
+    ],
+    "visibleSection": [
+      {
+        "id": "aud-hub",
+        "title": "Audience command",
+        "open": true
+      },
+      {
+        "id": "watch",
+        "title": "Your watch page",
+        "open": false
+      },
+      {
+        "id": "schedule",
+        "title": "Show schedule & replay library",
+        "open": false
+      },
+      {
+        "id": "showcase",
+        "title": "Watch party hub & notices",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "audCmdHub",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 219
+      },
+      {
+        "id": "watch",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "schedule",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      },
+      {
+        "id": "showcase",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "shop",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1291,
+    "bodyHeight": 28,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 127,
+    "rendered": 33,
+    "disabled": 1,
+    "controlIds": [
+      "auButtons",
+      "auBuyNow",
+      "auBuyPct",
+      "auCancel",
+      "auCap",
+      "auClear",
+      "auEnd",
+      "auFlashCode",
+      "auFlashMins",
+      "auFlashPrice",
+      "auFormat",
+      "auGo",
+      "auInc",
+      "auItem",
+      "auReserve",
+      "auSec",
+      "auSoft",
+      "auStart",
+      "auTitle",
+      "clearDropTimer",
+      "drClear",
+      "drClose",
+      "drGo",
+      "drIn",
+      "drItem",
+      "drPer",
+      "drPrice",
+      "drRelease",
+      "drStock",
+      "drTitle",
+      "gbCancel",
+      "gbClear",
+      "gbClose",
+      "gbGo",
+      "gbItem",
+      "gbMin",
+      "gbMins",
+      "gbP1",
+      "gbP2",
+      "gbP3",
+      "gbQ2",
+      "gbQ3",
+      "gbTitle",
+      "gwCancel",
+      "gwClear",
+      "gwDraw",
+      "gwGo",
+      "gwPrize",
+      "gwSec",
+      "ordCsv",
+      "ordRefresh",
+      "pgActual",
+      "pgClear",
+      "pgClose",
+      "pgGo",
+      "pgItem",
+      "pgPct",
+      "pgSecs",
+      "pgTitle",
+      "salesCsv",
+      "salesRefresh",
+      "shop3dCam",
+      "shop3dExploded",
+      "shop3dFinish",
+      "shop3dSpin",
+      "shopAdd",
+      "shopAnalyticsBtn",
+      "shopBundleLabel",
+      "shopBundleOn",
+      "shopBundlePct",
+      "shopBundleQty",
+      "shopCouponAdd",
+      "shopCouponCode",
+      "shopCouponMin",
+      "shopCouponPct",
+      "shopDomain",
+      "shopImg",
+      "shopLoad",
+      "shopModel3d",
+      "shopPrice",
+      "shopShowcase3d",
+      "shopStock",
+      "shopTitle",
+      "shopToken",
+      "shopUrl",
+      "ssRefresh",
+      "startDrop15"
+    ],
+    "visibleSection": [
+      {
+        "id": "shop-sales",
+        "title": "Sales this show",
+        "open": true
+      },
+      {
+        "id": "shop-orders",
+        "title": "Orders",
+        "open": false
+      },
+      {
+        "id": "shop-items",
+        "title": "Live catalogue",
+        "open": false
+      },
+      {
+        "id": "shop-promos",
+        "title": "Coupons & bundle deals",
+        "open": false
+      },
+      {
+        "id": "shop-auction",
+        "title": "Live auction",
+        "open": false
+      },
+      {
+        "id": "shop-giveaway",
+        "title": "Giveaway",
+        "open": false
+      },
+      {
+        "id": "shop-groupbuy",
+        "title": "Group buy",
+        "open": false
+      },
+      {
+        "id": "shop-drop",
+        "title": "Drop",
+        "open": false
+      },
+      {
+        "id": "shop-pricegame",
+        "title": "Price is live",
+        "open": false
+      },
+      {
+        "id": "shop-shopify",
+        "title": "Connect Shopify",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "shop-sales",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 330
+      },
+      {
+        "id": "shop-orders",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-items",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-promos",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-auction",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-giveaway",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-groupbuy",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-drop",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-pricegame",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-shopify",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "ai",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1130,
+    "bodyHeight": 28,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 58,
+    "all": 110,
+    "rendered": 40,
+    "disabled": 0,
+    "controlIds": [
+      "aiDirJump",
+      "aiKey",
+      "aiModel",
+      "aiName",
+      "aiSetupBtn",
+      "aiSetupDone",
+      "aiStrictMod",
+      "aiVoiceName",
+      "aiVoiceTest",
+      "aiWake",
+      "dirAiCues",
+      "dirCheckBtn",
+      "docFileInput",
+      "docRefreshBtn",
+      "docUploadBtn",
+      "gemLiveBtn",
+      "gemLiveLang",
+      "gemLiveStageCap",
+      "gemLiveVideo",
+      "gemVisionSnapBtn",
+      "openMagicClipsBtn",
+      "researchBtn",
+      "researchPinBtn",
+      "researchPrompt",
+      "samNotes",
+      "sceneBuildBtn",
+      "sceneBuildPrompt",
+      "semSearchBtn",
+      "semSearchIn",
+      "shAddAllBtn",
+      "shAgentSens",
+      "shAgentToggle",
+      "shAutoSaveLib",
+      "shCaptureBtn",
+      "shEvalNowBtn",
+      "shOpenPlaylistBtn",
+      "srtCopyBtn",
+      "srtDownloadBtn",
+      "srtIncAi",
+      "srtIncCap",
+      "srtIncChat",
+      "srtIncSpk",
+      "srtSyncOrigin",
+      "trigActionType",
+      "trigAddBtn",
+      "trigBannerText",
+      "trigPhrase",
+      "trigTargetSel"
+    ],
+    "visibleSection": [
+      {
+        "id": "ai-quick",
+        "title": "Quick actions",
+        "open": true
+      },
+      {
+        "id": "ai-director",
+        "title": "Local Scene Director",
+        "open": false
+      },
+      {
+        "id": "ai-scene-builder",
+        "title": "Local Scene Builder",
+        "open": false
+      },
+      {
+        "id": "ai-tier",
+        "title": "Dojo Mode & Safety",
+        "open": false
+      },
+      {
+        "id": "ai-pre",
+        "title": "Pre-Show: Docs & Deep Research",
+        "open": false
+      },
+      {
+        "id": "ai-voice",
+        "title": "Producer settings & voice",
+        "open": false
+      },
+      {
+        "id": "gemini-live",
+        "title": "Dojo Live Co-Host",
+        "open": false
+      },
+      {
+        "id": "ai-chat-opts",
+        "title": "Co-host behaviour",
+        "open": false
+      },
+      {
+        "id": "ai-advanced",
+        "title": "Dojo AI connection",
+        "open": false
+      },
+      {
+        "id": "smart-highlights",
+        "title": "Smart Highlights",
+        "open": false
+      },
+      {
+        "id": "transcript-export",
+        "title": "Transcript & Captions (SRT)",
+        "open": false
+      },
+      {
+        "id": "ai-post",
+        "title": "Post-Show: Semantic Search",
+        "open": false
+      },
+      {
+        "id": "ai-triggers",
+        "title": "AI Trigger Library",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "aiQuick",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 2
+      },
+      {
+        "id": "aiDirectorSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "aiSceneBuilderSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-tier",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-pre",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-voice",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "gemini-live",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-chat-opts",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-advanced",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "smart-highlights",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "transcript-export",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-post",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-triggers",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "host",
+    "id": "controller",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 728,
+    "bodyHeight": 200,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 56,
+    "rendered": 32,
+    "disabled": 1,
+    "controlIds": [
+      "ctrlAiApply",
+      "ctrlBannerHide",
+      "ctrlBannerInput",
+      "ctrlBannerShow",
+      "ctrlGmCall",
+      "ctrlGmClip",
+      "ctrlGmLock",
+      "ctrlGmPass",
+      "ctrlPopBack",
+      "ctrlPopFloat",
+      "ctrlPopPip",
+      "ctrlPopTab",
+      "ctrlSuperAir",
+      "ctrlSuperDismiss",
+      "ctrlTickNext",
+      "ctrlTickPause",
+      "ctrlTickPrev",
+      "ctrlTickStage",
+      "dirCloseup",
+      "dirReset",
+      "dirScore",
+      "dirSpeaker"
+    ],
+    "visibleSection": [
+      {
+        "id": "ctrl-remote",
+        "title": "Broadcast controls",
+        "open": true
+      },
+      {
+        "id": "ctrl-scenes",
+        "title": "Quick Scenes",
+        "open": false
+      },
+      {
+        "id": "ctrl-banner",
+        "title": "Quick Banner",
+        "open": false
+      },
+      {
+        "id": "ctrl-multicam",
+        "title": "Multi-Cam Switcher",
+        "open": false
+      },
+      {
+        "id": "ctrl-ai",
+        "title": "Local director & workflow",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "ctrl-remote",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 161
+      },
+      {
+        "id": "ctrl-scenes",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrl-banner",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrl-multicam",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrlAiDeck",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 390,
+    "role": "guest",
+    "id": "chat",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 153,
+    "bodyHeight": 28,
+    "bodyWidth": 390,
+    "bodyOverflow": 0,
+    "headerHeight": 65,
+    "all": 52,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "chat",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 464,
+    "bodyHeight": 464,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 52,
+    "rendered": 10,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "layouts",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 815,
+    "bodyHeight": 557,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 111,
+    "rendered": 30,
+    "disabled": 0,
+    "controlIds": [
+      "aiRecapBtn",
+      "archivedToggle",
+      "autoPruneChk",
+      "cloudAuthBtn",
+      "cloudClipsAutoSync",
+      "cloudClipsConnectBtn",
+      "cloudClipsSyncAllBtn",
+      "cloudSignOutBtn",
+      "editToggle",
+      "layoutDesc",
+      "layoutName",
+      "layoutParticipants",
+      "libFile",
+      "libPick",
+      "libUrl",
+      "libUrlAdd",
+      "libUrlName",
+      "omniVidBtn",
+      "omniVidPrompt",
+      "omniVidUseBtn",
+      "opfsRecoverDiscard",
+      "opfsRecoverDl",
+      "resetScene",
+      "restoreAllArchived",
+      "safeGuidesBtn",
+      "saveLayout",
+      "sceneMedia",
+      "wgpuEnable",
+      "wgpuLutSel",
+      "wgpuSharpen",
+      "wgpuTonemap"
+    ],
+    "visibleSection": [
+      {
+        "id": "add",
+        "title": "Add layer to stage",
+        "open": true
+      },
+      {
+        "id": "layers",
+        "title": "Layers & inspector",
+        "open": false
+      },
+      {
+        "id": "templates",
+        "title": "Scene templates",
+        "open": false
+      },
+      {
+        "id": "ai-suggest",
+        "title": "Layout suggestions",
+        "open": false
+      },
+      {
+        "id": "stage-render",
+        "title": "Colour grade & video",
+        "open": false
+      },
+      {
+        "id": "save",
+        "title": "Save scene",
+        "open": false
+      },
+      {
+        "id": "library",
+        "title": "Media library",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "add",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 262
+      },
+      {
+        "id": "layers",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "templates",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ai-suggest",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage-render",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "save",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "library",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "brand",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 740,
+    "bodyHeight": 593,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 106,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "bgAngle",
+      "bgC1",
+      "bgC2",
+      "bgCustomOn",
+      "bgDim",
+      "bgImgAiBtn",
+      "bgImgClear",
+      "bgImgFile",
+      "bgImgPick",
+      "brandKitAi",
+      "brandUrlGo",
+      "brandUrlIn",
+      "btLogoBtn",
+      "btLogoFile",
+      "colorPick",
+      "cwAccentHex",
+      "cwCopyHex",
+      "exportBrandBtn",
+      "fontSel",
+      "importBrandBtn",
+      "importBrandFile",
+      "logoAiBtnLook",
+      "logoClear",
+      "logoCropBtn",
+      "logoFile",
+      "logoPick",
+      "logoSize",
+      "namesChk",
+      "panelColor",
+      "pcHex",
+      "pcOpacity",
+      "resetBrandBtn",
+      "saveMyTheme",
+      "titleInput"
+    ],
+    "visibleSection": [
+      {
+        "id": "brand-kit",
+        "title": "Brand kit",
+        "open": true
+      },
+      {
+        "id": "brand-themes",
+        "title": "Themes & logo palette",
+        "open": false
+      },
+      {
+        "id": "colour",
+        "title": "Stage palette & colour",
+        "open": false
+      },
+      {
+        "id": "bg",
+        "title": "Stage background",
+        "open": false
+      },
+      {
+        "id": "logo",
+        "title": "Brand logo",
+        "open": false
+      },
+      {
+        "id": "text",
+        "title": "Typography & name tags",
+        "open": false
+      },
+      {
+        "id": "banners",
+        "title": "Show title",
+        "open": false
+      },
+      {
+        "id": "panels",
+        "title": "Panels & cards",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "brandKitSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 226
+      },
+      {
+        "id": "brandThemes",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 59
+      },
+      {
+        "id": "colour",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "bg",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "logo",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "text",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "banners",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "panels",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "scene-ai",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 818,
+    "bodyHeight": 631,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 24,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "saiEnabled",
+      "saiRuleShareEnd",
+      "saiRuleShareStart",
+      "saiRuleSolo",
+      "saiRuleThreePlus",
+      "saiRuleTwo",
+      "saiTargetShareStart",
+      "saiTargetSolo",
+      "saiTargetThreePlus",
+      "saiTargetTwo",
+      "saiUndoBtn"
+    ],
+    "visibleSection": [
+      {
+        "id": "scene-ai-rules",
+        "title": "Automatic scene rules",
+        "open": true
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "scene-ai-rules",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 706
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "overlays",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 784,
+    "bodyHeight": 593,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 129,
+    "rendered": 23,
+    "disabled": 0,
+    "controlIds": [
+      "adEvery",
+      "adFile",
+      "adPick",
+      "adsSwitch",
+      "animExitSel",
+      "animPreview",
+      "animSel",
+      "animSpeedSel",
+      "bannerHide",
+      "bannerSave",
+      "bannerShow",
+      "bannerSub",
+      "bannerText",
+      "cdAiC1",
+      "cdAiC2",
+      "cdAiExportBtn",
+      "cdAiGenBtn",
+      "cdAiPrompt",
+      "cdAiSpeed",
+      "cdAutoLive",
+      "cdChat",
+      "cdChime",
+      "cdDim",
+      "cdMins",
+      "cdProgress",
+      "cdSecs",
+      "cdStartBtn",
+      "cdStopBtn",
+      "cdSub",
+      "cdTitle",
+      "cdVidClear",
+      "cdVidFile",
+      "cdVidMute",
+      "cdVidPick",
+      "emoteAdd",
+      "emoteAiBtn",
+      "emoteFile",
+      "emoteName",
+      "ovOpacity",
+      "ovVisibleChk",
+      "overlayAiBtnLook",
+      "overlayClear",
+      "overlayFile",
+      "overlayPick",
+      "packResetBtn",
+      "spAddBtn",
+      "spBrand",
+      "spCode",
+      "spExportRep",
+      "spHeadline",
+      "spScript",
+      "spUrl",
+      "tickerHide",
+      "tickerShow",
+      "tickerText"
+    ],
+    "visibleSection": [
+      {
+        "id": "overlay-packs",
+        "title": "Pre-made overlay packs",
+        "open": true
+      },
+      {
+        "id": "countdown",
+        "title": "Countdown & break screens",
+        "open": false
+      },
+      {
+        "id": "stage-overlay",
+        "title": "Stage overlay artwork",
+        "open": false
+      },
+      {
+        "id": "stage",
+        "title": "Banners & ticker",
+        "open": false
+      },
+      {
+        "id": "ads",
+        "title": "Sponsors & ads",
+        "open": false
+      },
+      {
+        "id": "emotes",
+        "title": "Custom emotes",
+        "open": false
+      },
+      {
+        "id": "sponsor-slots",
+        "title": "Sponsor slots & report",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "overlayPacksSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 375
+      },
+      {
+        "id": "countdownSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage-overlay",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "stage",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ads",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "emoteSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      },
+      {
+        "id": "sponsorSlotsSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "music",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1004,
+    "bodyHeight": 593,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 144,
+    "rendered": 22,
+    "disabled": 0,
+    "controlIds": [
+      "acDeleteBtn",
+      "acEditCat",
+      "acEditClose",
+      "acEditDone",
+      "acEditName",
+      "acEmptyClearSearch",
+      "acEmptyUpload",
+      "acFileInput",
+      "acMoveNext",
+      "acMovePrev",
+      "acRestoreBtn",
+      "acSearch",
+      "acSearchClear",
+      "acStopAll",
+      "acUploadBtn",
+      "acVol",
+      "aiMusicBtn",
+      "aiMusicDur",
+      "aiMusicPrompt",
+      "aiMusicUseBtn",
+      "aiSongBpm",
+      "aiSongDl",
+      "aiSongDur",
+      "aiSongEnergy",
+      "aiSongGen",
+      "aiSongIdea",
+      "aiSongKey",
+      "aiSongPrompt",
+      "asApplyEdit",
+      "asExportEdit",
+      "asFadeIn",
+      "asFadeOut",
+      "asHigh",
+      "asLofi",
+      "asLow",
+      "asMid",
+      "asPreviewEdit",
+      "asRate",
+      "asResetEdit",
+      "asSfxAdd",
+      "asSfxPrompt",
+      "asSfxSaveClip",
+      "asSfxVol",
+      "asSpace",
+      "asTrimE",
+      "asTrimS",
+      "asVoDuck",
+      "asVoPitch",
+      "asVoPlay",
+      "asVoPreview",
+      "asVoRate",
+      "asVoStop",
+      "asVoStyle",
+      "asVoText",
+      "asVoVoice",
+      "musicClear",
+      "musicDuckSettings",
+      "musicFile",
+      "musicLoop",
+      "musicPick",
+      "musicPlay",
+      "musicSeek",
+      "musicVol"
+    ],
+    "visibleSection": [
+      {
+        "id": "music",
+        "title": "Background music",
+        "open": true
+      },
+      {
+        "id": "ai-music",
+        "title": "Dojo AI Music Generator",
+        "open": false
+      },
+      {
+        "id": "audio-clips",
+        "title": "Audio Clips",
+        "open": false
+      },
+      {
+        "id": "ai-song",
+        "title": "AI Song & Beat Maker",
+        "open": false
+      },
+      {
+        "id": "audio-editor",
+        "title": "Audio editor & FX",
+        "open": false
+      },
+      {
+        "id": "sfx-board",
+        "title": "AI Soundboard & SFX",
+        "open": false
+      },
+      {
+        "id": "ai-voiceover",
+        "title": "AI Intro & Voiceover",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "musicSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 471
+      },
+      {
+        "id": "ai-music",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "audioClipsSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-song",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "audio-editor",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "sfx-board",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-voiceover",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "highlights",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 775,
+    "bodyHeight": 595,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 27,
+    "rendered": 25,
+    "disabled": 9,
+    "controlIds": [
+      "hlAddAllBtn",
+      "hlBatchExportBtn",
+      "hlCapture30Btn",
+      "hlClearSeqBtn",
+      "hlExportCancelBtn",
+      "hlExportJsonBtn",
+      "hlExportVideoBtn",
+      "hlImportBtn",
+      "hlImportFile",
+      "hlLoopBtn",
+      "hlMuteBtn",
+      "hlNextBtn",
+      "hlOverlayBtn",
+      "hlOverlayLoopChk",
+      "hlOverlayModeSel",
+      "hlPlayBtn",
+      "hlPrevBtn",
+      "hlShowTitlesChk",
+      "hlTransitionSel"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "analytics",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 716,
+    "bodyHeight": 716,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 6,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "anPanelReportBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "gaming",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 784,
+    "bodyHeight": 498,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 103,
+    "rendered": 28,
+    "disabled": 0,
+    "controlIds": [
+      "btyAccent",
+      "btyAdd",
+      "btyAuto",
+      "btyClearDone",
+      "btyGoal",
+      "btyMax",
+      "btyMin",
+      "btyProg",
+      "btyReward",
+      "btyText",
+      "btyTitle",
+      "btyWho",
+      "btyWhoOn",
+      "gmCardCancel",
+      "gmCardGo",
+      "gmCardSelect",
+      "gmDuckGame",
+      "gmGameFirst",
+      "gmGameMode",
+      "gmGameTitle",
+      "gmHudOn",
+      "gmScoreManualOverride",
+      "gmScoreScanNow",
+      "gmScoreVisionOn",
+      "gmSourceStop",
+      "gmSquad",
+      "gmStatsReset",
+      "gmTimerReset",
+      "gmTimerSplit",
+      "gmTimerToggle",
+      "queueClear",
+      "queueNext",
+      "scoreAdd",
+      "scoreMap",
+      "scoreName-a",
+      "scoreName-b",
+      "scoreRound",
+      "soGame",
+      "soGo",
+      "soName",
+      "soRaid",
+      "soStop",
+      "soUrl",
+      "wpLobby",
+      "wpLobbyCode",
+      "wpQueue",
+      "wpRig"
+    ],
+    "visibleSection": [
+      {
+        "id": "gaming-source",
+        "title": "Add your game",
+        "open": true
+      },
+      {
+        "id": "gaming-perf",
+        "title": "Performance",
+        "open": false
+      },
+      {
+        "id": "gaming-score",
+        "title": "Scoreboard",
+        "open": false
+      },
+      {
+        "id": "gaming-hud",
+        "title": "Match timer & counters",
+        "open": false
+      },
+      {
+        "id": "gaming-queue",
+        "title": "Challenge queue",
+        "open": false
+      },
+      {
+        "id": "gaming-audio",
+        "title": "Game & mic audio",
+        "open": false
+      },
+      {
+        "id": "gaming-quick",
+        "title": "Quick stream actions",
+        "open": false
+      },
+      {
+        "id": "gaming-lobby",
+        "title": "Lobby & rig",
+        "open": false
+      },
+      {
+        "id": "gaming-bounties",
+        "title": "Bounties",
+        "open": false
+      },
+      {
+        "id": "gaming-shoutout",
+        "title": "Shoutout & raid",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "gmSourceSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 174
+      },
+      {
+        "id": "gaming-perf",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-score",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-hud",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-queue",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-audio",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-quick",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-lobby",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-bounties",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      },
+      {
+        "id": "gaming-shoutout",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 52
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "show",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 593,
+    "bodyHeight": 593,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 126,
+    "rendered": 18,
+    "disabled": 0,
+    "controlIds": [
+      "audQuickClearFeat",
+      "audQuickCopy",
+      "audQuickHype",
+      "audQuickQr",
+      "audQuickWelcome",
+      "autoClipsSw",
+      "autoGridChk",
+      "autoShortsBtn",
+      "autoStage",
+      "capLang",
+      "capSize",
+      "capSwitch",
+      "goalTestConfetti",
+      "hsMin",
+      "hsOn",
+      "hsSec",
+      "markMomentBtn",
+      "overlaySwitch",
+      "schedAddBtn",
+      "schedAt",
+      "schedMins",
+      "schedTitle",
+      "studioMuteChk",
+      "studioMuteSec",
+      "wpAbout",
+      "wpBadge",
+      "wpBounties",
+      "wpCap",
+      "wpCard",
+      "wpCardGo",
+      "wpCardRefresh",
+      "wpChat",
+      "wpCopy",
+      "wpDirect",
+      "wpGoalLabel",
+      "wpGoalTarget",
+      "wpHandle",
+      "wpHandleSave",
+      "wpHashtags",
+      "wpLinks",
+      "wpMin",
+      "wpNextDesc",
+      "wpNextSave",
+      "wpNextTitle",
+      "wpNextWhen",
+      "wpNoticeAdd",
+      "wpNoticeBody",
+      "wpNoticeCta",
+      "wpNoticeHead",
+      "wpNoticeImgBtn",
+      "wpNoticeImgClear",
+      "wpNoticeImgFile",
+      "wpNoticeKind",
+      "wpNoticeUrl",
+      "wpOpen",
+      "wpPin",
+      "wpReacts",
+      "wpRewAdd",
+      "wpRewCost",
+      "wpRewIcon",
+      "wpRewLabel",
+      "wpRewardsSwitch",
+      "wpSpotBullets",
+      "wpSpotHead",
+      "wpSpotLinks",
+      "wpSpotSave",
+      "wpStreamType",
+      "wpSupers",
+      "wpVoice",
+      "wsExportBtn"
+    ],
+    "visibleSection": [
+      {
+        "id": "aud-hub",
+        "title": "Audience command",
+        "open": true
+      },
+      {
+        "id": "watch",
+        "title": "Your watch page",
+        "open": false
+      },
+      {
+        "id": "schedule",
+        "title": "Show schedule & replay library",
+        "open": false
+      },
+      {
+        "id": "showcase",
+        "title": "Watch party hub & notices",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "audCmdHub",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 219
+      },
+      {
+        "id": "watch",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "schedule",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      },
+      {
+        "id": "showcase",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 46
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "shop",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1248,
+    "bodyHeight": 559,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 127,
+    "rendered": 33,
+    "disabled": 1,
+    "controlIds": [
+      "auButtons",
+      "auBuyNow",
+      "auBuyPct",
+      "auCancel",
+      "auCap",
+      "auClear",
+      "auEnd",
+      "auFlashCode",
+      "auFlashMins",
+      "auFlashPrice",
+      "auFormat",
+      "auGo",
+      "auInc",
+      "auItem",
+      "auReserve",
+      "auSec",
+      "auSoft",
+      "auStart",
+      "auTitle",
+      "clearDropTimer",
+      "drClear",
+      "drClose",
+      "drGo",
+      "drIn",
+      "drItem",
+      "drPer",
+      "drPrice",
+      "drRelease",
+      "drStock",
+      "drTitle",
+      "gbCancel",
+      "gbClear",
+      "gbClose",
+      "gbGo",
+      "gbItem",
+      "gbMin",
+      "gbMins",
+      "gbP1",
+      "gbP2",
+      "gbP3",
+      "gbQ2",
+      "gbQ3",
+      "gbTitle",
+      "gwCancel",
+      "gwClear",
+      "gwDraw",
+      "gwGo",
+      "gwPrize",
+      "gwSec",
+      "ordCsv",
+      "ordRefresh",
+      "pgActual",
+      "pgClear",
+      "pgClose",
+      "pgGo",
+      "pgItem",
+      "pgPct",
+      "pgSecs",
+      "pgTitle",
+      "salesCsv",
+      "salesRefresh",
+      "shop3dCam",
+      "shop3dExploded",
+      "shop3dFinish",
+      "shop3dSpin",
+      "shopAdd",
+      "shopAnalyticsBtn",
+      "shopBundleLabel",
+      "shopBundleOn",
+      "shopBundlePct",
+      "shopBundleQty",
+      "shopCouponAdd",
+      "shopCouponCode",
+      "shopCouponMin",
+      "shopCouponPct",
+      "shopDomain",
+      "shopImg",
+      "shopLoad",
+      "shopModel3d",
+      "shopPrice",
+      "shopShowcase3d",
+      "shopStock",
+      "shopTitle",
+      "shopToken",
+      "shopUrl",
+      "ssRefresh",
+      "startDrop15"
+    ],
+    "visibleSection": [
+      {
+        "id": "shop-sales",
+        "title": "Sales this show",
+        "open": true
+      },
+      {
+        "id": "shop-orders",
+        "title": "Orders",
+        "open": false
+      },
+      {
+        "id": "shop-items",
+        "title": "Live catalogue",
+        "open": false
+      },
+      {
+        "id": "shop-promos",
+        "title": "Coupons & bundle deals",
+        "open": false
+      },
+      {
+        "id": "shop-auction",
+        "title": "Live auction",
+        "open": false
+      },
+      {
+        "id": "shop-giveaway",
+        "title": "Giveaway",
+        "open": false
+      },
+      {
+        "id": "shop-groupbuy",
+        "title": "Group buy",
+        "open": false
+      },
+      {
+        "id": "shop-drop",
+        "title": "Drop",
+        "open": false
+      },
+      {
+        "id": "shop-pricegame",
+        "title": "Price is live",
+        "open": false
+      },
+      {
+        "id": "shop-shopify",
+        "title": "Connect Shopify",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "shop-sales",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 315
+      },
+      {
+        "id": "shop-orders",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-items",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-promos",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-auction",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-giveaway",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-groupbuy",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-drop",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-pricegame",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "shop-shopify",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "ai",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 1152,
+    "bodyHeight": 557,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 58,
+    "all": 110,
+    "rendered": 40,
+    "disabled": 0,
+    "controlIds": [
+      "aiDirJump",
+      "aiKey",
+      "aiModel",
+      "aiName",
+      "aiSetupBtn",
+      "aiSetupDone",
+      "aiStrictMod",
+      "aiVoiceName",
+      "aiVoiceTest",
+      "aiWake",
+      "dirAiCues",
+      "dirCheckBtn",
+      "docFileInput",
+      "docRefreshBtn",
+      "docUploadBtn",
+      "gemLiveBtn",
+      "gemLiveLang",
+      "gemLiveStageCap",
+      "gemLiveVideo",
+      "gemVisionSnapBtn",
+      "openMagicClipsBtn",
+      "researchBtn",
+      "researchPinBtn",
+      "researchPrompt",
+      "samNotes",
+      "sceneBuildBtn",
+      "sceneBuildPrompt",
+      "semSearchBtn",
+      "semSearchIn",
+      "shAddAllBtn",
+      "shAgentSens",
+      "shAgentToggle",
+      "shAutoSaveLib",
+      "shCaptureBtn",
+      "shEvalNowBtn",
+      "shOpenPlaylistBtn",
+      "srtCopyBtn",
+      "srtDownloadBtn",
+      "srtIncAi",
+      "srtIncCap",
+      "srtIncChat",
+      "srtIncSpk",
+      "srtSyncOrigin",
+      "trigActionType",
+      "trigAddBtn",
+      "trigBannerText",
+      "trigPhrase",
+      "trigTargetSel"
+    ],
+    "visibleSection": [
+      {
+        "id": "ai-quick",
+        "title": "Quick actions",
+        "open": true
+      },
+      {
+        "id": "ai-director",
+        "title": "Local Scene Director",
+        "open": false
+      },
+      {
+        "id": "ai-scene-builder",
+        "title": "Local Scene Builder",
+        "open": false
+      },
+      {
+        "id": "ai-tier",
+        "title": "Dojo Mode & Safety",
+        "open": false
+      },
+      {
+        "id": "ai-pre",
+        "title": "Pre-Show: Docs & Deep Research",
+        "open": false
+      },
+      {
+        "id": "ai-voice",
+        "title": "Producer settings & voice",
+        "open": false
+      },
+      {
+        "id": "gemini-live",
+        "title": "Dojo Live Co-Host",
+        "open": false
+      },
+      {
+        "id": "ai-chat-opts",
+        "title": "Co-host behaviour",
+        "open": false
+      },
+      {
+        "id": "ai-advanced",
+        "title": "Dojo AI connection",
+        "open": false
+      },
+      {
+        "id": "smart-highlights",
+        "title": "Smart Highlights",
+        "open": false
+      },
+      {
+        "id": "transcript-export",
+        "title": "Transcript & Captions (SRT)",
+        "open": false
+      },
+      {
+        "id": "ai-post",
+        "title": "Post-Show: Semantic Search",
+        "open": false
+      },
+      {
+        "id": "ai-triggers",
+        "title": "AI Trigger Library",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "aiQuick",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 2
+      },
+      {
+        "id": "aiDirectorSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "aiSceneBuilderSec",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-tier",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-pre",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-voice",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "gemini-live",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-chat-opts",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-advanced",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "smart-highlights",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "transcript-export",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-post",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      },
+      {
+        "id": "ai-triggers",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 64
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "host",
+    "id": "controller",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 718,
+    "bodyHeight": 559,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 56,
+    "rendered": 32,
+    "disabled": 1,
+    "controlIds": [
+      "ctrlAiApply",
+      "ctrlBannerHide",
+      "ctrlBannerInput",
+      "ctrlBannerShow",
+      "ctrlGmCall",
+      "ctrlGmClip",
+      "ctrlGmLock",
+      "ctrlGmPass",
+      "ctrlPopBack",
+      "ctrlPopFloat",
+      "ctrlPopPip",
+      "ctrlPopTab",
+      "ctrlSuperAir",
+      "ctrlSuperDismiss",
+      "ctrlTickNext",
+      "ctrlTickPause",
+      "ctrlTickPrev",
+      "ctrlTickStage",
+      "dirCloseup",
+      "dirReset",
+      "dirScore",
+      "dirSpeaker"
+    ],
+    "visibleSection": [
+      {
+        "id": "ctrl-remote",
+        "title": "Broadcast controls",
+        "open": true
+      },
+      {
+        "id": "ctrl-scenes",
+        "title": "Quick Scenes",
+        "open": false
+      },
+      {
+        "id": "ctrl-banner",
+        "title": "Quick Banner",
+        "open": false
+      },
+      {
+        "id": "ctrl-multicam",
+        "title": "Multi-Cam Switcher",
+        "open": false
+      },
+      {
+        "id": "ctrl-ai",
+        "title": "Local director & workflow",
+        "open": false
+      }
+    ],
+    "clipped": [],
+    "overflow": [],
+    "cards": [
+      {
+        "id": "ctrl-remote",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "h": 157
+      },
+      {
+        "id": "ctrl-scenes",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrl-banner",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrl-multicam",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      },
+      {
+        "id": "ctrlAiDeck",
+        "bg": "rgb(23, 26, 34)",
+        "border": "rgba(255, 255, 255, 0.08)",
+        "h": 49
+      }
+    ],
+    "docOverflow": 0
+  },
+  {
+    "width": 1280,
+    "role": "guest",
+    "id": "chat",
+    "glass": {
+      "side": "rgb(18, 20, 26)",
+      "blur": "none",
+      "header": "rgb(18, 20, 26)"
+    },
+    "scroll": 539,
+    "bodyHeight": 539,
+    "bodyWidth": 342,
+    "bodyOverflow": 0,
+    "headerHeight": 56,
+    "all": 52,
+    "rendered": 6,
+    "disabled": 0,
+    "controlIds": [
+      "aiAsk",
+      "aiClear",
+      "aiInput",
+      "aiMic",
+      "aiVisionBtn",
+      "chatActiveReset",
+      "chatCompactFilter",
+      "chatFileBtn",
+      "chatFileInput",
+      "chatFilterAi",
+      "chatFilterEmptyReset",
+      "chatInput",
+      "chatOptsBtn",
+      "chatReactBtn",
+      "chatSearchToggle",
+      "chatSend",
+      "chatTagClear",
+      "featHide",
+      "optEditBriefBtn",
+      "optGuestFiles",
+      "optPhoneChat",
+      "optPopChat",
+      "optWatchChat",
+      "samBtn"
+    ],
+    "visibleSection": [],
+    "clipped": [],
+    "overflow": [],
+    "cards": [],
+    "docOverflow": 0
+  }
+]

@@ -1,0 +1,146 @@
+PASS 390 actual fixture account signup
+PASS 390 real fixture owner joined, no broadcast
+MEASURE 390 host chat {"bodyHeight":161,"scroll":161,"overflow":0,"clipped":0,"visible":9,"cards":0,"sections":0}
+MEASURE 390 host layouts {"bodyHeight":260,"scroll":895,"overflow":0,"clipped":0,"visible":30,"cards":7,"sections":7}
+MEASURE 390 host brand {"bodyHeight":260,"scroll":991,"overflow":0,"clipped":0,"visible":23,"cards":8,"sections":8}
+MEASURE 390 host scene-ai {"bodyHeight":334,"scroll":848,"overflow":0,"clipped":0,"visible":23,"cards":1,"sections":1}
+MEASURE 390 host overlays {"bodyHeight":292,"scroll":808,"overflow":0,"clipped":0,"visible":23,"cards":7,"sections":7}
+MEASURE 390 host music {"bodyHeight":292,"scroll":942,"overflow":0,"clipped":0,"visible":22,"cards":7,"sections":7}
+MEASURE 390 host highlights {"bodyHeight":284,"scroll":811,"overflow":0,"clipped":0,"visible":22,"cards":0,"sections":0}
+MEASURE 390 host analytics {"bodyHeight":385,"scroll":791,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+MEASURE 390 host gaming {"bodyHeight":284,"scroll":756,"overflow":0,"clipped":0,"visible":19,"cards":10,"sections":10}
+MEASURE 390 host show {"bodyHeight":294,"scroll":532,"overflow":0,"clipped":0,"visible":18,"cards":4,"sections":4}
+MEASURE 390 host shop {"bodyHeight":284,"scroll":1081,"overflow":0,"clipped":0,"visible":24,"cards":10,"sections":10}
+MEASURE 390 host ai {"bodyHeight":280,"scroll":1264,"overflow":0,"clipped":0,"visible":25,"cards":13,"sections":13}
+MEASURE 390 host controller {"bodyHeight":284,"scroll":759,"overflow":0,"clipped":0,"visible":24,"cards":5,"sections":5}
+PASS 390 Chat message filter updates
+PASS 390 Stage add layer controls accessible
+PASS 390 Branding controls accessible
+PASS 390 Clips transition remains selectable
+PASS 390 Analytics full report opens
+PASS 390 gaming jump opens canonical Scoreboard
+PASS 390 Gaming existing scoreboard reachable
+PASS 390 Audience Polls opens existing panel
+PASS 390 shop jump opens canonical Live catalogue
+PASS 390 Shop draft editable without listing
+PASS 390 ai jump opens canonical Manual studio tools
+PRODUCER-HIT {
+  button: {
+    x: 21,
+    y: 679.765625,
+    width: 171,
+    height: 44,
+    top: 679.765625,
+    right: 192,
+    bottom: 723.765625,
+    left: 21
+  },
+  section: {
+    x: 10,
+    y: 562.6875,
+    width: 370,
+    height: 271.078125,
+    top: 562.6875,
+    right: 380,
+    bottom: 833.765625,
+    left: 10
+  },
+  body: {
+    x: 11,
+    y: 626.765625,
+    width: 368,
+    height: 206,
+    top: 626.765625,
+    right: 379,
+    bottom: 832.765625,
+    left: 11
+  },
+  sectionShrink: '0',
+  bodyScroll: 206,
+  hit: '<span>Artwork designer</span>'
+}
+PASS 390 merged Artwork designer retains all four targets
+PASS 390 Producer opens existing Show setup
+PASS 390 Producer manual Polls routes without sending
+PASS 390 ai jump opens canonical Manual studio tools
+PASS 390 Producer manual Run of show opens actual deck
+PASS 390 unavailable chat summary remains disabled
+PASS 390 manual deck can close after Run of show
+PASS 390 Control existing director disclosure retained
+PASS 390 unsent Chat draft retained through panels
+PASS 390 real fixture guest has chat only
+MEASURE 390 guest chat {"bodyHeight":189,"scroll":189,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 390 no page exceptions or blocked media/payment/AI requests
+PASS 1280 actual fixture account signup
+PASS 1280 real fixture owner joined, no broadcast
+MEASURE 1280 host chat {"bodyHeight":465,"scroll":465,"overflow":0,"clipped":0,"visible":10,"cards":0,"sections":0}
+MEASURE 1280 host layouts {"bodyHeight":560,"scroll":863,"overflow":0,"clipped":0,"visible":30,"cards":7,"sections":7}
+MEASURE 1280 host brand {"bodyHeight":560,"scroll":793,"overflow":0,"clipped":0,"visible":23,"cards":8,"sections":8}
+MEASURE 1280 host scene-ai {"bodyHeight":634,"scroll":831,"overflow":0,"clipped":0,"visible":23,"cards":1,"sections":1}
+MEASURE 1280 host overlays {"bodyHeight":596,"scroll":821,"overflow":0,"clipped":0,"visible":23,"cards":7,"sections":7}
+MEASURE 1280 host music {"bodyHeight":596,"scroll":912,"overflow":0,"clipped":0,"visible":22,"cards":7,"sections":7}
+MEASURE 1280 host highlights {"bodyHeight":630,"scroll":775,"overflow":0,"clipped":0,"visible":22,"cards":0,"sections":0}
+MEASURE 1280 host analytics {"bodyHeight":719,"scroll":719,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+MEASURE 1280 host gaming {"bodyHeight":630,"scroll":742,"overflow":0,"clipped":0,"visible":19,"cards":10,"sections":10}
+MEASURE 1280 host show {"bodyHeight":596,"scroll":596,"overflow":0,"clipped":0,"visible":18,"cards":4,"sections":4}
+MEASURE 1280 host shop {"bodyHeight":630,"scroll":1087,"overflow":0,"clipped":0,"visible":24,"cards":10,"sections":10}
+MEASURE 1280 host ai {"bodyHeight":626,"scroll":1306,"overflow":0,"clipped":0,"visible":25,"cards":13,"sections":13}
+MEASURE 1280 host controller {"bodyHeight":630,"scroll":750,"overflow":0,"clipped":0,"visible":24,"cards":5,"sections":5}
+PASS 1280 Chat message filter updates
+PASS 1280 Stage add layer controls accessible
+PASS 1280 Branding controls accessible
+PASS 1280 Clips transition remains selectable
+PASS 1280 Analytics full report opens
+PASS 1280 gaming jump opens canonical Scoreboard
+PASS 1280 Gaming existing scoreboard reachable
+PASS 1280 Audience Polls opens existing panel
+PASS 1280 shop jump opens canonical Live catalogue
+PASS 1280 Shop draft editable without listing
+PASS 1280 ai jump opens canonical Manual studio tools
+PRODUCER-HIT {
+  button: {
+    x: 892,
+    y: 332.171875,
+    width: 147,
+    height: 46,
+    top: 332.171875,
+    right: 1039,
+    bottom: 378.171875,
+    left: 892
+  },
+  section: {
+    x: 881,
+    y: 197.09375,
+    width: 322,
+    height: 291.078125,
+    top: 197.09375,
+    right: 1203,
+    bottom: 488.171875,
+    left: 881
+  },
+  body: {
+    x: 882,
+    y: 261.171875,
+    width: 320,
+    height: 226,
+    top: 261.171875,
+    right: 1202,
+    bottom: 487.171875,
+    left: 882
+  },
+  sectionShrink: '0',
+  bodyScroll: 226,
+  hit: '<span>Artwork designer</span>'
+}
+PASS 1280 merged Artwork designer retains all four targets
+PASS 1280 Producer opens existing Show setup
+PASS 1280 Producer manual Polls routes without sending
+PASS 1280 ai jump opens canonical Manual studio tools
+PASS 1280 Producer manual Run of show opens actual deck
+PASS 1280 unavailable chat summary remains disabled
+PASS 1280 Control existing director disclosure retained
+PASS 1280 unsent Chat draft retained through panels
+PASS 1280 real fixture guest has chat only
+MEASURE 1280 guest chat {"bodyHeight":505,"scroll":505,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 1280 no page exceptions or blocked media/payment/AI requests
+TOTAL 47 candidate

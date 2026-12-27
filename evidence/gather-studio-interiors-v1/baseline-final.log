@@ -1,0 +1,37 @@
+PASS 390 actual fixture account signup
+PASS 390 real fixture owner joined, no broadcast
+MEASURE 390 host chat {"bodyHeight":167,"scroll":167,"overflow":0,"clipped":0,"visible":9,"cards":0,"sections":0}
+MEASURE 390 host layouts {"bodyHeight":236,"scroll":1047,"overflow":0,"clipped":0,"visible":30,"cards":7,"sections":7}
+MEASURE 390 host brand {"bodyHeight":169,"scroll":938,"overflow":0,"clipped":0,"visible":23,"cards":8,"sections":8}
+MEASURE 390 host scene-ai {"bodyHeight":239,"scroll":835,"overflow":0,"clipped":0,"visible":23,"cards":1,"sections":1}
+MEASURE 390 host overlays {"bodyHeight":201,"scroll":767,"overflow":0,"clipped":0,"visible":23,"cards":7,"sections":7}
+MEASURE 390 host music {"bodyHeight":201,"scroll":1034,"overflow":0,"clipped":0,"visible":22,"cards":7,"sections":7}
+MEASURE 390 host highlights {"bodyHeight":41,"scroll":811,"overflow":0,"clipped":0,"visible":25,"cards":0,"sections":0}
+MEASURE 390 host analytics {"bodyHeight":162,"scroll":793,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+MEASURE 390 host gaming {"bodyHeight":20,"scroll":2685,"overflow":0,"clipped":0,"visible":28,"cards":10,"sections":10}
+MEASURE 390 host show {"bodyHeight":75,"scroll":555,"overflow":0,"clipped":0,"visible":18,"cards":4,"sections":4}
+MEASURE 390 host shop {"bodyHeight":28,"scroll":1291,"overflow":0,"clipped":0,"visible":33,"cards":10,"sections":10}
+MEASURE 390 host ai {"bodyHeight":28,"scroll":1130,"overflow":0,"clipped":0,"visible":40,"cards":13,"sections":13}
+MEASURE 390 host controller {"bodyHeight":200,"scroll":728,"overflow":0,"clipped":0,"visible":32,"cards":5,"sections":5}
+PASS 390 real fixture guest has chat only
+MEASURE 390 guest chat {"bodyHeight":28,"scroll":153,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 390 no page exceptions or blocked media/payment/AI requests
+PASS 1280 actual fixture account signup
+PASS 1280 real fixture owner joined, no broadcast
+MEASURE 1280 host chat {"bodyHeight":464,"scroll":464,"overflow":0,"clipped":0,"visible":10,"cards":0,"sections":0}
+MEASURE 1280 host layouts {"bodyHeight":557,"scroll":815,"overflow":0,"clipped":0,"visible":30,"cards":7,"sections":7}
+MEASURE 1280 host brand {"bodyHeight":593,"scroll":740,"overflow":0,"clipped":0,"visible":23,"cards":8,"sections":8}
+MEASURE 1280 host scene-ai {"bodyHeight":631,"scroll":818,"overflow":0,"clipped":0,"visible":23,"cards":1,"sections":1}
+MEASURE 1280 host overlays {"bodyHeight":593,"scroll":784,"overflow":0,"clipped":0,"visible":23,"cards":7,"sections":7}
+MEASURE 1280 host music {"bodyHeight":593,"scroll":1004,"overflow":0,"clipped":0,"visible":22,"cards":7,"sections":7}
+MEASURE 1280 host highlights {"bodyHeight":595,"scroll":775,"overflow":0,"clipped":0,"visible":25,"cards":0,"sections":0}
+MEASURE 1280 host analytics {"bodyHeight":716,"scroll":716,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+MEASURE 1280 host gaming {"bodyHeight":498,"scroll":784,"overflow":0,"clipped":0,"visible":28,"cards":10,"sections":10}
+MEASURE 1280 host show {"bodyHeight":593,"scroll":593,"overflow":0,"clipped":0,"visible":18,"cards":4,"sections":4}
+MEASURE 1280 host shop {"bodyHeight":559,"scroll":1248,"overflow":0,"clipped":0,"visible":33,"cards":10,"sections":10}
+MEASURE 1280 host ai {"bodyHeight":557,"scroll":1152,"overflow":0,"clipped":0,"visible":40,"cards":13,"sections":13}
+MEASURE 1280 host controller {"bodyHeight":559,"scroll":718,"overflow":0,"clipped":0,"visible":32,"cards":5,"sections":5}
+PASS 1280 real fixture guest has chat only
+MEASURE 1280 guest chat {"bodyHeight":539,"scroll":539,"overflow":0,"clipped":0,"visible":6,"cards":0,"sections":0}
+PASS 1280 no page exceptions or blocked media/payment/AI requests
+TOTAL 8 baseline

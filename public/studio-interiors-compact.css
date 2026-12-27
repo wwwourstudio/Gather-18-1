@@ -1,0 +1,83 @@
+/* Gather Studio interiors: the existing site glass, not another palette.
+   Only #side and its preview allocation at stacked widths. Broadcast canvas,
+   Watch, wizard, settings, nav rail and role visibility are untouched. */
+#side.side{
+  --pn-bg:var(--glass-bg);
+  --pn-sec:color-mix(in srgb,var(--glass-bg-raised) 54%,transparent);
+  --pn-card:var(--fill);
+  --pn-card-hover:var(--fill-hover);
+  --pn-line:var(--glass-border);
+  --pn-line-strong:var(--line-2);
+  --pn-pad-card:7px 9px;
+  background:var(--glass-bg)!important;
+  background-image:linear-gradient(155deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 48%)!important;
+  -webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;
+  border-color:var(--glass-border)!important;
+}
+#side .panel>.panel-head,#side .panel>.panel-head.ph2{
+  background:transparent!important;box-shadow:none!important;
+  min-height:48px!important;padding:9px 12px!important;gap:8px!important;
+  border-bottom:1px solid var(--glass-border)!important;
+}
+#side .panel-head :is(h2,#aiTitle){font:700 var(--fs-14)/1.25 var(--font-display)!important;letter-spacing:-.015em!important;}
+#side .panel-head .ph-sub{font-size:var(--fs-12)!important;line-height:1.3!important;color:var(--ink-2)!important;}
+#side .panel-head .ph-ic{background:var(--accent-soft)!important;border-color:var(--accent-line)!important;box-shadow:none!important;}
+#side .ph-tools{
+  background:transparent!important;box-shadow:none!important;
+  padding:6px 10px 8px!important;gap:6px!important;border-color:var(--glass-border)!important;
+}
+#side .ph-tools .ph-find-row{gap:6px!important;min-width:0;}
+#side .ph-tools .ph-find{min-width:0;background:var(--fill)!important;border-color:var(--glass-border)!important;}
+#side .ph-jump-select{
+  width:100%;min-width:0;max-width:100%;min-height:36px;padding:6px 9px;
+  background:var(--fill)!important;color:var(--ink)!important;border:1px solid var(--glass-border)!important;
+  border-radius:var(--r-md);font:600 var(--fs-12)/1.25 var(--font-ui);
+}
+#side .ph-jump-select[hidden],#side .ph-tools .ph-chip-source{display:none!important;}
+#side .panel>.panel-body{padding:10px 10px 14px!important;gap:8px!important;background:transparent!important;}
+#side .panel .psec,#side .hl-section,#side .ctrl-deck{
+  border-radius:var(--r-lg)!important;
+  background:var(--pn-sec)!important;box-shadow:none!important;
+  border-color:var(--glass-border)!important;
+}
+#side .panel .psec[open]{border-color:var(--line-2)!important;}
+#side .panel .psec .psec{background:transparent!important;}
+#side .panel .psec>summary{padding:8px 10px!important;min-height:40px!important;gap:6px!important;align-items:center!important;}
+#side .panel .psec>summary>b{font:700 var(--fs-13)/1.3 var(--font-ui)!important;min-width:0;overflow-wrap:anywhere;}
+#side .panel .psec>summary>.hint{font-size:var(--fs-11)!important;color:var(--ink-2)!important;white-space:normal!important;line-height:1.2!important;text-align:right;}
+#side .panel .psec>.psec-body,#side .hl-section{padding:9px 10px!important;gap:8px!important;}
+#side :is(.gm-stat,.gm-perf-cell,.sales-tile,.an-kpi,.aud-kpi,.ai-suggest-card,.sh-agent-box,.wp-linkrow,.ctrl-dock-strip,.stage-edit-bar,.el-row,.ai-dir-jump){background:var(--fill)!important;border-color:var(--glass-border)!important;box-shadow:none!important;}
+#side .panel :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){background-color:var(--fill)!important;border-color:var(--glass-border)!important;}
+#side .composer-row,#side .composer-box{background:var(--fill)!important;border-color:var(--glass-border)!important;}
+#side .panel input::placeholder,#side .panel textarea::placeholder{color:var(--ink-3)!important;}
+#side .panel :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--accent-text)!important;outline-offset:2px;}
+#side .panel .seg{background:var(--fill)!important;}
+#side .panel :is(.pill,.ph-chip){box-shadow:none!important;}
+#side .panel .aq-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;}
+#side .panel .aq-grid .aq{min-width:0;min-height:44px;height:auto!important;white-space:normal;line-height:1.25;padding:7px!important;border-radius:var(--r-md)!important;background:var(--fill)!important;border:1px solid var(--glass-border)!important;box-shadow:none!important;}
+#side .panel .aq-grid .aq[disabled]{grid-column:1/-1;opacity:.68;}
+#side .panel[data-panel=layouts] .adds{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}
+#side .panel[data-panel=layouts] .adds>.btn{min-width:0;white-space:normal!important;overflow-wrap:anywhere;line-height:1.2;overflow:visible!important;height:auto!important;padding:6px!important;}
+#side .panel[data-panel=layouts] .adds>.btn .i{flex:none;}
+/* The mobile sidebar is the active workspace, not a 20px sliver beneath the
+   deck. The existing actual deck toggle stays available; preview remains intact
+   in its aspect, and expands again for on-stage editing or a closed sidebar. */
+@media(max-width:900px){
+ body:not(.pre):not(.editing):not(.panel-closed):has(#side>.panel:not([hidden])) .stage-card .stage{width:min(100%,calc(22dvh * 16 / 9))!important;max-height:22dvh!important;}
+ body:not(.pre):not(.editing):not(.panel-closed):has(#side>.panel:not([hidden])) .stage-card .stage.vertical{width:min(100%,calc(22dvh * 9 / 16))!important;max-height:22dvh!important;}
+ #side .panel .psec>summary,#side .ph-jump-select{min-height:44px!important;}
+ #side .panel[data-panel=layouts] .adds>.btn{min-height:44px!important;}
+}
+@media(max-width:640px){
+ body:not(.pre):not(.editing):not(.panel-closed):has(#side>.panel:not([hidden])) .stage-card .stage{width:min(100%,calc(15dvh * 16 / 9))!important;max-height:15dvh!important;}
+ body:not(.pre):not(.editing):not(.panel-closed):has(#side>.panel:not([hidden])) .stage-card .stage.vertical{width:min(100%,calc(15dvh * 9 / 16))!important;max-height:15dvh!important;}
+ #side .ph-tools .ph-find,#side .ph-tools .ph-fold-btn{min-height:36px!important;}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#side.side{background:var(--surface)!important;background-image:none!important;}}
+
+/* Match prior Gaming-specific !important cascade; source-only buttons never render. */
+#side.side .panel[data-panel] > .ph-tools .ph-chips.ph-chip-source:not([hidden]),#side.side .panel[data-panel] > .ph-tools .ph-chips.ph-chip-source[hidden]{display:none!important;}
+
+/* Flex-column Producer sections must retain their actual expanded height;
+   compressing details with overflow:hidden clips pointer targets. */
+#side .panel[data-panel=ai]>.panel-body>*{flex-shrink:0!important;}

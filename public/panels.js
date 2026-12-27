@@ -247,7 +247,7 @@ function addFinder(p, secs) {
     bar.append(findRow);
   }
 
-  let navRow = null;
+  let navRow = null, jumpSelect = null;
   if (existingNav) {
     existingNav.classList.add('ph-scroll-nav');
     bar.append(existingNav);
@@ -276,8 +276,24 @@ function addFinder(p, secs) {
       chips.append(c);
     }
     if (chips.childElementCount > 0) {
-      bar.append(chips);
-      navRow = chips;
+      // One visible section navigator; delegate to the existing exact section
+      // action (including cross-group Audience targets, disclosure focus and scroll).
+      jumpSelect = document.createElement('select');
+      jumpSelect.className = 'ph-jump-select';
+      jumpSelect.setAttribute('aria-label', 'Jump to a section');
+      const hint = document.createElement('option'); hint.value = ''; hint.textContent = 'Jump to a section';
+      jumpSelect.append(hint);
+      [...chips.children].forEach((c, i) => {
+        const option = document.createElement('option'); option.value = String(i); option.textContent = c.textContent; jumpSelect.append(option);
+      });
+      jumpSelect.addEventListener('change', () => {
+        const value = jumpSelect.value; jumpSelect.value = '';
+        if (value !== '') chips.children[Number(value)]?.click();
+      });
+      // Keep the internal canonical action nodes for scroll spy / refresh.
+      // They are not a second visible or keyboard-focusable navigation surface.
+      chips.classList.add('ph-chip-source'); chips.inert = true; chips.setAttribute('aria-hidden','true');
+      bar.append(jumpSelect, chips); navRow = chips;
     }
   }
 
@@ -419,6 +435,7 @@ function addFinder(p, secs) {
         if (thHit) hits++;
       }
       if (navRow && navRow.classList.contains('ph-chips')) navRow.hidden = !!q;
+      if (jumpSelect) jumpSelect.hidden = !!q;
       empty.hidden = !q || hits > 0;
       syncFoldBtn(p);
       if (!q && p.dataset.panel === 'show') p.dispatchEvent(new CustomEvent('gather:aud-sync', { bubbles: true }));
@@ -763,20 +780,19 @@ export function initPanels(api) {
   const aiBody = $('.ai-body');
   if (aiBody && !$('#aiQuick')) {
     const q = document.createElement('details'); q.className = 'psec ai-quick host-only'; q.id = 'aiQuick'; q.dataset.sec = 'ai-quick'; q.open = true;
-    q.innerHTML = '<summary><b>Quick actions</b><span class="hint">one tap · Sam does the rest</span></summary><div class="psec-body"><div class="aq-grid"></div></div>';
+    q.innerHTML = '<summary><b>Manual studio tools</b><span class="hint">one place per task</span></summary><div class="psec-body"><p class="hint">One designer for logo, overlay, backdrop and cover. Other tools open their existing controls; general Dojo is unavailable.</p><div class="aq-grid"></div></div>';
     const acts = [
-      ['sparkles', 'Design an overlay', () => api.designer('overlay')],
-      ['image', 'Make a thumbnail', () => api.designer('thumb')],
-      ['palette', 'Design a backdrop', () => api.designer('backdrop')],
-      ['star', 'Create a logo', () => api.designer('logo')],
-      ['file-text', 'Title, description and tags', () => api.ask('Write a catchy stream title, a two-sentence description and 8 hashtags for my show. Put the title on screen if I say yes.')],
-      ['message-square', 'Sum up the chat', () => api.ask('Sum up what chat has been saying in the last 10 minutes: top questions, mood, and anything I should answer on air.')],
-      ['bar-chart-2', 'Start a poll', () => api.ask('Suggest a fun poll for my audience right now based on the chat, then start it.')],
-      ['presentation', 'Run of show', () => api.ask('Make a short run of show for the next 30 minutes with segments and timings, and put the next segment in the What’s next card.')],
+      ['sparkles', 'Artwork designer', () => api.designer('overlay'), 'artwork'],
+      ['file-text', 'Show setup', () => api.openShowSetup(), 'show-setup'],
+      ['bar-chart-2', 'Polls', () => api.openTab('show:polls'), 'polls'],
+      ['presentation', 'Run of show', () => api.openRundown(), 'rundown'],
+      ['message-square', 'Chat summary · unavailable', null, 'summary'],
     ];
-    for (const [ic, label, fn] of acts) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'aq';
-      b.innerHTML = `<span class="aq-ic">${icon(ic)}</span><span></span>`; $('span:last-child', b).textContent = label; b.onclick = fn;
+    for (const [ic, label, fn, key] of acts) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'aq'; b.dataset.manualTool = key;
+      b.innerHTML = `<span class="aq-ic">${icon(ic)}</span><span></span>`;
+      $('span:last-child', b).textContent = label;
+      if (fn) b.onclick = fn; else { b.disabled = true; b.title = 'Dojo chat summarization is not qualified.'; }
       $('.aq-grid', q).append(b);
     }
     aiBody.prepend(q);
