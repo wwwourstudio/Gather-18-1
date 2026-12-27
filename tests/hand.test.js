@@ -29,17 +29,22 @@ const signUp = async (page, name) => {
     const v = await vctx.newPage(); v.on('pageerror', (e) => errs.push('viewer: ' + e.message));
     await v.goto(`${BASE}/w/${code}`); await v.waitForTimeout(1500);
 
+    // Signed-out chat is intentionally read-only; sign in through its real visible composer first.
+    await v.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    check('signed-out chat asks for account before exposing the hand tools', await v.isVisible('#wText') && !(await v.isVisible('#wAsk')));
+    await v.click('#wText'); await signUp(v, 'Jordan');
+    await v.waitForFunction(() => !document.querySelector('#wText').readOnly && document.querySelector('#wAcctLabel')?.textContent === 'Jordan');
     // the hand menu
     await v.click('#wAsk');
     const items = await v.$$eval('#wHandMenu [role="menuitem"] b', (els) => els.map((e) => e.textContent));
     check('the hand opens a menu: camera, voice, voice message, ask in chat', items.join('|') === 'Join on camera|Join by voice|Leave a voice message|Ask in chat', items.join('|'));
     await v.click('#wHandMenu [role="menuitem"]:has-text("Join on camera")');
-    await signUp(v, 'Jordan'); // raising a hand needs a name; it carries on by itself after signing in
     check('the viewer sees their hand is raised', await wait(v, () => /Hand raised to join on camera/.test(document.querySelector('#wHandBar')?.textContent || '')));
 
     // the host
     check('the host’s waiting room shows the raised hand with Bring on', await wait(a, () => [...document.querySelectorAll('#lobbyList li')].some((li) => /Jordan/.test(li.textContent) && /Raised hand · camera/.test(li.textContent) && /Bring on/.test(li.textContent))));
-    await a.click('#lobbyTab').catch(() => {});
+    await a.waitForSelector('#lobbyTab', { state: 'visible' });
+    await a.click('#lobbyTab');
     await a.click('#lobbyList li:has-text("Jordan") .btn.primary');
     check('the viewer gets Join now', await wait(v, () => /Join now/.test(document.querySelector('#wHandBar')?.textContent || '')));
     await v.screenshot({ path: SP + '/hand-viewer.png' });
