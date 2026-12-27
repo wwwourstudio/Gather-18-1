@@ -1,38 +1,21 @@
-// Chat-only navigation/status widgets. All expanded views are the existing studio panels.
+// Compact single Studio panel navigation, preserving existing controllers and Chat draft.
 const $ = (s, r = document) => r.querySelector(s);
 const panelFor = (key) => $(`#side .panel[data-panel="${key}"]`);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 100);
-const txt = (id) => clean(document.getElementById(id)?.textContent);
 const make = (tag, cls, text) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
   if (text) el.textContent = text;
   return el;
 };
-function icon(name) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  el.setAttribute('class', 'i'); el.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', '/icons.svg#i-' + name); el.append(use);
-  return el;
-}
-const CARDS = [
-  { id:'stage', title:'Stage', icon:'palette', route:'look:layouts', panel:'layouts', status:() => txt('stageAirText') || 'Layout & scenes' },
-  { id:'brand', title:'Branding', icon:'image', route:'look:brand', panel:'brand', status:(s) => {
-    const b=s?.brand||{}; const count=['logo','bgImage','overlay'].filter(k=>!!b[k]).length;
-    return count ? count + ' brand asset' + (count===1?'':'s') : 'Logo, colors & overlays';
-  }},
-  { id:'clips', title:'Clips', icon:'scissors', route:'highlights', panel:'highlights', status:() => txt('hlHeaderMeta') || 'Capture & reel' },
-  { id:'analytics', title:'Analytics', icon:'bar-chart-2', route:'analytics', panel:'analytics', status:() => 'Viewers & trends' },
-  { id:'gaming', title:'Gaming', icon:'gamepad-2', route:'gaming', panel:'gaming', status:() => txt('gmSourceState') || 'Game source & scores' },
-  { id:'audience', title:'Audience', icon:'clapperboard', route:'show:watch', panel:'show', status:() => 'Watch, viewers & polls' },
-  { id:'shop', title:'Shop', icon:'shopping-bag', route:'shop', panel:'shop', section:'shop-items', status:(s) => {
-    const items=s?.shop?.items, pinned=s?.shop?.pinned;
-    if(!Array.isArray(items))return 'Catalogue, sales & orders';
-    return items.length+' product'+(items.length===1?'':'s')+(items.some(x=>x?.id===pinned)?' · featured':'');
-  } },
-  { id:'ai', title:'Producer', icon:'sparkles', route:'ai', panel:'ai', status:() => 'Dojo not connected' },
-  { id:'control', title:'Control', icon:'layout-dashboard', route:'controller', panel:'controller', status:() => 'Broadcast & live tools' },
+const VIEWS = [
+  { id:'brand', title:'Branding', route:'look:brand', panel:'brand' },
+  { id:'clips', title:'Clips', route:'highlights', panel:'highlights' },
+  { id:'analytics', title:'Analytics', route:'analytics', panel:'analytics' },
+  { id:'gaming', title:'Gaming', route:'gaming', panel:'gaming' },
+  { id:'audience', title:'Audience', route:'show:watch', panel:'show' },
+  { id:'ai', title:'Producer', route:'ai', panel:'ai' },
+  { id:'control', title:'Control', route:'controller', panel:'controller' },
 ];
 const SHOP = [
   ['Catalogue', 'shop-items'],
@@ -41,17 +24,31 @@ const SHOP = [
   ['Offers', 'shop-promos'],
   ['Store connection', 'shop-shopify'],
 ];
-export function initChatTools({ navigate, canProduce, getState }) {
+export function initChatTools({ navigate, canProduce }) {
   const chat = panelFor('chat'), body = $('.chat-body', chat || document);
-  if (!chat || !body || $('#chatStudioTools')) return;
-  const root=make('details','chat-studio-tools host-only');
-  root.id='chatStudioTools'; root.open=false; root.hidden=!canProduce();
-  const summary=make('summary','chat-studio-tools-summary');
-  summary.append(make('b','','Studio tools'),make('span','chat-tools-sub','9 tools · expand'));
-  root.append(summary);
-  const grid=make('div','chat-studio-tools-grid'); grid.setAttribute('role','group'); grid.setAttribute('aria-label','Studio tools');
-  root.append(grid); chat.insertBefore(root,body); chat.classList.add('chat-tools-installed');
-  const statusByCard=new Map();
+  if (!chat || !body || $('#studioMoreViews')) return;
+  chat.classList.add('chat-tools-installed');
+  // The rail is the single visible panel navigator. Its existing buttons remain the actual controllers.
+  const rail=$('.main > .rail');
+  const primary=new Set(['chat','look','shop']);
+  const secondary=VIEWS;
+  let menu=null;
+  if(rail){
+    const holder=make('div','studio-more-nav host-only'); holder.hidden=true;
+    menu=make('select','studio-more-select'); menu.id='studioMoreViews';
+    menu.setAttribute('aria-label','More studio views');
+    const placeholder=make('option','','More'); placeholder.value=''; menu.append(placeholder);
+    for(const c of secondary){const option=make('option','',c.title);option.value=c.id;menu.append(option);}
+    holder.append(menu); rail.insertBefore(holder,$('#panelToggle',rail));
+    for(const b of rail.querySelectorAll('.rail-btn[data-tab]'))if(!primary.has(b.dataset.tab))b.classList.add('studio-rail-secondary');
+    menu.addEventListener('change',()=>{
+      const c=secondary.find(c=>c.id===menu.value);menu.value='';
+      if(!c||!canProduce())return;
+      // Use the actual Studio navigation controller, never run its tools or mutate the draft.
+      navigate(c.route);
+      const p=panelFor(c.panel);if(p&&!p.hidden)focus($('.panel-head h2',p));
+    });
+  }
   let origin=null, generation=0;
   function focus(el) {
     if (!el || !el.isConnected || !el.getClientRects().length) return;
@@ -73,12 +70,12 @@ export function initChatTools({ navigate, canProduce, getState }) {
     if (!canProduce()) return;
     const g=++generation, from=origin;
     navigate('chat');
-    if(g===generation && !chat.hidden && canProduce())focus(from?.isConnected?from:summary);
+    if(g===generation && !chat.hidden && canProduce())focus(from?.isConnected && from.getClientRects().length?from:$('.rail-btn[data-tab="chat"]'));
   }
   function addBack(panel) {
     let b=$('.chat-tool-return',panel);
     if (!b) {
-      b=make('button','chat-tool-return','← Back to Chat tools');
+      b=make('button','chat-tool-return','← Back to Chat');
       b.type='button'; b.addEventListener('click',returnToChat);
       const pBody=$('.panel-body',panel);
       if(pBody) panel.insertBefore(b,pBody); else return;
@@ -95,16 +92,9 @@ export function initChatTools({ navigate, canProduce, getState }) {
     addBack(panel);
     if(!focusSection(panel,card.section))focus($('.panel-head h2',panel)||$('.chat-tool-return',panel));
   }
-  for (const c of CARDS) {
-    const b=make('button','chat-tool-card'); b.type='button'; b.dataset.chatTool=c.id;
-    const title=make('span','chat-tool-card-title'); title.append(icon(c.icon),make('b','',c.title));
-    const status=make('span','chat-tool-card-status'); status.id='chat-tool-status-'+c.id;
-    b.setAttribute('aria-label','Open '+c.title+' panel'); b.setAttribute('aria-describedby',status.id);
-    b.append(title,status); b.addEventListener('click',()=>open(c,b)); statusByCard.set(c.id,status); grid.append(b);
-  }
   const sphere=$('#samBtn',chat);
   if(sphere) sphere.hidden=!canProduce();
-  if(sphere){sphere.addEventListener('click',()=>open(CARDS.find(c=>c.id==='ai'),sphere));}
+  if(sphere){sphere.addEventListener('click',()=>open(VIEWS.find(c=>c.id==='ai'),sphere));}
   // A native select is the compact visible surface for the existing filter controllers.
   const original=$('#chatFilter',chat);
   let compactSelect=null;
@@ -142,7 +132,7 @@ export function initChatTools({ navigate, canProduce, getState }) {
     const qr=make('button','shop-workspace-link','Watch link / QR tool'); qr.type='button'; qr.dataset.shopWatchQr='';
     qr.addEventListener('click',()=>{
       if(!canProduce()||shop.hidden)return;
-      const g=++generation; origin=grid.querySelector('[data-chat-tool="shop"]');
+      const g=++generation; origin=$('.rail-btn[data-tab="chat"]');
       navigate('show:watch');
       const target=panelFor('show'); if(g!==generation||!canProduce()||!target||target.hidden)return;
       addBack(target); const qrControl=$('#wpCard',target);
@@ -154,7 +144,18 @@ export function initChatTools({ navigate, canProduce, getState }) {
   }
   function sync(){
     const allowed=!!canProduce();
-    if(root.hidden!==!allowed)root.hidden=!allowed;
+    if(rail && menu){
+      const holder=menu.parentElement;
+      if(holder.hidden!==!allowed)holder.hidden=!allowed;
+      rail.classList.add('studio-rail-compact');
+      rail.classList.toggle('studio-rail-qualified',allowed);
+      const active=$('.rail-btn.on[data-tab]',rail)?.dataset.tab;
+      const card=secondary.find(c=>c.route.split(':')[0]===active);
+      holder.classList.toggle('studio-more-active',!!card&&!primary.has(active));
+      const label=card&&!primary.has(active)?'More studio views — current '+card.title:'More studio views';
+      if(menu.getAttribute('aria-label')!==label)menu.setAttribute('aria-label',label);
+      menu.disabled=!allowed;
+    }
     if(sphere&&sphere.hidden!==!allowed)sphere.hidden=!allowed;
     const shopNav=$('#shopWorkspaceNav');if(shopNav&&shopNav.hidden!==!allowed)shopNav.hidden=!allowed;
     if(compactSelect){
@@ -163,14 +164,7 @@ export function initChatTools({ navigate, canProduce, getState }) {
     }
     if(!allowed){
       for(const back of document.querySelectorAll('#side .chat-tool-return'))back.hidden=true;
-      for(const [id,el] of statusByCard){if(el.textContent)el.textContent='';}
       return;
-    }
-    const state=getState();
-    for(const c of CARDS){
-      const target=statusByCard.get(c.id);
-      const next=clean(c.status(state));
-      if(target.textContent!==next)target.textContent=next;
     }
     for(const b of document.querySelectorAll('#shopWorkspaceNav [data-shop-jump]')){
       const enabled=!!(shop&&$(`details[data-sec="${b.dataset.shopJump}"]`,shop));
@@ -178,10 +172,6 @@ export function initChatTools({ navigate, canProduce, getState }) {
     }
   }
   const observer=new MutationObserver(sync);
-  for(const id of ['stageAirText','hlHeaderMeta','gmSourceState','shopCount','brandKit']){
-    const el=document.getElementById(id);
-    if(el)observer.observe(el,{subtree:true,childList:true,characterData:true,attributes:id==='brandKit'});
-  }
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   for(const panel of document.querySelectorAll('#side .panel')){
     // Update after the real controller changes active pane. Hide stale return links.
@@ -193,8 +183,6 @@ export function initChatTools({ navigate, canProduce, getState }) {
   }
   // Existing live-events builds Shop Sales and Orders after initPanels; observe only its direct children.
   if(shopBody)observer.observe(shopBody,{childList:true});
-  summary.addEventListener('focus',sync);
-  root.addEventListener('toggle',sync);
   sync();
   return sync;
 }
