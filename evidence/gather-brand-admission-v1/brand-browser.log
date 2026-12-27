@@ -1,0 +1,18 @@
+PASS baseline actual pre-existing canonical alias seeded
+PASS baseline seeded prior manual asset bytes genuinely present
+PASS baseline actual failed upload reached existing asset handler
+PASS baseline observed prior stage remains after failure
+PASS baseline browser-cache overwritten
+PASS baseline designer remains open and manual result retained
+PASS baseline no runtime page errors
+PASS candidate actual pre-existing canonical alias seeded
+PASS candidate seeded prior manual asset bytes genuinely present
+PASS candidate actual failed upload reached existing asset handler
+PASS candidate observed prior stage remains after failure
+PASS candidate browser-cache preserved
+PASS candidate designer remains open and manual result retained
+PASS candidate actual retry applies and persists new cache
+PASS candidate retry actual server asset readback equals saved browser bytes
+PASS candidate existing canonical alias refreshes to new saved image without reload
+PASS candidate no runtime page errors
+checks=17

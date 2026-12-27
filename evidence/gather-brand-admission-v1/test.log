@@ -1,0 +1,11 @@
+PASS actual synthetic account issued and verified
+PASS actual signed-in owner host joined, no live camera/mic
+PASS actual storage readback prior manual asset
+PASS actual host stage acknowledges prior manual asset
+PASS actual storage readback qualified static PNG
+PASS stored asset distinct from prior manual asset
+PASS actual host stage acknowledges static PNG
+PASS prior manual asset still available after replacement
+PASS confirmed existing browser cache changes despite rejected upload
+PASS no external fetch called
+{"checks":10,"appSha":"c3688526de54c446f1b2093171ad62867fd53956d083be1b0b6b8d7c45c7e65a","qualifiedPngSha":"9962eddba88b24250f4a8941d0d0ba6911169f48c1b10e5ca4536273c7cc5048","store":"actual process memory","productionAuthorized":false}

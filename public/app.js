@@ -3452,9 +3452,9 @@ function rasterizeBaseSurface(entry) {
 function ensureAssetEntry(id, { pinned = false } = {}) {
   if (!id || typeof id !== 'string') return null;
   let a = S.assets.get(id);
-  if (!a && id.startsWith('local-brand-')) {
+  if (id.startsWith('local-brand-')) {
     const data = store.get('brandImgs', {})[id.slice(12)];
-    if (data) {
+    if (data && (!a || a.data !== data)) {
       setAssetData(id, data, { pinned: true });
       a = S.assets.get(id);
     }
@@ -5478,23 +5478,43 @@ function brandPref(patch) {
   if (typeof window.__gatherBrandSync === 'function') window.__gatherBrandSync();
   notifyBrandSync();
 }
-async function brandDataUrl(kind, data) {
-  const imgs = savedBrandImgs(); imgs[kind] = data;
-  try { rawSet('brandImgs', imgs); } catch {}
+let brandAccountEpoch = 0;
+window.addEventListener('gather:user-change', () => { brandAccountEpoch++; });
+const brandApplyEpoch = new Map();
+function captureBrandScope() {
+  return { studio: S.studio, id: S.id, tok: S.tok, accountId: acct.user?.id || '', accountToken: acct.token, accountEpoch: brandAccountEpoch, priorBrand: { ...S.state.brand }, priorImages: { ...savedBrandImgs() } };
+}
+function brandScopeCurrent(scope) {
+  return scope.studio === S.studio && scope.id === S.id && scope.tok === S.tok && scope.accountId === (acct.user?.id || '') && scope.accountToken === acct.token && scope.accountEpoch === brandAccountEpoch && canProduce();
+}
+async function brandDataUrl(kind, data, scope = captureBrandScope()) {
+  if (!['bgImage', 'overlay', 'logo'].includes(kind) || !brandScopeCurrent(scope)) throw new Error('The studio or account changed. Reopen the brand editor and try again.');
+  const priorAsset = scope.priorBrand[kind], priorData = scope.priorImages[kind];
+  if (S.state.brand?.[kind] !== priorAsset || savedBrandImgs()[kind] !== priorData) throw new Error('The brand image changed. Reopen the editor and try again.');
+  const epoch = (brandApplyEpoch.get(kind) || 0) + 1;
+  brandApplyEpoch.set(kind, epoch);
+  const current = () => brandScopeCurrent(scope) && brandApplyEpoch.get(kind) === epoch && S.state.brand?.[kind] === priorAsset && savedBrandImgs()[kind] === priorData;
+  const verifyCurrent = () => { if (!current()) throw new Error('The studio, account or brand image changed. Reopen the editor and try again.'); };
+  // Never replace the currently referenced image surface until the new image is decoded.
   let id;
-  if (S.studio) {
-    id = await storeAsset(data);
-    await preloadAsset(id, { pinned: true });
+  if (scope.studio) {
+    const result = await api('assetPut', { studio: scope.studio, id: scope.id, tok: scope.tok, data });
+    verifyCurrent();
+    id = result.id;
   } else {
-    id = 'local-brand-' + kind;
-    await setAssetData(id, data, { pinned: true });
+    id = 'local-' + uid();
   }
+  if (!id || !(await setAssetData(id, data))) throw new Error('The image could not be loaded. Your previous brand image was kept.');
+  verifyCurrent();
   setStage({ brand: { [kind]: id } });
+  // This is the browser preference, not a durable acknowledgement of the separate stage message.
+  try { rawSet('brandImgs', { ...savedBrandImgs(), [kind]: data }); } catch {}
 }
 async function brandImage(kind, file) {
+  const scope = captureBrandScope();
   try {
     const data = await compressImage(file);
-    await brandDataUrl(kind, data);
+    await brandDataUrl(kind, data, scope);
     toast({ bgImage: 'Background image set.', overlay: 'Overlay added.', logo: 'Logo added.' }[kind]);
   } catch (err) { toast(err.message, { err: true }); }
 }
@@ -9741,7 +9761,8 @@ for (const [id, k] of [['scoreName-a', 'a'], ['scoreName-b', 'b'], ['scoreRound'
 const LOOK_KIND = { backdrop: 'bgImage', logo: 'logo', overlay: 'overlay' };
 const lookDesigner = (target) => {
   if (!isHost()) return toast('Only the host can change the brand.', { err: true });
-  openDesigner({ target, targets: ['backdrop', 'logo', 'overlay'], onUse: (t, data) => brandDataUrl(LOOK_KIND[t], data) });
+  const scope = captureBrandScope();
+  openDesigner({ target, targets: ['backdrop', 'logo', 'overlay'], onUse: (t, data) => brandDataUrl(LOOK_KIND[t], data, scope) });
 };
 $('#bgImgAiBtn')?.addEventListener('click', () => lookDesigner('backdrop'));
 $('#logoAiBtnLook')?.addEventListener('click', () => lookDesigner('logo'));
@@ -9766,9 +9787,10 @@ initPanels({
   designer: (t) => {
     if (!canProduce()) return toast('Only the host or producer can use the AI designer.', { err: true });
     const target = t === 'thumb' ? 'cover' : t;
+    const scope = captureBrandScope();
     openDesigner({ target, targets: ['cover', 'backdrop', 'logo', 'overlay'], onUse: (k, data) => {
       if (k === 'cover') { const a = document.createElement('a'); a.href = data; a.download = (S.state.title || 'thumbnail').replace(/[^a-z0-9]+/gi, '-') + '.png'; a.click(); return toast('Thumbnail saved to your downloads.'); }
-      return brandDataUrl(LOOK_KIND[k], data);
+      return brandDataUrl(LOOK_KIND[k], data, scope);
     } });
   },
   ask: (prompt) => {

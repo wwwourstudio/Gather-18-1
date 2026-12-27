@@ -1,0 +1,13 @@
+PASS actual baseline rejected upload overwrites prior local cache
+PASS candidate rejected upload preserves old cache and stage
+PASS success sequence put, decode, local stage, preference
+PASS decode failure retains previous asset and cache
+PASS guest offline path never puts and new surface distinct
+PASS guest failed decode preserves original
+PASS changed owner during put prevents local apply or decode
+PASS changed room during put prevents local apply or decode
+PASS changed stage since dialog open fails before store
+PASS changed owner since dialog open fails before store
+PASS baseline canonical guest alias stale after same-page cached preference change
+PASS candidate canonical guest alias refreshes from saved preference
+checks=12
