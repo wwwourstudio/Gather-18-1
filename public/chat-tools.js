@@ -24,7 +24,7 @@ const SHOP = [
   ['Offers', 'shop-promos'],
   ['Store connection', 'shop-shopify'],
 ];
-export function initChatTools({ navigate, canProduce }) {
+export function initChatTools({ navigate, canProduce, getState }) {
   const chat = panelFor('chat'), body = $('.chat-body', chat || document);
   if (!chat || !body || $('#studioMoreViews')) return;
   chat.classList.add('chat-tools-installed');
@@ -92,6 +92,33 @@ export function initChatTools({ navigate, canProduce }) {
     addBack(panel);
     if(!focusSection(panel,card.section))focus($('.panel-head h2',panel)||$('.chat-tool-return',panel));
   }
+  // Restore one compact manual Polls entry in the existing Chat quick bar.
+  // Navigate the single native Poll panel. Never launch, vote or post automatically.
+  const quick=$('#chatQuickBar',chat), pollSummary=$('#pollLiveSummary');
+  let pollBtn=null,pollStatus=null;
+  const syncPoll=()=>{
+    if(!quick||!pollBtn||!pollStatus)return;
+    const allowed=!!canProduce(); if(quick.hidden!==!allowed)quick.hidden=!allowed;
+    const poll=allowed&&getState?.()?.poll;
+    const parts=String(pollSummary?.textContent||'').split(' · ');
+    const status=poll&&parts.length>1?((poll.kind==='predict'?'Prediction':'Poll')+' · '+parts[0]+' · '+parts.at(-1)):'';
+    if(pollStatus.hidden!==!status)pollStatus.hidden=!status;
+    if(pollStatus.textContent!==status)pollStatus.textContent=status;
+  };
+  if(quick){
+    pollBtn=make('button','cq-btn','Polls');pollBtn.id='chatQuickPoll';pollBtn.type='button';pollBtn.setAttribute('aria-label','Open existing Polls tools');
+    pollStatus=make('span','chat-poll-status');pollStatus.id='chatPollStatus';pollStatus.hidden=true;pollStatus.setAttribute('role','status');
+    quick.replaceChildren(pollBtn,pollStatus);
+    pollBtn.addEventListener('click',()=>{
+      if(!canProduce()||chat.hidden)return;
+      open({route:'show:polls',panel:'polls',section:'poll-create'},pollBtn);
+      requestAnimationFrame(()=>{
+        const p=panelFor('polls');
+        if(canProduce()&&p&&!p.hidden){const s=$('details[data-sec="poll-create"]',p);if(s&&!s.hidden)s.open=true;focus($('#pollQ',p));}
+      });
+    });
+    if(pollSummary)new MutationObserver(syncPoll).observe(pollSummary,{childList:true,characterData:true,subtree:true});
+  }
   const sphere=$('#samBtn',chat);
   if(sphere) sphere.hidden=!canProduce();
   if(sphere){sphere.addEventListener('click',()=>open(VIEWS.find(c=>c.id==='ai'),sphere));}
@@ -149,6 +176,7 @@ export function initChatTools({ navigate, canProduce }) {
     nav.append(links); shopBody.prepend(nav);
   }
   function sync(){
+    syncPoll();
     const allowed=!!canProduce();
     if(rail && menu){
       const holder=menu.parentElement;

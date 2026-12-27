@@ -65,3 +65,10 @@ body:not(.pre) .main > .rail.studio-rail-compact .studio-more-select:focus-visib
   body:not(.pre):not(.is-guest) .main:has(> .rail.studio-rail-qualified) > #side:has(> .panel[data-panel="chat"]:not([hidden])) {flex:1 0 auto!important;min-height:300px!important;}
   body:not(.pre):not(.is-guest) .main:has(> .rail.studio-rail-qualified) #side .panel[data-panel="chat"]:not([hidden]) > .chat-body {min-height:92px!important;}
 }
+
+/* Existing Chat quick action row: one native Poll route and current status. */
+#side [data-panel="chat"] #chatQuickBar:not([hidden]) {display:flex!important;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 10px;}
+#side #chatQuickPoll {min-height:36px;color:var(--ink);padding:6px 10px;}
+#side #chatQuickPoll:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+#side #chatPollStatus {min-width:0;flex:1;font-size:12px;line-height:1.3;color:var(--ink-2);overflow-wrap:anywhere;}
+#side #chatPollStatus[hidden] {display:none!important;}

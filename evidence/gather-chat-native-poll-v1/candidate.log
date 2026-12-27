@@ -1,0 +1,24 @@
+PASS 390 actual signed-in host, no live broadcast
+PASS 390 ordinary host chat sends and echoes
+PASS genuine separately joined guest
+PASS 390 actual guest reply reaches host
+PASS 390 Chat Polls reaches native single form and actual question focus
+PASS 390 ordinary guest cannot access host Poll action
+PASS 390 real native Poll launch uses existing stage state
+PASS 390 Chat return preserves unsent draft
+PASS 390 Chat shows actual poll status
+PASS 390 actual local Watch vote reaches original poll status
+PASS 390 actual vote count reflects in Chat status
+ERRORS 390 []
+PASS 1280 actual signed-in host, no live broadcast
+PASS 1280 ordinary host chat sends and echoes
+PASS genuine separately joined guest
+PASS 1280 actual guest reply reaches host
+PASS 1280 Chat Polls reaches native single form and actual question focus
+PASS 1280 ordinary guest cannot access host Poll action
+PASS 1280 real native Poll launch uses existing stage state
+PASS 1280 Chat return preserves unsent draft
+PASS 1280 Chat shows actual poll status
+PASS 1280 actual local Watch vote reaches original poll status
+PASS 1280 actual vote count reflects in Chat status
+ERRORS 1280 []
