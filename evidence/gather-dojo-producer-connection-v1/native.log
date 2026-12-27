@@ -1,0 +1,13 @@
+PASS actual Producer form + real API + Axiom loopback explicit manual preview at 390
+PASS actual Producer form + real API + Axiom loopback explicit manual preview at 1280
+✔ actual scoped Gather API to pinned Axiom Matrix and loopback status, no model action (1925.631762ms)
+✔ typed navigation only after explicit confirmation; raw prompt never transmitted (2.652447ms)
+✔ stale result and malformed status cannot navigate (0.393912ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2096.305446

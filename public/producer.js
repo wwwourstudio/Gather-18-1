@@ -1,4 +1,5 @@
 import { replaceKids } from './ui.js';
+import { createDojoProducerPreview } from './dojo-producer-preview.js';
 
 // The AI producer (default name Sam): you talk or type to it and it runs the show, plus the one speech
 // recogniser shared by captions and the wake word.
@@ -14,7 +15,7 @@ export function createProducer(app) {
   S.aiName = store.get('aiName', 'Sam');
   S.aiWake = false;
   S.aiStatus = 'idle';
-  const AI_STATE = { idle: 'Dojo unavailable', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' };
+  const AI_STATE = { idle: 'Producer controls', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' };
   function setAiStatus(st) {
     S.aiStatus = st;
     for (const id of ['#cmdBar', '#aiDock', '#aiHead']) $(id).dataset.status = st;
@@ -24,8 +25,8 @@ export function createProducer(app) {
   }
   function renderProducerUI() {
     const host = isHost();
-    $('#cmdInput').placeholder = 'Dojo unavailable — keep your draft';
-    $('#aiInput').placeholder = 'Dojo unavailable — keep your draft';
+    $('#cmdInput').placeholder = 'Status or open controller, layouts, chat';
+    $('#aiInput').placeholder = 'Status or open controller, layouts, chat';
     $('#aiWakeHint').textContent = 'Dojo wake word unavailable.';
     for (const id of ['#cmdName', '#aiTitle', '#aiDockName']) $(id).textContent = 'Producer';
     $('#aiDock').hidden = !host || !S.studio;
@@ -165,11 +166,12 @@ export function createProducer(app) {
     const m = t.match(/^(.{20,260}?[.!?])(\s|$)/);
     return m ? m[1] : t.slice(0, 260);
   }
+  const typedProducer = createDojoProducerPreview({credentials:creds,
+    confirmedHost:()=>S.phase==='online'&&!!S.studio&&!!S.id&&!!S.tok&&S.host===S.id,
+    navigate:setTab,toast,confirmAction:message=>window.confirm(message)});
   async function askProducer(text) {
     if (!String(text || '').trim()) return;
-    if (!isHost()) return toast('Only the host can direct the AI.', { err: true });
-    toast('Dojo is not connected yet. Your draft is retained; use the manual studio controls.', { err: true });
-    return false;
+    return typedProducer.ask(text);
   }
   async function askStageVision() {
     toast('Dojo stage vision is not connected yet.', { err: true });

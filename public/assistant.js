@@ -147,7 +147,7 @@ export function createAssistant(app) {
     setStage({ elements: elementsCopy().filter((x) => x.type !== 'ai') });
   }
   function renderAIPanel() {
-    const host = isHost();
+    const host = isHost() && S.phase === 'online' && !!S.studio && !!S.id && S.host === S.id;
     S.aiProv = 'dojo';
     $('#aiProv button')?.setAttribute('aria-checked', 'true');
     $('#aiKey').value = '';
@@ -155,16 +155,16 @@ export function createAssistant(app) {
     $('#aiKey').disabled = true;
     $('#aiModel').disabled = true;
     $('#aiKeyLabel').textContent = 'External API keys disabled';
-    $('#aiKeyHelp').textContent = 'Dojo is not connected yet. Manual studio controls remain available.';
-    $('#aiSub').textContent = 'Dojo — not connected';
+    $('#aiKeyHelp').textContent = 'General Dojo chat is not qualified. The confirmed host can request a scoped status or manual control preview.';
+    $('#aiSub').textContent = 'Producer · status and controls';
     $('#aiHouseNote').hidden = true;
     $('#aiInput').disabled = !host;
     $('#aiAsk').disabled = !host || S.ai.busy;
     if (S.ai.busy) $('#aiAsk').setAttribute('aria-busy', 'true'); else $('#aiAsk').removeAttribute('aria-busy');
     $('#aiHostNote').hidden = host;
     $('#chatFilterAi').textContent = 'Producer';
-    $('#samBtn')?.setAttribute('aria-label', 'Open Producer tools — Dojo not connected'); $('#samBtn')?.setAttribute('data-tip', 'Producer · Dojo not connected');
-    $('#aiInput').placeholder = 'Dojo unavailable — keep your draft';
+    $('#samBtn')?.setAttribute('aria-label', 'Open Producer status and controls'); $('#samBtn')?.setAttribute('data-tip', 'Producer · status and controls');
+    $('#aiInput').placeholder = 'Status or open controller, layouts, chat';
     const chatHintEl = $('#chatHint');
     if (chatHintEl) {
       const scope = S.chatScope || (S.state?.chatOpts?.defaultScope === 'guests' ? 'guests' : 'every');
