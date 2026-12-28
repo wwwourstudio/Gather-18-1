@@ -141,6 +141,10 @@ function showTip(el) {
   el.setAttribute('aria-describedby', t.id);
   tipFor = el;
 }
+// Refresh only the already-visible tooltip belonging to this exact control.
+export function refreshTooltipFor(el) {
+  if (tipFor === el && tip?.classList.contains('show')) showTip(el);
+}
 function hideTip() {
   clearTimeout(tipTimer);
   if (tipFor) tipFor.removeAttribute('aria-describedby');

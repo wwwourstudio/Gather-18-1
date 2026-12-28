@@ -1,6 +1,6 @@
 import { createAudioChain, createVideoFx, needsProcessing } from './fx.js';
 import { initPanels, refreshSections } from './panels.js';
-import { icon, busy, togglePopover, cssEsc, replaceKids } from './ui.js';
+import { icon, busy, togglePopover, cssEsc, replaceKids, refreshTooltipFor } from './ui.js';
 import { hypeReading } from './hype.js';
 import { TIERS, tierOf, drawOrder, isSystem, ensureSystem, blockerFor, snapMove, snapResize, resolve, SAFE, GRID, PRESETS, materialize } from './layout.js';
 import { createNotifier } from './notify.js';
@@ -6715,6 +6715,14 @@ function applyAudienceSub(sub) {
 }
 document.addEventListener('gather:aud-jump', (e) => { if (e.detail?.group) setTab(e.detail.group === 'gaming' ? 'gaming' : 'show:' + e.detail.group); });
 document.addEventListener('gather:aud-sync', () => { if (S.tab === 'show') applyAudienceSub(S.audSub); });
+function syncPanelToggle(closed) {
+  const button = $('#panelToggle');
+  const label = closed ? 'Show the panel' : 'Hide the panel';
+  button.setAttribute('aria-expanded', String(!closed));
+  button.setAttribute('aria-label', label);
+  button.dataset.tip = label;
+  refreshTooltipFor(button);
+}
 function setTab(tab) {
   const raw = TAB_ALIAS[tab] || tab;
   const a = typeof raw === 'string' ? raw : '';
@@ -6728,7 +6736,7 @@ function setTab(tab) {
     else { S.audSub = sub; panel = S.audSub === 'polls' ? 'polls' : 'show'; rail = 'show'; }
   }
   S.tab = rail;
-  document.body.classList.remove('panel-closed'); $('#panelToggle').setAttribute('aria-expanded', 'true');
+  document.body.classList.remove('panel-closed'); syncPanelToggle(false);
   lifecycle?.resetPhaseFilterIfHidden?.(rail);
   $$('.rail-btn').forEach((b) => { const on = b.dataset.tab === rail; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $$('.panel').forEach((p) => (p.hidden = p.dataset.panel !== panel));
@@ -6915,8 +6923,7 @@ $$('.aud-seg [data-aud]').forEach((b) => b.addEventListener('click', () => {
 // Hide the panel to give the stage the room; any tab brings it back.
 $('#panelToggle').onclick = () => {
   const closed = document.body.classList.toggle('panel-closed');
-  $('#panelToggle').setAttribute('aria-expanded', !closed);
-  $('#panelToggle').dataset.tip = closed ? 'Show the panel' : 'Hide the panel';
+  syncPanelToggle(closed);
   if (closed) { $$('.rail-btn').forEach((x) => { x.classList.remove('on'); x.removeAttribute('aria-current'); }); syncCompactDeckForPanel(S.tab); } else setTab(S.tab);
 };
 $$('.look-seg [data-look]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.look)));
