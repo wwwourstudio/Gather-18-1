@@ -5855,7 +5855,7 @@ const HELP = [
   ['Show Twitch or Rumble chat on stage', 'chat overlay twitch rumble comments', 'show:stage', '#overlaySwitch', 'Audience → Stage → Stage options'],
   ['Switch scenes / layouts', 'scene layout switch arrange', 'layouts', '#editToggle', 'Stage → Layout'],
   ['Present slides, a screen or a video', 'present pdf slides screen share video', null, '#shareBtn', 'Present button in the dock'],
-  ['Ask your AI', 'ai claude chatgpt gemini grok research', 'ai', '#aiInput', 'AI'],
+  ['Producer · manual studio tools', 'ask your ai claude chatgpt gemini grok research dojo producer assistant manual tools status draft', 'ai', '#aiQuick', 'Producer → General AI unavailable'],
   ['Add a banner or ticker', 'banner lower third ticker headline', 'overlays', '#bannerText', 'Stage → Overlays'],
   ['Upload custom chat emotes', 'emote emoji custom sticker chat', 'overlays', '#emoteName', 'Stage → Overlays → Custom emotes'],
   ['Change stage colours, fonts and animations', 'brand colour color font animation style', 'brand', '#fontCardGrid', 'Stage → Brand'],
