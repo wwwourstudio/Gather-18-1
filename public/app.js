@@ -1217,11 +1217,12 @@ async function pollLoop(gen) {
     const beat = Date.now() - lastBeat > 4000;
     let n = 0;
     try {
+      const receiptScope = { gen, studio: S.studio, member: S.id };
       const r = await api('poll', { ...creds(), beat });
       if (gen !== pollGen) return;
       if (beat) lastBeat = Date.now();
       n = r.msgs.length;
-      for (const m of r.msgs) await onServer(m);
+      for (const m of r.msgs) await onServer(m, receiptScope);
       if (fails) { fails = 0; setPhase('online'); }
     } catch (e) {
       if (gen !== pollGen) return;
@@ -1295,7 +1296,7 @@ async function join(code, opts = {}) {
   await onServer(r);
 }
 
-async function onServer(m) {
+async function onServer(m, receiptScope) {
   switch (m.type) {
     case 'joined': {
       const wasHosting = isHost() && !S.studio;
@@ -1441,6 +1442,10 @@ async function onServer(m) {
         if (idx >= 0) S.feed.splice(idx, 1);
         renderChatMood();
         applyChatFilters();
+        // Only the existing authenticated poll receipt can identify an actual deletion.
+        if (receiptScope?.gen === pollGen && receiptScope.studio === S.studio && receiptScope.member === S.id) {
+          for (const fn of chatDeleteSubs) { try { fn({ id, studio: receiptScope.studio }); } catch {} }
+        }
       }
       break;
     }
@@ -5474,6 +5479,7 @@ async function uploadBrandAssets(brand) {
 }
 const brandSyncSubs = [];
 const stateSyncSubs = [];
+const chatDeleteSubs = [];
 function notifyBrandSync() {
   const b = S.state?.brand || {};
   for (const fn of brandSyncSubs) { try { fn(b); } catch {} }
@@ -9580,7 +9586,7 @@ function ensureStudioTools() {
   if (!toolsLoadP) {
     toolsLoadP = Promise.all([
       import('/mood-chart.js?v=20261126h').catch(() => null),
-      import('./studio-tools.js?v=20261228-ticker1'),
+      import('./studio-tools.js?v=20261228-tickerdelete1'),
     ])
       .then(([, toolsMod]) => {
         if (!studioToolsReady && typeof toolsMod?.initStudioTools === 'function') {
@@ -10179,6 +10185,7 @@ const sharedToolsApi = {
     brandSyncSubs.push(fn);
     try { fn(S.state?.brand || {}); } catch {}
   },
+  onChatDeleted: (fn) => { if (typeof fn === 'function') chatDeleteSubs.push(fn); },
   onStateSync: (fn) => {
     if (typeof fn !== 'function') return;
     stateSyncSubs.push(fn);

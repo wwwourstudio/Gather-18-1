@@ -3398,6 +3398,8 @@ function initMultiCamPreview(api) {
   let lastSeenSuperId = '';
   let currentSuperItem = null;
   let currentTickerMsg = null;
+  let currentTickerRoom = '';
+  let currentTickerDeleted = false;
 
   const isDeckVisible = () => mode !== 'docked' || !mount.closest('.panel')?.hidden || (Date.now() - externalPeerLastSeen < 15000);
   const makeInitials = (name) => String(name || 'G').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || 'G';
@@ -3687,6 +3689,8 @@ function initMultiCamPreview(api) {
     const msgs = api.getRecentMessages?.() || [];
     if (!msgs.length) {
       currentTickerMsg = null;
+      currentTickerRoom = '';
+      currentTickerDeleted = false;
       syncTickerNavigation(msgs);
       tickWho.textContent = 'Live feed';
       tickTxt.textContent = 'No comments yet. Viewer & studio comments rotate here automatically.';
@@ -3702,7 +3706,9 @@ function initMultiCamPreview(api) {
     } else if (tickIdx >= msgs.length) {
       tickIdx = msgs.length - 1;
     }
-    const m = msgs[tickIdx];
+    const m = msgs[tickIdx], room = api.getStudioCode?.() || '';
+    if (room !== currentTickerRoom || currentTickerMsg?.id !== m.id || currentTickerMsg?.src !== m.src) currentTickerDeleted = false;
+    currentTickerRoom = room;
     currentTickerMsg = m;
     syncTickerNavigation(msgs);
     const srcTag = m.src && m.src !== 'studio' ? ` · ${m.src}` : '';
@@ -3716,9 +3722,9 @@ function initMultiCamPreview(api) {
     if (tickStageBtn) {
       const feat = api.getFeatured?.();
       const isFeat = !!(feat && feat.id === m.id);
-      tickStageBtn.disabled = !api.isHost?.();
-      tickStageBtn.textContent = isFeat ? 'On air' : 'Stage';
-      tickStageBtn.classList.toggle('is-on', isFeat);
+      tickStageBtn.disabled = currentTickerDeleted || !api.isHost?.();
+      tickStageBtn.textContent = currentTickerDeleted ? 'Deleted' : isFeat ? 'On air' : 'Stage';
+      tickStageBtn.classList.toggle('is-on', isFeat && !currentTickerDeleted);
     }
   }
 
@@ -4106,8 +4112,20 @@ function initMultiCamPreview(api) {
     tickPauseBtn.setAttribute('aria-pressed', String(tickPaused));
     tickPauseBtn.textContent = tickPaused ? '▶' : '⏸';
   });
+  // A deletion receipt is distinct from Hide, a state refresh, or the recent-message cutoff.
+  api.onChatDeleted?.(({ id, studio }) => {
+    if (!currentTickerMsg || currentTickerMsg.id !== id || currentTickerRoom !== studio || api.getStudioCode?.() !== studio) return;
+    currentTickerDeleted = true;
+    if (tickStageBtn) {
+      const focused = tickStageBtn.ownerDocument.activeElement === tickStageBtn;
+      tickStageBtn.disabled = true;
+      tickStageBtn.textContent = 'Deleted';
+      tickStageBtn.classList.remove('is-on');
+      if (focused && tickPauseBtn?.getClientRects().length) tickPauseBtn.focus({ preventScroll: true });
+    }
+  });
   tickStageBtn?.addEventListener('click', () => {
-    if (!currentTickerMsg) return;
+    if (!currentTickerMsg || currentTickerDeleted) return;
     const feat = api.getFeatured?.();
     if (feat && feat.id === currentTickerMsg.id) {
       handleCommand('featureComment', { clear: true });
