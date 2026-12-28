@@ -57,7 +57,11 @@ const fakeSR = () => {
   // 4 brand options reach the guest
   await a.click('[data-tab="look"]'); await a.click('.look-seg:visible [data-look="brand"]');
   await openStudioSection(a, 'brand', 'text'); await a.click('#fontCardGrid [data-font="playfair"]'); await a.click('#tagSeg [data-tag="glass"]'); await a.click('.look-seg:visible [data-look="overlays"]'); await a.click('#frameSeg [data-frame="corners"]');
-  await a.setInputFiles('#logoFile', SP + '/logo.png');
+  await a.click('.look-seg:visible [data-look="brand"]'); await openStudioSection(a, 'brand', 'logo');
+  const logoChooser = a.waitForEvent('filechooser');
+  await a.click('#logoPick'); await (await logoChooser).setFiles(SP + '/logo.png');
+  await a.waitForSelector('#logoCropDlg[open]');
+  await a.getByRole('button', { name: 'Save square logo', exact: true }).click();
   await b.waitForFunction(() => { const br = window.__gather.state.brand; return br.frame === 'corners' && br.tag === 'glass' && br.font === 'playfair' && br.logo && window.__gather.assets.get(br.logo)?.img; }, null, { timeout: 8000 });
   console.log('4 brand synced to guest (font, tag, frame, logo):', true);
   await a.click('[data-tab="look"]'); await a.click('.look-seg:visible [data-look="overlays"]'); await openStudioSection(a, 'overlays', 'stage'); await a.click('#bannerShow');
