@@ -75,7 +75,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <link rel="stylesheet" href="/panels.css?v=20261224a">
 <link rel="stylesheet" href="/gaming-panel.css?v=20261227b">
 <link rel="stylesheet" href="/chat-tools.css?v=3">
-<link rel="stylesheet" href="/stage-control-compact.css?v=1">
+<link rel="stylesheet" href="/stage-control-compact.css?v=20261228-ticker1">
 <script type="module" src="/stage-control-compact.js?v=1"></script>
 <link rel="stylesheet" href="/reports-panel.css?v=1">
 <link rel="stylesheet" href="/settings-compact.css?v=1">
@@ -1945,15 +1945,15 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
                 <div class="ctk-head">
                   <span class="ctk-lbl"><i class="ctk-dot" aria-hidden="true"></i>Live Comment Ticker</span>
                   <div class="ctk-nav">
-                    <button type="button" class="ctk-ic" id="ctrlTickPrev" aria-label="Previous comment">‹</button>
+                    <button type="button" class="ctk-ic" id="ctrlTickPrev" disabled aria-label="Previous comment">‹</button>
                     <button type="button" class="ctk-ic" id="ctrlTickPause" aria-label="Pause comment rotation" aria-pressed="false">⏸</button>
-                    <button type="button" class="ctk-ic" id="ctrlTickNext" aria-label="Next comment">›</button>
+                    <button type="button" class="ctk-ic" id="ctrlTickNext" disabled aria-label="Next comment">›</button>
                   </div>
                 </div>
                 <div class="ctk-track">
                   <div class="ctk-slide" id="ctrlTickSlide">
                     <span class="ctk-who" id="ctrlTickWho">Studio chat</span>
-                    <span class="ctk-txt" id="ctrlTickTxt">Live viewer &amp; studio comments rotate here automatically.</span>
+                    <span class="ctk-txt" id="ctrlTickTxt">No comments yet. Viewer &amp; studio comments rotate here automatically.</span>
                   </div>
                   <button type="button" class="ctk-stage-btn" id="ctrlTickStage" disabled>Stage</button>
                 </div>
@@ -3568,7 +3568,7 @@ body.pre #dock, body.pre .dock, #dock[hidden] { display: none !important; }
 <button type="button" class="audio-unblock glass raised" id="audioUnblock" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#i-play"/></svg>Your browser paused your guests’ sound. Click to hear them.</button>
 <div class="media-sink" id="mediaSink" aria-hidden="true"></div>
 
-<script src="/app.js?v=20261228-deckrole1" type="module"></script>
+<script src="/app.js?v=20261228-ticker1" type="module"></script>
 <script type="module">import { startHero3D, startLandingPreview, tiltPreview } from '/hero3d.js?v=20261219d'; tiltPreview(); startLandingPreview(); startHero3D();</script>
 </body>
 </html>

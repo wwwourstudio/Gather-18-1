@@ -94,3 +94,6 @@ body:not(.pre):not(.deck-closed) #deck .deck-body:has(#rundownDeckLayer.on) {hei
  body:not(.pre):not(.editing):has(#side > .panel[data-panel="layouts"]:not([hidden]),#side > .panel[data-panel="controller"]:not([hidden])) .stage-card .stage {width:min(100%,calc(26dvh * 16 / 9))!important;max-height:26dvh!important;}
  body:not(.pre):not(.editing):has(#side > .panel[data-panel="layouts"]:not([hidden]),#side > .panel[data-panel="controller"]:not([hidden])) .stage-card .stage.vertical {width:min(100%,calc(26dvh * 9 / 16))!important;max-height:26dvh!important;}
 }
+
+/* The existing comment navigation cannot change items until two are available. */
+#ctrlTicker .ctk-ic:disabled {opacity:.45;cursor:not-allowed;}

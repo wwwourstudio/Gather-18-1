@@ -9580,7 +9580,7 @@ function ensureStudioTools() {
   if (!toolsLoadP) {
     toolsLoadP = Promise.all([
       import('/mood-chart.js?v=20261126h').catch(() => null),
-      import('./studio-tools.js?v=20261227-clipready1'),
+      import('./studio-tools.js?v=20261228-ticker1'),
     ])
       .then(([, toolsMod]) => {
         if (!studioToolsReady && typeof toolsMod?.initStudioTools === 'function') {

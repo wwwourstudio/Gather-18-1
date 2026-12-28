@@ -3669,13 +3669,27 @@ function initMultiCamPreview(api) {
     if (superAirBtn) superAirBtn.textContent = top.status === 'pending' ? 'Air' : 'Stage';
   }
 
+  function syncTickerNavigation(msgs) {
+    // A paused comment can outlive the recent list. A sole *different* item
+    // is still a useful manual navigation target; compare stable identity.
+    const sameCurrent = currentTickerMsg && msgs.length === 1
+      && msgs[0].id === currentTickerMsg.id && msgs[0].src === currentTickerMsg.src;
+    const disable = !msgs.length || (msgs.length === 1 && (!currentTickerMsg || sameCurrent));
+    for (const button of [tickPrevBtn, tickNextBtn]) {
+      if (!button || button.disabled === disable) continue;
+      const focused = button.ownerDocument.activeElement === button;
+      button.disabled = disable;
+      if (disable && focused && tickPauseBtn?.getClientRects().length) tickPauseBtn.focus({ preventScroll: true });
+    }
+  }
   function renderTicker(step = 0) {
     if (!tickWho || !tickTxt) return;
     const msgs = api.getRecentMessages?.() || [];
     if (!msgs.length) {
       currentTickerMsg = null;
+      syncTickerNavigation(msgs);
       tickWho.textContent = 'Live feed';
-      tickTxt.textContent = 'Viewer & studio comments rotate here automatically.';
+      tickTxt.textContent = 'No comments yet. Viewer & studio comments rotate here automatically.';
       if (tickStageBtn) {
         tickStageBtn.disabled = true;
         tickStageBtn.textContent = 'Stage';
@@ -3690,6 +3704,7 @@ function initMultiCamPreview(api) {
     }
     const m = msgs[tickIdx];
     currentTickerMsg = m;
+    syncTickerNavigation(msgs);
     const srcTag = m.src && m.src !== 'studio' ? ` · ${m.src}` : '';
     tickWho.textContent = `${m.name}${srcTag}${m.paid ? ` · ${m.paid}` : ''}`;
     tickTxt.textContent = m.text || '(attachment)';
@@ -4121,7 +4136,15 @@ function initMultiCamPreview(api) {
 
   if (!tickTimer) {
     tickTimer = setInterval(() => {
-      if (!tickPaused && isDeckVisible()) renderTicker(1);
+      if (!isDeckVisible()) return;
+      if (!tickPaused) renderTicker(1);
+      else {
+        const msgs = api.getRecentMessages?.() || [];
+        // Fill a previously empty ticker once, or clear the final stale
+        // comment when nothing remains. Otherwise preserve the paused item.
+        if ((!currentTickerMsg && msgs.length) || (currentTickerMsg && !msgs.length)) renderTicker(0);
+        else syncTickerNavigation(msgs);
+      }
     }, 4500);
   }
 
