@@ -4,12 +4,15 @@ const { chromium } = require('playwright');
 const B = process.env.GATHER_URL || 'http://localhost:8080';
 // Chatting on the watch page needs an account: sign up from the "Sign in to chat" box (email + password).
 const signUp = async (page, name) => {
-  if (!(await page.isVisible('#wSignDlg'))) await page.click('#wMe');
+  if (!(await page.isVisible('#wSignDlg'))) {
+    await page.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    await page.click('#wText');
+  }
   await page.waitForSelector('#wSignDlg[open]');
   if (!(await page.isVisible('#wSignNameRow'))) await page.click('#wSignMode');
   await page.fill('#wSignName', name); await page.fill('#wSignEmail', `${name.toLowerCase()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`);
   await page.fill('#wSignPass', 'correct horse battery'); await page.check('#wSignAgree'); await page.click('#wSignGo');
-  await page.waitForFunction(() => !document.querySelector('#wSignDlg').open, null, { timeout: 10000 });
+  await page.waitForFunction((name) => !document.querySelector('#wSignDlg').open && !document.querySelector('#wText').readOnly && document.querySelector('#wAcctLabel')?.textContent === name, name, { timeout: 10000 });
 };
 
 const post = (a, b) => fetch(`${B}/api/studio?action=${a}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, ...(await r.json().catch(() => ({}))) }));
@@ -85,9 +88,13 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     check('chat collapses from its header, and a Chat tab appears', await w.evaluate(() => document.querySelector('#wv').classList.contains('no-chat')) && await w.isVisible('#wChatReopen'));
     await w.click('#wChatReopen');
     check('…and the Chat tab brings it back', await w.evaluate(() => !document.querySelector('#wv').classList.contains('no-chat')) && await w.isVisible('#wText'));
+    // The current signed-out composer is read-only; attempting Send opens the account dialog.
+    await w.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    await w.click('#wSend');
+    check('a signed-out viewer who attempts to send is asked to sign in', await w.waitForSelector('#wSignDlg[open]', { timeout: 5000 }).then(() => true).catch(() => false));
+    check('no signed-out message reaches studio chat', !(await a.evaluate(() => [...document.querySelectorAll('#msgs .msg.ext')].some(li => /Hello from the watch page/.test(li.textContent)))));
+    await signUp(w, 'Jordan');
     await w.fill('#wText', 'Hello from the watch page'); await w.click('#wSend');
-    check('a signed-out viewer who sends a message is asked to sign in', await w.waitForSelector('#wSignDlg[open]', { timeout: 5000 }).then(() => true).catch(() => false));
-    await signUp(w, 'Jordan'); // the message waiting in the box goes out once they're signed in
     const inStudio = await a.waitForFunction(() => [...document.querySelectorAll('#msgs .msg.ext')].some((li) => /Hello from the watch page/.test(li.textContent)), null, { timeout: 10000 }).then(() => true).catch(() => false);
     check('viewer chat reaches the studio chat', inStudio);
     // Super chats are on, but this site has no Stripe connected: no tip button, so nobody is sent to pay elsewhere.
