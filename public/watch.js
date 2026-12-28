@@ -963,10 +963,14 @@ function setAmbient(stream) {
 }
 
 function toggleChat() {
+  const focusWasInChat = $('#wChat')?.contains(document.activeElement);
   const off = $('#wv').classList.toggle('no-chat');
   $('#wChatToggle').setAttribute('aria-pressed', String(off));
   $('#wChatToggle').setAttribute('aria-label', off ? 'Show chat (C)' : 'Hide chat (C)');
   store.set('noChat', off);
+  // If an explicit collapse hid the focused chat control, keep keyboard users on its visible reopen button.
+  const reopen = $('#wChatReopen');
+  if (off && focusWasInChat && reopen?.getClientRects().length) reopen.focus({ preventScroll: true });
 }
 $('#wChatToggle').onclick = toggleChat;
 $('#wChatCollapse').onclick = toggleChat;
