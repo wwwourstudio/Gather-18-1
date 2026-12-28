@@ -134,7 +134,11 @@ async function api(action, body = {}) {
     check('clear log empties crew log history', true);
 
     // Schedule upcoming show via Audience tab
-    await hostPage.click('[data-tab="show"]');
+    await hostPage.locator('#studioMoreViews').selectOption('audience');
+    await hostPage.locator('#side .panel[data-panel="show"]').waitFor({state:'visible'});
+    await hostPage.locator('.aud-seg:visible [data-aud="watch"]').click();
+    const schedule=hostPage.locator('.panel[data-panel="show"] details[data-sec="schedule"]');
+    if (!(await schedule.evaluate(el=>el.open))) await schedule.locator(':scope > summary').click();
     await hostPage.fill('#schedTitle', 'Saturday Live Drop');
     await hostPage.click('#schedAddBtn');
     await hostPage.waitForFunction(() => /Saturday Live Drop/.test(document.querySelector('#schedList')?.textContent || ''), null, { timeout: 5000 });
