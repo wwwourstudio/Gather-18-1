@@ -67,7 +67,12 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
     const a = await mk();
     await a.goto(B + '/'); await a.click('#enterStage'); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.fill('#enterName', 'Maya Host'); await a.click('#enterGo');
     await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); const sc2 = (await a.evaluate(() => window.__gather.studio)).trim(); await a.keyboard.press('Escape');
-    await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="supers"]'); await a.check('#wpSupers');
+    await a.locator('#studioMoreViews').selectOption('audience');
+    await a.locator('#side .panel[data-panel="show"]').waitFor({state:'visible'});
+    await a.locator('.aud-seg:visible [data-aud="supers"]').click();
+    const payments=a.locator('.panel[data-panel="show"] details[data-sec="supers"]');
+    if (!(await payments.evaluate(el=>el.open))) await payments.locator(':scope > summary').click();
+    await a.check('#wpSupers');
     check('Get paid says super chats need Stripe before viewers see the tip button', /Stripe/.test(await a.textContent('#wpPayStatus')));
     await a.click('[data-tab="chat"]');
     const w = await mk();
