@@ -3,6 +3,19 @@
 // errors show above open dialogs, and guests see that the show is being recorded.
 const { chromium } = require('playwright');
 const URL0 = process.env.GATHER_URL || 'http://localhost:8080';
+// Prior backstage invitations are actionable, intentionally persistent notices. A user
+// can dismiss their own earlier notices before opening a new dialog.
+async function dismissPriorBackstageNotices(page) {
+  for (const name of ['Jordan Guest', 'Sam Third']) {
+    const notice = page.locator('#toasts .toast').filter({hasText: name + ' is backstage'}).filter({has:page.locator('.toast-act')});
+    const close = notice.getByRole('button', {name:'Dismiss notification'});
+    if (await close.waitFor({state:'visible',timeout:6000}).then(()=>true).catch(()=>false)) {
+      await close.click();
+      await notice.waitFor({state:'hidden'});
+    }
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const mk = async () => { const c = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/twitch|favicon|404|423|403/.test(m.text()) && p.errs.push(m.text())); return p; };
@@ -45,9 +58,21 @@ const URL0 = process.env.GATHER_URL || 'http://localhost:8080';
     check('the stream-key field keeps what you typed when someone joins', key.v === 'partial-key' && key.focused === 'key', JSON.stringify(key));
     check('the Go live button says why it can’t go yet', !(await a.isVisible('#liveWhy')) || /key|destination|Send|host/i.test(await a.textContent('#liveWhy')));
 
+    // The previous two guests may have left actionable backstage notices in the
+    // single-slot queue. Dismiss those using their visible close actions before reopening
+    // the existing dialog; the field-preservation assertions above already ran.
+    await a.keyboard.press('Escape');
+    await a.locator('#liveDlg').waitFor({state:'hidden'});
+    await dismissPriorBackstageNotices(a);
+    await a.click('#liveTop'); await a.waitForSelector('#liveDlg[open]');
     // A toast that fires while the dialog is open is on top of it, not hidden behind.
-    await c.evaluate(() => document.querySelector('#leaveBtn').click());
-    await c.goto(URL0 + '/s/' + code); await c.waitForSelector('#enterDlg[open]'); await c.fill('#enterName', 'Riley Fourth'); await c.click('#enterGo');
+    // Leave itself navigates to the landing screen. Wait for the real,
+    // hydrated no-studio state before navigating this same browser again.
+    await c.locator('#leaveBtn').click();
+    await c.waitForURL(url => url.origin === new URL(URL0).origin && url.pathname === '/', { waitUntil: 'domcontentloaded' });
+    await c.waitForFunction(() => !!window.__gather && !window.__gather.studio && location.pathname === '/');
+    await c.locator('#enterStage').waitFor({ state: 'visible' });
+    await c.goto(URL0 + '/s/' + code, { waitUntil: 'domcontentloaded' }); await c.waitForSelector('#enterDlg[open]'); await c.fill('#enterName', 'Riley Fourth'); await c.click('#enterGo');
     const onTop = await a.waitForFunction(() => {
       const t = [...document.querySelectorAll('#toasts .toast')].find((x) => /Riley Fourth joined/.test(x.textContent));
       if (!t) return false;
@@ -57,6 +82,7 @@ const URL0 = process.env.GATHER_URL || 'http://localhost:8080';
       return document.querySelector('#toasts').matches(':popover-open') && r.x >= 0 && r.y >= 0 && r.bottom <= innerHeight / 2;
     }, null, { timeout: 30000 }).then(() => true).catch(() => false);
     check('toasts show above an open dialog', onTop);
+    await c.waitForFunction(room => window.__gather?.studio === room && window.__gather.host !== window.__gather.id && !document.querySelector('#enterDlg')?.open, code);
     await a.keyboard.press('Escape');
 
     // Recording: the guest sees a lasting REC badge, not just a 3-second toast.
