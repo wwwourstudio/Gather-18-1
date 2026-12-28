@@ -8096,7 +8096,7 @@ function renderRundown() {
       const go = document.createElement('button');
       go.type = 'button';
       go.className = 'btn sm ' + (seg.active ? 'ghost' : 'primary');
-      go.textContent = seg.active ? 'Live' : 'Go live';
+      go.textContent = seg.active ? 'Active' : 'Start segment';
       go.disabled = !!seg.active;
       go.onclick = () => activateRundownSeg(seg.id);
       const up = document.createElement('button');
