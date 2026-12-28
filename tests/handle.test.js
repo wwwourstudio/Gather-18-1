@@ -41,11 +41,23 @@ const post = (api, action, body, token) => fetch(`${B}/api/${api}?action=${actio
 
     // The host claims it from the Show panel.
     const ctx = await bh.newContext({ viewport: { width: 1440, height: 900 } });
-    await ctx.addInitScript((t) => { if (!localStorage.getItem('gather:acctToken')) localStorage.setItem('gather:acctToken', JSON.stringify(t)); }, up.token);
     const a = await ctx.newPage(); a.on('pageerror', (e) => errs.push(e.message));
-    await a.goto(B + '/'); await a.click('#enterStage'); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.click('#enterGo');
+    // Sign in to the same API-created test account through the visible account dialog.
+    await a.goto(B + '/'); await a.click('#userBtn'); await a.locator('#acctDlg').waitFor({state:'visible'});
+    await a.click('#acTabs [data-ac="in"]'); await a.fill('#acEmail', `maya-${n}@example.com`); await a.fill('#acPass', 'correct horse'); await a.click('#acGo');
+    await a.waitForFunction(() => document.querySelector('#userLabel')?.textContent === 'Maya Host');
+    await a.locator('#acctDlg .modal-close').click();
+    await a.click('#enterStage'); await a.fill('#wTitle','Synthetic named page test'); await a.locator('#wOptPrivacy').selectOption('public'); await a.locator('#wOptAutoRec').uncheck(); await a.locator('#wOptCountdown').uncheck(); await a.click('#wGo'); await a.waitForSelector('#enterDlg[open]'); await a.fill('#enterName','Maya Host');
+    const safety=a.locator('#faceSafetyChk');
+    if(await safety.isEnabled() && await safety.isChecked()) await safety.uncheck(); // optional check; synthetic browser only
+    await a.click('#enterGo');
     await a.waitForFunction(() => !!window.__gather?.studio && !document.querySelector('#enterDlg')?.open, null, { timeout: 15000 }); const code = (await a.evaluate(() => window.__gather.studio)).trim(); await a.keyboard.press('Escape');
-    await a.click('[data-tab="show"]');
+    // Audience is in the visible More menu; Watch is the existing named-page controls.
+    await a.locator('#studioMoreViews').selectOption('audience');
+    await a.locator('#side .panel[data-panel="show"]').waitFor({state:'visible'});
+    await a.locator('.aud-seg:visible [data-aud="watch"]').click();
+    const watchSection=a.locator('.panel[data-panel="show"] details[data-sec="watch"]');
+    if (!(await watchSection.evaluate(el=>el.open))) await watchSection.locator(':scope > summary').click();
     check('Show panel offers to claim a name', await wait(a, () => !document.querySelector('#wpHandle').disabled && /Claim/.test(document.querySelector('#wpHandleSave').textContent)));
     await a.fill('#wpHandle', name.toUpperCase()); await a.click('#wpHandleSave');
     check('claimed: the watch link is now /w/<name>', await wait(a, () => document.querySelector('#wpUrl').textContent.endsWith('/w/' + document.querySelector('#wpHandle').value)));
