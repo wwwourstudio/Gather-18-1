@@ -8,12 +8,15 @@ let ok = true;
 const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); if (!cond) ok = false; };
 const wait = (p, fn, arg, ms = 12000) => p.waitForFunction(fn, arg, { timeout: ms, polling: 150 }).then(() => true).catch(() => false);
 const signUp = async (page, name) => {
-  if (!(await page.isVisible('#wSignDlg'))) await page.click('#wMe');
+  if (!(await page.isVisible('#wSignDlg'))) {
+    await page.waitForFunction(() => document.querySelector('#wText')?.readOnly);
+    await page.click('#wText'); // current visible signed-out composer opens the account dialog
+  }
   await page.waitForSelector('#wSignDlg[open]');
   if (!(await page.isVisible('#wSignNameRow'))) await page.click('#wSignMode');
   await page.fill('#wSignName', name); await page.fill('#wSignEmail', `${name.toLowerCase()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`);
   await page.fill('#wSignPass', 'correct horse battery'); await page.check('#wSignAgree'); await page.click('#wSignGo');
-  await page.waitForFunction(() => !document.querySelector('#wSignDlg').open, null, { timeout: 10000 });
+  await page.waitForFunction((name) => !document.querySelector('#wSignDlg').open && !document.querySelector('#wText').readOnly && document.querySelector('#wAcctLabel')?.textContent === name, name, { timeout: 10000 });
 };
 
 (async () => {
