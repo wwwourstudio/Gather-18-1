@@ -3090,18 +3090,24 @@ function applyChatFilters() {
   }
 }
 
-function resetChatFilters() {
+function resetChatFilters(event) {
+  // Only explicit reset controls can move focus; room teardown also resets filters.
+  const resetFocused = !!event && ['chatTagClear', 'chatActiveReset', 'chatFilterEmptyReset'].includes(document.activeElement?.id);
   S.chatFilter.tab = 'all';
   S.chatFilter.tags.clear();
   S.chatFilter.q = '';
   const searchInput = $('[data-panel="chat"] .ph-find input');
   if (searchInput && searchInput.value) searchInput.value = '';
   applyChatFilters();
+  if (resetFocused) {
+    const target = searchInput?.getClientRects().length ? searchInput : $('#chatSearchToggle');
+    if (target?.getClientRects().length) target.focus();
+  }
 }
 
 $('#chatTagBar')?.addEventListener('click', (e) => {
   const clear = e.target.closest('#chatTagClear');
-  if (clear) return resetChatFilters();
+  if (clear) return resetChatFilters(e);
   const chip = e.target.closest('[data-tag]');
   if (!chip) return;
   const tag = chip.dataset.tag;
