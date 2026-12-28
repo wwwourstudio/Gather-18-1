@@ -7979,6 +7979,8 @@ setDeckClosed(false, { persist: false });
 $('#lockSwitch').onchange = (e) => { if (!isHost()) return; setStage({ locked: e.target.checked }); toast(e.target.checked ? 'Studio locked. New guests knock and wait for you.' : 'Studio unlocked.'); };
 function renderDeck() {
   const host = isHost();
+  // Match deckLayers() even when collapsed-deck styling overrides the host-only class.
+  $('#deckTabScenes').hidden = !canProduce();
   $('#lockSwitch').checked = !!S.state.locked; $('#lockSwitch').disabled = !host || !S.studio;
   $('#lockWrap').hidden = !host || !S.studio;
   const n = S.lobby?.length || 0;
