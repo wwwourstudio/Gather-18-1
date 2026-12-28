@@ -1,0 +1,99 @@
+PASS 320 actual signed-in host, no live broadcast
+PASS 320 chat shared glass and no horizontal overflow
+PASS 320 brand shared glass and no horizontal overflow
+PASS 320 highlights shared glass and no horizontal overflow
+PASS 320 analytics shared glass and no horizontal overflow
+PASS 320 gaming shared glass and no horizontal overflow
+PASS 320 shop shared glass and no horizontal overflow
+PASS 320 ai shared glass and no horizontal overflow
+PASS 320 controller shared glass and no horizontal overflow
+PASS 320 layouts shared glass and no horizontal overflow
+PASS 320 scene-ai shared glass and no horizontal overflow
+PASS 320 overlays shared glass and no horizontal overflow
+PASS 320 music shared glass and no horizontal overflow
+PASS 320 show shared glass and no horizontal overflow
+PASS 320 show shared glass and no horizontal overflow
+PASS 320 show shared glass and no horizontal overflow
+PASS 320 show shared glass and no horizontal overflow
+PASS 320 polls shared glass and no horizontal overflow
+PASS 320 no runtime errors
+PASS 390 actual signed-in host, no live broadcast
+PASS 390 chat shared glass and no horizontal overflow
+PASS 390 brand shared glass and no horizontal overflow
+PASS 390 highlights shared glass and no horizontal overflow
+PASS 390 analytics shared glass and no horizontal overflow
+PASS 390 gaming shared glass and no horizontal overflow
+PASS 390 shop shared glass and no horizontal overflow
+PASS 390 ai shared glass and no horizontal overflow
+PASS 390 controller shared glass and no horizontal overflow
+PASS 390 layouts shared glass and no horizontal overflow
+PASS 390 scene-ai shared glass and no horizontal overflow
+PASS 390 overlays shared glass and no horizontal overflow
+PASS 390 music shared glass and no horizontal overflow
+PASS 390 show shared glass and no horizontal overflow
+PASS 390 show shared glass and no horizontal overflow
+PASS 390 show shared glass and no horizontal overflow
+PASS 390 show shared glass and no horizontal overflow
+PASS 390 polls shared glass and no horizontal overflow
+PASS 390 no runtime errors
+PASS 768 actual signed-in host, no live broadcast
+PASS 768 chat shared glass and no horizontal overflow
+PASS 768 brand shared glass and no horizontal overflow
+PASS 768 highlights shared glass and no horizontal overflow
+PASS 768 analytics shared glass and no horizontal overflow
+PASS 768 gaming shared glass and no horizontal overflow
+PASS 768 shop shared glass and no horizontal overflow
+PASS 768 ai shared glass and no horizontal overflow
+PASS 768 controller shared glass and no horizontal overflow
+PASS 768 layouts shared glass and no horizontal overflow
+PASS 768 scene-ai shared glass and no horizontal overflow
+PASS 768 overlays shared glass and no horizontal overflow
+PASS 768 music shared glass and no horizontal overflow
+PASS 768 show shared glass and no horizontal overflow
+PASS 768 show shared glass and no horizontal overflow
+PASS 768 show shared glass and no horizontal overflow
+PASS 768 show shared glass and no horizontal overflow
+PASS 768 polls shared glass and no horizontal overflow
+PASS 768 no runtime errors
+PASS 1280 actual signed-in host, no live broadcast
+PASS 1280 chat shared glass and no horizontal overflow
+PASS 1280 brand shared glass and no horizontal overflow
+PASS 1280 highlights shared glass and no horizontal overflow
+PASS 1280 analytics shared glass and no horizontal overflow
+PASS 1280 gaming shared glass and no horizontal overflow
+PASS 1280 shop shared glass and no horizontal overflow
+PASS 1280 ai shared glass and no horizontal overflow
+PASS 1280 controller shared glass and no horizontal overflow
+PASS 1280 layouts shared glass and no horizontal overflow
+PASS 1280 scene-ai shared glass and no horizontal overflow
+PASS 1280 overlays shared glass and no horizontal overflow
+PASS 1280 music shared glass and no horizontal overflow
+PASS 1280 show shared glass and no horizontal overflow
+PASS 1280 show shared glass and no horizontal overflow
+PASS 1280 show shared glass and no horizontal overflow
+PASS 1280 show shared glass and no horizontal overflow
+PASS 1280 polls shared glass and no horizontal overflow
+PASS 1280 no runtime errors
+PASS 1920 actual signed-in host, no live broadcast
+PASS 1920 chat shared glass and no horizontal overflow
+PASS 1920 brand shared glass and no horizontal overflow
+PASS 1920 highlights shared glass and no horizontal overflow
+PASS 1920 analytics shared glass and no horizontal overflow
+PASS 1920 gaming shared glass and no horizontal overflow
+PASS 1920 shop shared glass and no horizontal overflow
+PASS 1920 ai shared glass and no horizontal overflow
+PASS 1920 controller shared glass and no horizontal overflow
+PASS 1920 layouts shared glass and no horizontal overflow
+PASS 1920 scene-ai shared glass and no horizontal overflow
+PASS 1920 overlays shared glass and no horizontal overflow
+PASS 1920 music shared glass and no horizontal overflow
+PASS 1920 show shared glass and no horizontal overflow
+PASS 1920 show shared glass and no horizontal overflow
+PASS 1920 show shared glass and no horizontal overflow
+PASS 1920 show shared glass and no horizontal overflow
+PASS 1920 polls shared glass and no horizontal overflow
+PASS 1920 no runtime errors
+Actual profiles: 85 widths [320, 390, 768, 1280, 1920]
+header backgrounds: {'rgba(0, 0, 0, 0)': 85}
+body backgrounds: {'rgba(0, 0, 0, 0)': 85}
+shared blur: {'blur(32px) saturate(1.45)'}

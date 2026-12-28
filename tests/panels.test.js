@@ -1,6 +1,5 @@
 // Studio side panels share one look and open "in focus": the first visit to a panel shows its first section with
-// the rest folded, opening a section folds its siblings, and every panel sits on one opaque surface (no mix of light
-// and dark overlays). Automated browsers keep sections open unless they opt in via gather:panelFocus, as this does.
+// the rest folded, opening a section folds its siblings, and every panel uses one shared site glass surface (or its opaque no-filter fallback), with no mixed panel overlays. Automated browsers keep sections open unless they opt in via gather:panelFocus, as this does.
 const { chromium } = require('playwright');
 const SP = process.argv[2] || '/tmp';
 const BASE = process.env.GATHER_URL || 'http://localhost:8080';
@@ -33,22 +32,40 @@ const check = (name, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
         const p = [...document.querySelectorAll('#side [data-panel]')].find((x) => !x.hidden && x.offsetParent);
         if (!p) return null;
         const top = window.__topSections(p);
-        return { name: p.dataset.panel, top: top.length, open: top.filter((d) => d.open).length, bg: getComputedStyle(document.querySelector('#side')).backgroundColor };
+        const side = document.querySelector('#side'), style = getComputedStyle(side);
+        const supportsGlass = !matchMedia('(prefers-reduced-transparency: reduce)').matches && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+        const normalize = (color) => { const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); ctx.fillStyle = color; return ctx.fillStyle; };
+        return { name: p.dataset.panel, top: top.length, open: top.filter((d) => d.open).length,
+          bg: style.backgroundColor, actual: normalize(style.backgroundColor),
+          expected: normalize(style.getPropertyValue(supportsGlass ? '--glass-bg' : '--surface').trim()),
+          blur: style.backdropFilter || style.webkitBackdropFilter, image: style.backgroundImage,
+          glass: side.classList.contains('glass'), supportsGlass };
       });
       if (r) looks.push(r);
     }
     for (const r of looks.filter((x) => x.top >= 2)) check(`${r.name}: first visit opens exactly one section`, r.open === 1, `${r.open} of ${r.top} open`);
     const bgs = [...new Set(looks.map((r) => r.bg))];
-    check('every panel sits on the same opaque surface', bgs.length === 1 && /^rgb\(/.test(bgs[0] || ''), bgs.join(' | '));
+    check('every panel uses the same site glass surface (or its opaque accessibility fallback)',
+      looks.length === tabs.length && bgs.length === 1 && looks.every((r) => r.glass && r.actual === r.expected &&
+        (r.supportsGlass ? r.blur.includes('blur(') && r.image.includes('linear-gradient(') : r.image === 'none')),
+      bgs.join(' | '));
 
     // accordion: opening one section folds the one that was open
-    await a.$eval('nav.rail [data-tab="shop"]', (b) => b.click()); await a.waitForTimeout(450);
-    const acc = await a.evaluate(async () => {
-      const top = window.__topSections(document.querySelector('[data-panel="shop"]'));
-      top[1].querySelector('summary').click();
-      await new Promise((r) => setTimeout(r, 600));
-      top[2].querySelector('summary').click();
-      await new Promise((r) => setTimeout(r, 600));
+    await a.locator('nav.rail [data-tab="shop"]').click();
+    const shop = a.locator('#side [data-panel="shop"]:visible');
+    await shop.waitFor({ state: 'visible' });
+    const sectionKeys = await shop.evaluate(p => window.__topSections(p).map(d => d.dataset.sec));
+    const open = async (key) => {
+      const section = shop.locator(`details[data-sec="${key}"]`);
+      await section.locator(':scope > summary[data-smooth="1"]').click();
+      await a.waitForFunction((key) => {
+        const top = window.__topSections(document.querySelector('#side [data-panel="shop"]'));
+        return top.some(d => d.dataset.sec === key && d.open) && top.filter(d => d.open).length === 1 && top.every(d => !d.classList.contains('animating'));
+      }, key);
+    };
+    await open(sectionKeys[1]); await open(sectionKeys[2]);
+    const acc = await shop.evaluate(p => {
+      const top = window.__topSections(p);
       return { second: top[1].open, third: top[2].open, open: top.filter((d) => d.open).length };
     });
     check('opening a section folds the others (accordion)', acc.third && !acc.second && acc.open === 1, JSON.stringify(acc));

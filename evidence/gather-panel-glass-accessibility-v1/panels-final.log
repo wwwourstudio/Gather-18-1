@@ -1,0 +1,13 @@
+ok   the rail lists the studio panels — chat,look,highlights,analytics,gaming,show,shop,ai,controller
+ok   layouts: first visit opens exactly one section — 1 of 7 open
+ok   gaming: first visit opens exactly one section — 1 of 10 open
+ok   show: first visit opens exactly one section — 1 of 4 open
+ok   shop: first visit opens exactly one section — 1 of 10 open
+ok   ai: first visit opens exactly one section — 1 of 13 open
+ok   controller: first visit opens exactly one section — 1 of 5 open
+ok   every panel uses the same site glass surface (or its opaque accessibility fallback) — rgba(12, 13, 17, 0.56)
+ok   opening a section folds the others (accordion) — {"second":false,"third":true,"open":1}
+ok   banner style & animation live under Banners & ticker — {"bannerStyle":true,"anim":true,"title":true,"dirToggle":true,"scenePresets":6}
+ok   AI director auto-cut sits in Control, with a jump from the AI panel
+ok   scene presets survive the scene-builder merge — 6
+errors []

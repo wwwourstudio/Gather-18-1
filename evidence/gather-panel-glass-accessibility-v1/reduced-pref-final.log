@@ -1,0 +1,45 @@
+PASS 320 actual signed-in host, no live broadcast
+PASS 320 normal preference remains exact style and control geometry
+PASS 320 reproduced reduced-pref translucency override
+REDUCE 320 {"before":{"reduced":true,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,452,320,392],"controlCount":106},"after":{"reduced":true,"bg":"rgb(18, 20, 26)","image":"none","blur":"none","actual":"#12141a","solid":"#12141a","geometry":[0,452,320,392],"controlCount":106}}
+PASS 320 reduced preference uses exact opaque surface; no blur/gradient
+PASS 320 reduced preference retains layout and all native controls
+RESTORE 320 {"def":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,452,320,392],"controlCount":106},"restored":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,452,320,392],"controlCount":106}}
+PASS 320 returning to normal preference restores original glass
+PASS 320 no runtime errors
+PASS 390 actual signed-in host, no live broadcast
+PASS 390 normal preference remains exact style and control geometry
+PASS 390 reproduced reduced-pref translucency override
+REDUCE 390 {"before":{"reduced":true,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,406,390,438],"controlCount":106},"after":{"reduced":true,"bg":"rgb(18, 20, 26)","image":"none","blur":"none","actual":"#12141a","solid":"#12141a","geometry":[0,406,390,438],"controlCount":106}}
+PASS 390 reduced preference uses exact opaque surface; no blur/gradient
+PASS 390 reduced preference retains layout and all native controls
+RESTORE 390 {"def":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,406,390,438],"controlCount":106},"restored":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,406,390,438],"controlCount":106}}
+PASS 390 returning to normal preference restores original glass
+PASS 390 no runtime errors
+PASS 768 actual signed-in host, no live broadcast
+PASS 768 normal preference remains exact style and control geometry
+PASS 768 reproduced reduced-pref translucency override
+REDUCE 768 {"before":{"reduced":true,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,468,768,432],"controlCount":106},"after":{"reduced":true,"bg":"rgb(18, 20, 26)","image":"none","blur":"none","actual":"#12141a","solid":"#12141a","geometry":[0,468,768,432],"controlCount":106}}
+PASS 768 reduced preference uses exact opaque surface; no blur/gradient
+PASS 768 reduced preference retains layout and all native controls
+RESTORE 768 {"def":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,468,768,432],"controlCount":106},"restored":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[0,468,768,432],"controlCount":106}}
+PASS 768 returning to normal preference restores original glass
+PASS 768 no runtime errors
+PASS 1280 actual signed-in host, no live broadcast
+PASS 1280 normal preference remains exact style and control geometry
+PASS 1280 reproduced reduced-pref translucency override
+REDUCE 1280 {"before":{"reduced":true,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[870,52,344,772],"controlCount":106},"after":{"reduced":true,"bg":"rgb(18, 20, 26)","image":"none","blur":"none","actual":"#12141a","solid":"#12141a","geometry":[870,52,344,772],"controlCount":106}}
+PASS 1280 reduced preference uses exact opaque surface; no blur/gradient
+PASS 1280 reduced preference retains layout and all native controls
+RESTORE 1280 {"def":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[870,52,344,772],"controlCount":106},"restored":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[870,52,344,772],"controlCount":106}}
+PASS 1280 returning to normal preference restores original glass
+PASS 1280 no runtime errors
+PASS 1920 actual signed-in host, no live broadcast
+PASS 1920 normal preference remains exact style and control geometry
+PASS 1920 reproduced reduced-pref translucency override
+REDUCE 1920 {"before":{"reduced":true,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[1510,52,344,772],"controlCount":106},"after":{"reduced":true,"bg":"rgb(18, 20, 26)","image":"none","blur":"none","actual":"#12141a","solid":"#12141a","geometry":[1510,52,344,772],"controlCount":106}}
+PASS 1920 reduced preference uses exact opaque surface; no blur/gradient
+PASS 1920 reduced preference retains layout and all native controls
+RESTORE 1920 {"def":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[1510,52,344,772],"controlCount":106},"restored":{"reduced":false,"bg":"rgba(12, 13, 17, 0.56)","image":"linear-gradient(155deg, color(srgb 0.145098 0.388235 0.921569 / 0.07), rgba(0, 0, 0, 0) 48%)","blur":"blur(32px) saturate(1.45)","actual":"rgba(12, 13, 17, 0.56)","solid":"#12141a","geometry":[1510,52,344,772],"controlCount":106}}
+PASS 1920 returning to normal preference restores original glass
+PASS 1920 no runtime errors
