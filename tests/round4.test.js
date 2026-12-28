@@ -66,7 +66,7 @@ const fakeSR = () => {
   console.log('4 brand synced to guest (font, tag, frame, logo):', true);
   await a.click('[data-tab="look"]'); await a.click('.look-seg:visible [data-look="overlays"]'); await openStudioSection(a, 'overlays', 'stage'); await a.click('#bannerShow');
   // 5 captions
-  await a.click('[data-tab="show"]'); await a.click('.aud-seg:visible [data-aud="stage"]'); await a.click('.toggle-row:has(#capSwitch)');
+  await a.selectOption('#studioMoreViews', 'audience'); await a.click('.aud-seg:visible [data-aud="stage"]'); await openStudioSection(a, 'show', 'options'); await a.click('.toggle-row:has(#capSwitch)');
   await b.waitForFunction(() => [...(window.__gather.state.captions?.on ? [1] : [])].length, null, { timeout: 5000 });
   await a.waitForFunction(() => window.__gather.state.captions.on);
   await a.waitForTimeout(1800);
