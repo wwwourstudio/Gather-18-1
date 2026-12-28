@@ -56,6 +56,7 @@ if (STUDIO_CHAT) document.documentElement.classList.add('studio-chat');
 
 // ---------------------------------------------------------------- state
 const ACCT = { user: null, av: '', then: null, up: false };
+let watchDraftRevision = 0;
 let statsHud = null, superChat = null, deck = null, party = null, hub = null;
 const W = {
   info: null,
@@ -436,6 +437,7 @@ function render(info) {
     W.code = info.code;
     sess = store.get(skey(), null);
     if (previousRoom !== W.code) {
+      watchDraftRevision++;
       realtimeClient?.close();
       realtimeClient = null;
       realtimeStarted = false;
@@ -1168,7 +1170,8 @@ function appendOwnWatchMessage(item) {
 $('#wCompose').addEventListener('submit', async (e) => {
   e.preventDefault();
   if ($('#wText').readOnly) { $('#wAcctBtn').click(); return; }
-  const text = $('#wText').value.trim();
+  const draft = $('#wText').value, revision = watchDraftRevision;
+  const text = draft.trim();
   if (!text) return;
   showErr('#wErr', '');
   if (!ACCT.user && !sess?.named) {
@@ -1202,7 +1205,8 @@ $('#wCompose').addEventListener('submit', async (e) => {
     });
     setReply(null);
     if (asking) { setAsk(false); toast('Question sent. The host sees it highlighted.'); }
-    $('#wText').value = '';
+    // An acknowledged send must not erase a newer draft, including a retyped identical message.
+    if (watchDraftRevision === revision && $('#wText').value === draft) $('#wText').value = '';
     W.shown.add(r.id + ':');
     const item = {
       id: r.id, name: sess.name, text, ts: Date.now(), q: asking, av: ACCT.av, re,
@@ -1785,6 +1789,7 @@ $('#wEmoji').onclick = (e) => { e.stopPropagation(); if ($('#wPicker').hidden) o
 document.addEventListener('click', (e) => { if (!e.target.closest('#wPicker, #wEmoji')) closePicker(); if (!e.target.closest('#wMentions, #wText')) $('#wMentions').hidden = true; });
 
 $('#wText').addEventListener('input', () => {
+  watchDraftRevision++;
   const x = $('#wText'), m = x.value.slice(0, x.selectionStart).match(/@([^\s@]{0,24})$/);
   const box = $('#wMentions');
   if (!m) { box.hidden = true; return; }
@@ -2403,6 +2408,7 @@ async function smallAvatar(src) {
 }
 async function setAccount(user, token) {
   if (token) localStorage.setItem('gather:acctToken', JSON.stringify(token));
+  watchDraftRevision++;
   ACCT.user = user; ACCT.av = await smallAvatar(user?.avatar);
   renderMe();
 }
@@ -2471,6 +2477,7 @@ function setAcctMenu(open) {
 function signOutWatchAccount() {
   setAcctMenu(false);
   localStorage.removeItem('gather:acctToken');
+  watchDraftRevision++;
   ACCT.user = null;
   ACCT.av = '';
   renew().then(renderMe).catch(() => renderMe());
