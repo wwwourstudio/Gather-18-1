@@ -6159,6 +6159,11 @@ function renderChatOpts() {
   });
   if ($('#optEditBriefBtn')) $('#optEditBriefBtn').disabled = !inside || !host;
   const scope = host ? (S.chatScope || opts.defaultScope) : 'guests';
+  const toWatch = scope === 'every';
+  const input = $('#chatInput');
+  input.placeholder = !inside ? 'Enter a studio to chat' : toWatch ? 'Studio & Watch chat…' : 'Studio chat only…';
+  input.setAttribute('aria-label', !inside ? 'Enter a studio to chat' : toWatch ? 'Message studio and Watch chat' : 'Message studio chat only (not Watch viewers)');
+  $('#chatEmptyText').innerHTML = !inside ? 'No messages yet.<br>Enter a studio to chat.' : toWatch ? 'No messages yet.<br>Messages go to studio and Watch chat.' : 'No messages yet.<br>Messages stay in studio chat.';
   $$('#chatScopeSeg [data-scope]').forEach((b) => {
     const on = b.dataset.scope === scope;
     b.classList.toggle('on', on);
@@ -6650,8 +6655,6 @@ function renderPanels() {
   if (document.activeElement !== $('#titleInput')) $('#titleInput').value = S.state.title || '';
   renderPresets();
   $('#chatInput').disabled = !S.studio;
-  $('#chatInput').placeholder = S.studio ? 'Message the studio…' : 'Enter a studio to chat';
-  $('#chatEmptyText').innerHTML = S.studio ? 'No messages yet.<br>Everyone in the studio sees what you send.' : 'No messages yet.<br>Enter a studio to chat.';
   $('#chatEmpty').hidden = !!$('#msgs').children.length;
 }
 function renderBannerState() {
