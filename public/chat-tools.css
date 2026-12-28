@@ -11,7 +11,7 @@
 /* Keep Chat focused on messages and the existing filter/controller. */
 #side .chat-tools-installed .panel-synergy,#side .chat-tools-installed #samStarters,#side .chat-tools-installed #chatQuickBar,#side .panel[data-panel="chat"].chat-filter-uses-menu > .ph-tools #chatFilter { display:none !important; }
 #side .chat-compact-filter { display:flex; align-items:center; gap:7px; min-width:0; width:100%; color:var(--ink-2); font-size:12px; }
-#side .chat-compact-filter > span { flex:none; }
+#side .chat-compact-filter > label { flex:none; }
 #side .chat-compact-select { flex:1 1 0; min-width:0; width:100%; min-height:36px; color:var(--ink); font:inherit; font-weight:650; background:var(--pn-card,var(--surface)); border:1px solid var(--pn-line-strong,var(--line-2)); border-radius:8px; padding:5px 8px; }
 #side #samBtn.sam-btn { display:inline-flex !important; width:auto !important; min-width:82px !important; gap:6px; min-height:34px; padding:4px 7px !important; white-space:nowrap; color:var(--ink); }
 #side #samBtn[hidden],#side .shop-workspace-nav[hidden] {display:none!important;}
@@ -75,3 +75,12 @@ body:not(.pre) .main > .rail.studio-rail-compact .studio-more-select:focus-visib
 
 /* External message badges may wrap rather than hiding the author or like control. */
 #msgs .msg.ext.has-av .who { flex-wrap: wrap; }
+
+
+/* Small screens hide the Chat header. Keep its original single Search button next to the message filter. */
+@media(max-width:720px) {
+  #side .chat-compact-filter > #chatSearchToggle {
+    display:inline-grid!important; place-items:center; flex:none; width:44px; height:44px; min-width:44px; min-height:44px; position:relative;
+  }
+  #side .chat-compact-filter > #chatSearchToggle:is(.on,.has-active) { color:var(--ink); background:color-mix(in srgb,var(--accent) 18%,var(--fill)); border-color:color-mix(in srgb,var(--accent) 50%,transparent); }
+}

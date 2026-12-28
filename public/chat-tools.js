@@ -139,12 +139,35 @@ export function initChatTools({ navigate, canProduce, getState }) {
   let compactSelect=null;
   if(original){
     const labels={all:'All messages',q:'Questions',pos:'Positive',neg:'Negative',viewers:'Viewers',paid:'Super chats',ai:'Producer'};
-    const row=make('label','chat-compact-filter'); row.append(make('span','','Messages'));
+    const row=make('div','chat-compact-filter');
+    const label=make('label','','Messages'); label.htmlFor='chatCompactFilter'; row.append(label);
     const select=make('select','chat-compact-select'); select.id='chatCompactFilter'; compactSelect=select; select.setAttribute('aria-label','Message filter');
     for(const button of original.querySelectorAll('button[data-f]')){
       const option=make('option','',labels[button.dataset.f]||button.textContent.trim());option.value=button.dataset.f;select.append(option);
     }
     row.append(select);original.parentElement.insertBefore(row,original);chat.classList.add('chat-filter-uses-menu');
+    const searchButton=$('#chatSearchToggle',chat);
+    if(searchButton){
+      const anchor=document.createComment('chat search position'); searchButton.before(anchor);
+      const mobile=matchMedia('(max-width: 720px)');
+      let placedMobile=false, searchFocused=false;
+      searchButton.addEventListener('focus',()=>{searchFocused=true;});
+      searchButton.addEventListener('blur',e=>{
+        // CSS can hide the old anchor just before the breakpoint callback.
+        if(e.relatedTarget||placedMobile===mobile.matches)searchFocused=false;
+      });
+      const placeSearch=()=>{
+        const moveToRow=mobile.matches;
+        const target=moveToRow?row:anchor.parentElement;
+        if(!target||searchButton.parentElement===target)return;
+        const focused=document.activeElement===searchButton||(searchFocused&&document.activeElement===document.body);
+        if(moveToRow)row.append(searchButton);else anchor.after(searchButton);
+        placedMobile=moveToRow;
+        if(focused&&searchButton.getClientRects().length)searchButton.focus({preventScroll:true});
+        else searchFocused=false;
+      };
+      mobile.addEventListener('change',placeSearch);placeSearch();
+    }
     const syncFilter=()=>{
       for(const option of select.options){
         const button=original.querySelector(`button[data-f="${option.value}"]`);if(!button)continue;
