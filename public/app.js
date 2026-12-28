@@ -1393,7 +1393,13 @@ async function onServer(m) {
         } else if (canProduce() && !S.state.stage.includes(p.id) && S.state.stage.length < MAX) {
           // Guests wait backstage until the host brings them on (or straight on, if the host chose that).
           if (store.get('autoStage', false)) setStage({ stage: [...S.state.stage, p.id] });
-          else { toast(`${p.name} is backstage`, { action: ['Put on stage', () => toggleStage(p.id)], ms: 10000 }); }
+          else {
+            const studio = S.studio, member = S.id;
+            p.backstageToastKey = `backstage:${studio}:${member}:${p.id}`;
+            toast(`${p.name} is backstage`, { key: p.backstageToastKey, action: ['Put on stage', () => {
+              if (S.studio === studio && S.id === member && S.peers.get(p.id) === p) toggleStage(p.id);
+            }], ms: 10000 });
+          }
         }
       }
       renderAll();
@@ -1613,6 +1619,7 @@ async function onSignal(from, data) {
   } catch (e) { console.warn('signal error', e); }
 }
 function closePeer(p) {
+  if (p.backstageToastKey) toast.dismiss(p.backstageToastKey);
   try { p.pc?.close(); } catch {}
   p.meters.forEach((x) => x.dispose());
   S.peers.delete(p.id);
