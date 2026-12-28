@@ -756,11 +756,15 @@ function renderPeople(info) {
 
 function applyPeopleFilter() {
   const q = ($('#wPeopleSearch')?.value || '').trim().toLowerCase();
+  let matched = false;
   for (const sel of ['#wFans li', '#wTeam li']) {
     for (const li of $$(sel)) {
       li.hidden = !!q && !li.textContent.toLowerCase().includes(q);
+      if (!li.hidden) matched = true;
     }
   }
+  const none = $('#wPeopleNoMatch');
+  if (none) none.hidden = !q || matched;
 }
 
 function renderTops(items) {

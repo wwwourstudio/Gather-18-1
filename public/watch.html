@@ -594,7 +594,7 @@
           </div>
           <div class="wv-people-search-wrap">
             <svg class="i sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg>
-            <input type="search" class="wv-people-search" id="wPeopleSearch" placeholder="Filter people, mods &amp; top fans…" aria-label="Filter people in the room">
+            <input type="search" class="wv-people-search" id="wPeopleSearch" placeholder="Filter host, mods &amp; top fans…" aria-label="Filter host, moderators and top fans">
           </div>
         </div>
 
@@ -620,6 +620,7 @@
           <div class="wv-pulse-h"><span class="caps">Host &amp; moderators</span></div>
           <ul class="wv-team-list" id="wTeam"></ul>
         </div>
+        <small id="wPeopleNoMatch" role="status" hidden>No matching host, moderators or top fans.</small>
         <div class="wv-pulse-empty" id="wPulseEmpty">
           <span>Invite friends or send a chat message to light up the watch party roster and supporter board.</span>
         </div>
@@ -976,6 +977,6 @@
     });
   })();
 </script>
-<script type="module" src="/watch.js?v=20261228-chatfocus1"></script>
+<script type="module" src="/watch.js?v=20261228-peoplefilter1"></script>
 </body>
 </html>
