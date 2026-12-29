@@ -5893,6 +5893,7 @@ const HELP = [
   ['Backstage crew log', 'crew log whisper history backstage notes off air', null, '#rosCrewLogWrap', 'Green room → Crew log'],
   ['Show checklist & pre-flight', 'checklist preflight pre-flight ready camera mic relay test go live', null, '#livePreflight', 'Go live → Show checklist'],
   ['Keyboard shortcuts', 'shortcuts hotkeys keybindings keyboard accessibility', null, '#shortcutsRoot', 'Your account → Shortcuts'],
+  ['Search chat messages and filter tags', 'find search messages chat filter tags questions sentiment', 'chat', '#chatSearchToggle', 'Chat → Search & filter tags'],
 ];
 const POPULAR = [3, 2, 5, 10, 14, 17];
 // Keep Help results within the current role's visible studio destinations.
