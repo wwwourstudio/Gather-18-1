@@ -1786,6 +1786,15 @@ function openPicker() {
 function closePicker() { $('#wPicker').hidden = true; $('#wEmoji').setAttribute('aria-expanded', 'false'); }
 function insertText(t) { const x = $('#wText'), at = x.selectionStart ?? x.value.length; x.value = x.value.slice(0, at) + t + x.value.slice(x.selectionEnd ?? at); x.focus(); x.selectionStart = x.selectionEnd = at + t.length; }
 $('#wEmoji').onclick = (e) => { e.stopPropagation(); if ($('#wPicker').hidden) openPicker(); else closePicker(); };
+function pickerEscape(e) {
+  if (e.key !== 'Escape' || e.isComposing || $('#wPicker').hidden) return;
+  const inPicker = $('#wPicker').contains(document.activeElement);
+  e.preventDefault();
+  e.stopPropagation();
+  closePicker();
+  if (inPicker && $('#wEmoji').getClientRects().length) $('#wEmoji').focus();
+}
+for (const el of [$('#wPicker'), $('#wEmoji'), $('#wText')]) el.addEventListener('keydown', pickerEscape);
 document.addEventListener('click', (e) => { if (!e.target.closest('#wPicker, #wEmoji')) closePicker(); if (!e.target.closest('#wMentions, #wText')) $('#wMentions').hidden = true; });
 
 $('#wText').addEventListener('input', () => {
