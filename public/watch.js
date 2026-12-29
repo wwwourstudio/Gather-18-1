@@ -3369,7 +3369,11 @@ function setReply(m) {
   $('#wReplyTo').hidden = !m;
   if (m) { $('#wReplyName').textContent = m.name; $('#wText').focus(); }
 }
-$('#wReplyX').onclick = () => setReply(null);
+$('#wReplyX').onclick = () => {
+  const focused = document.activeElement === $('#wReplyX');
+  setReply(null);
+  if (focused && $('#wText').getClientRects().length) $('#wText').focus();
+};
 
 function countdownText(when) {
   const ms = when - Date.now();
