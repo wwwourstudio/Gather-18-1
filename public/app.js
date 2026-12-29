@@ -155,6 +155,7 @@ const BGS = {
 
 // ---------------------------------------------------------------- state
 const isStudioRoute = () => /^\/[sc]\//.test(location.pathname);
+let rundownListRender = null;
 const S = {
   id: null, tok: null, studio: null, host: null, short: '', shortInvite: '', phase: 'offline', // offline | connecting | online | reconnecting
   name: store.get('name', ''),
@@ -8062,6 +8063,15 @@ function renderRundown() {
   if (nextBtn) nextBtn.hidden = list.length < 2;
   const scenes = typeof sceneList === 'function' ? sceneList() : [];
   const editable = canProduce();
+  const renderKey = JSON.stringify([S.studio, S.id, S.host, S.phase, pollGen, acct.user?.id || '', editable, list, scenes.map(sc => [sc.id, sc.name])]);
+  const active = document.activeElement;
+  // An unrelated renderAll (e.g. a guest arriving) must not discard the focused cue input.
+  // Keep the old DOM only when the actual list, scene labels and actor scope are identical.
+  if (editable && S.phase === 'online' && S.studio && S.id && active?.matches('.ros-note') && ul.contains(active)
+    && rundownListRender?.ul === ul && rundownListRender.key === renderKey
+    && ul.children.length === rundownListRender.rows.length
+    && rundownListRender.rows.every((row, i) => ul.children[i] === row)) return;
+  rundownListRender = null;
   if (!list.length) {
     const empty = document.createElement('li');
     empty.className = 'ros-empty';
@@ -8155,6 +8165,7 @@ function renderRundown() {
     }
     return li;
   }));
+  rundownListRender = { ul, key: renderKey, rows: [...ul.children] };
 }
 function addRundownFromForm() {
   if (!canProduce()) return;
